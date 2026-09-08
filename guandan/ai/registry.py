@@ -33,20 +33,27 @@ for k, v in DEFA.to_dict().items():
     _builder.param(_blind, k, "float", v, label=k, step=0.5)
 
 _mc = _builder.model("decider", "mc", "MC 蒙特卡洛",
-    description="采样unseen→内层模型模拟→胜率投票", is_mc=True)
+    description="CRN公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审", is_mc=True)
 _builder.param(_mc, "num_samples", "int", 128, label="采样次数")
 _builder.param(_mc, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_mc, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
 _builder.param(_mc, "inner", "ref", "informed", label="内层模型", ref_category="inner_model")
 _builder.param(_mc, "enumerator", "ref", "top_n", label="候选枚举", ref_category="enumerator")
+_builder.param(_mc, "crn_enabled", "select", "True", label="公共随机数CRN",
+               options={"True": "开", "False": "关"})
+_builder.param(_mc, "two_stage", "select", "False", label="两阶段评审",
+               options={"True": "开", "False": "关"})
+_builder.param(_mc, "refine_top_k", "int", 8, label="精评候选数")
 
 # IS-MCTS
 _ism = _builder.model("decider", "ismcts", "IS-MCTS 树搜索",
-    description="UCB 候选评审：对候选逐个胜率模拟，按访问次数选优（当前实现为 1 层 UCB，不做深层树展开）", is_mc=True)
+    description="标准IS-MCTS：每迭代一次确定性采样，多层UCB树，对手节点按对手视角选择", is_mc=True)
 _builder.param(_ism, "max_iterations", "int", 500, label="最大迭代")
 _builder.param(_ism, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_ism, "ucb_c", "float", 1.4, label="UCB探索常数", step=0.1)
+_builder.param(_ism, "branching_limit", "int", 8, label="节点宽度上限")
+_builder.param(_ism, "rollout_depth", "int", 0, label="Rollout截断(0=到底)")
 _builder.param(_ism, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
 _builder.param(_ism, "inner", "ref", "informed", label="内层模型", ref_category="inner_model")
@@ -201,6 +208,16 @@ def _to_float(params: dict, key: str, dflt: float) -> float:
         return dflt
 
 
+def _to_bool(value, dflt: bool) -> bool:
+    """Config values for boolean selects arrive as "True"/"False" strings,
+    real bools, or None (missing) — normalize all three."""
+    if value is None:
+        return dflt
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "yes", "on")
+
+
 def create_agent_for_player(config: dict, player_id: int):
     """Create outer agent from config."""
     player_cfg = config.get("players", {}).get(player_id, {})
@@ -240,6 +257,8 @@ def create_agent_for_player(config: dict, player_id: int):
                 max_iterations=_to_int(params, "max_iterations", 500),
                 time_limit_ms=_to_int(params, "time_limit_ms", 10000),
                 ucb_c=_to_float(params, "ucb_c", 1.4),
+                branching_limit=_to_int(params, "branching_limit", 8),
+                rollout_depth=_to_int(params, "rollout_depth", 0),
                 config=config)
 
         from .mc_decider import MCDecider
@@ -247,6 +266,9 @@ def create_agent_for_player(config: dict, player_id: int):
             sampler=sampler, inner=inner, enumerator=enumerator,
             num_samples=max(1, _to_int(params, "num_samples", 128)),
             time_limit_ms=_to_int(params, "time_limit_ms", 10000),
+            crn_enabled=_to_bool(params.get("crn_enabled"), True),
+            two_stage=_to_bool(params.get("two_stage"), False),
+            refine_top_k=_to_int(params, "refine_top_k", 8),
             config=config)
     elif decider_id == "llm":
         from .llm import LLMAgent, LLMConfig

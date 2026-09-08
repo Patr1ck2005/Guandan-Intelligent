@@ -33,12 +33,21 @@ class MCDecider:
     def __init__(self, sampler: Sampler = None, inner=None,
                  enumerator=None,
                  num_samples: int = 128, time_limit_ms: int = 10000,
-                 config: dict = None):
+                 crn_enabled: bool = True, two_stage: bool = False,
+                 refine_top_k: int = 8, config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
         self.num_samples = num_samples
         self.time_limit_ms = time_limit_ms
+        # Common Random Numbers (stage 2): one determinization pool is built
+        # per decision and EVERY candidate is evaluated against the same
+        # pool — a paired comparison that kills cross-candidate sampling
+        # noise. two_stage screens all candidates on a quarter pool first
+        # and refines only the top refine_top_k on the full pool.
+        self.crn_enabled = bool(crn_enabled)
+        self.two_stage = bool(two_stage)
+        self.refine_top_k = max(1, int(refine_top_k))
         self._config = config
         # Level-keyed RulesEngine cache: the rollout validates one play per
         # step and a game's level never changes mid-simulation (profiling:
@@ -87,31 +96,65 @@ class MCDecider:
         if can_pass:
             all_candidates.append(None)  # pass
 
-        results = []  # list of (combo, wr, sims, wins)
+        results = []  # list of (combo, wr, sims, wins, phase)
         timed_out = False
         deadline = t_start + self.time_limit_ms / 1000  # HARD cap on the decision
 
-        for candidate in all_candidates:
-            if time.time() > deadline:
-                timed_out = True
-                break
+        pool = (self._build_determinization_pool(view)
+                if self.crn_enabled else None)
 
-            if candidate is None:
-                results.append((None, 0.0, 0, 0))
-                continue
+        def _eval(candidate, samples_pool, phase: str):
+            """Evaluate one candidate against a (shared) sample pool.
 
+            With ``samples_pool=None`` (legacy path) each simulation draws a
+            fresh determinization, matching the pre-CRN behavior.
+            """
             wins = 0
             sims = 0
-            for _ in range(self.num_samples):
+            if samples_pool is not None:
+                for sampled in samples_pool:
+                    if time.time() > deadline:
+                        break
+                    if self._run_one_simulation(view, candidate, deadline,
+                                                sampled=sampled):
+                        wins += 1
+                    sims += 1
+            else:
+                for _ in range(self.num_samples):
+                    if time.time() > deadline:
+                        break
+                    if self._run_one_simulation(view, candidate, deadline):
+                        wins += 1
+                    sims += 1
+            wr = wins / sims if sims > 0 else 0.0
+            return wr, sims, wins, phase
+
+        if self.two_stage and pool is not None:
+            # Screen every candidate on a coarse pool, refine only top-k.
+            coarse_n = max(1, self.num_samples // 4)
+            coarse_pool = pool[:coarse_n]
+            screened = []
+            for candidate in all_candidates:
                 if time.time() > deadline:
                     timed_out = True
                     break
-                if self._run_one_simulation(view, candidate, deadline):
-                    wins += 1
-                sims += 1
-
-            wr = wins / sims if sims > 0 else 0.0
-            results.append((candidate, wr, sims, wins))
+                wr, sims, wins, _ = _eval(candidate, coarse_pool, "screen")
+                screened.append((wr, candidate, sims, wins))
+            order = sorted(screened, key=lambda t: t[0], reverse=True)
+            shortlist = {id(c) for _, c, _, _ in order[:self.refine_top_k]}
+            for wr, candidate, sims, wins in screened:
+                if id(candidate) in shortlist:
+                    wr, sims, wins, phase = _eval(candidate, pool, "refine")
+                else:
+                    phase = "screen"
+                results.append((candidate, wr, sims, wins, phase))
+        else:
+            for candidate in all_candidates:
+                if time.time() > deadline:
+                    timed_out = True
+                    break
+                wr, sims, wins, phase = _eval(candidate, pool, "full")
+                results.append((candidate, wr, sims, wins, phase))
 
         best = max(results, key=lambda r: r[1]) if results else (None, 0.0)
         best_wr = best[1]
@@ -121,8 +164,9 @@ class MCDecider:
         from .models.interface import AnalyzeResult, CandidateResult
         crs = []
         sim_agent_name = getattr(self.inner, 'name', 'Blind') if self.inner else 'Blind'
-        for c, wr, sims, wins in results:
-            detail = {"samples": sims, "wins": wins, "sim_agent": sim_agent_name}
+        for c, wr, sims, wins, phase in results:
+            detail = {"samples": sims, "wins": wins, "sim_agent": sim_agent_name,
+                      "phase": phase, "crn": self.crn_enabled}
             if c is None:
                 crs.append(CandidateResult(
                     combo_type="PASS", cards=[], card_ids=[],
@@ -152,16 +196,27 @@ class MCDecider:
         return AnalyzeResult(
             candidates=crs, choice=best_cr,
             pass_chosen=(best[0] is None),
-            metrics={"elapsed_ms": elapsed, "timed_out": timed_out},
+            metrics={"elapsed_ms": elapsed, "timed_out": timed_out,
+                     "crn": self.crn_enabled, "two_stage": self.two_stage},
             model_name="MCDecider")
 
+    def _build_determinization_pool(self, view: PlayerView,
+                                    n: int = None) -> list:
+        """Sample the CRN pool once per decision: n determinization sets,
+        each covering exactly the three opponent seats."""
+        n = self.num_samples if n is None else n
+        return [self.sampler.sample(view) for _ in range(n)]
+
     def _run_one_simulation(self, view: PlayerView, my_play: Combo,
-                            deadline: float | None = None) -> bool:
+                            deadline: float | None = None,
+                            sampled: dict = None) -> bool:
         """Run one simulation. Returns True if my team wins.
 
         ``deadline`` is a monotonic wall-clock cap (from the decision start);
         if exceeded mid-simulation the sim stops early and reports the current
         state, so ``time_limit_ms`` is a HARD bound on each MC decision.
+        ``sampled`` is a precomputed determinization (CRN pool entry); when
+        None, fresh hands are sampled per simulation (legacy behavior).
         """
         pid = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
@@ -169,14 +224,20 @@ class MCDecider:
         # Clone state
         sim_state = clone_state(view._state)
 
-        # Apply my play
-        apply_play(sim_state, pid, my_play)
+        # Apply my play — None means PASS (stage 2: pass is a real
+        # candidate with a simulated win rate, not a constant 0).
+        if my_play is None:
+            sim_state.table.record_pass(pid)
+            sim_state.current_player = (pid + 1) % 4
+        else:
+            apply_play(sim_state, pid, my_play)
 
         if len(sim_state.finished_positions) >= 3:
             return did_team_win(sim_state, my_team)
 
-        # Deal unseen cards randomly
-        sampled = self.sampler.sample(view)
+        # Deal unseen cards — precomputed (CRN) or fresh per simulation.
+        if sampled is None:
+            sampled = self.sampler.sample(view)
         for p in range(4):
             if p == pid:
                 continue

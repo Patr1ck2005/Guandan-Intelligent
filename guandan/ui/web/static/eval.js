@@ -13,12 +13,17 @@ const MODEL_PARAMS = {
     { key: 'time_limit_ms', label: '时限ms', dflt: 500 },
     { key: 'inner', label: '内层', dflt: 'blind', opts: ['blind', 'informed', 'round', 'exact'] },
     { key: 'enumerator', label: '枚举', dflt: 'top_n', opts: ['full', 'top_n', 'memory'] },
+    { key: 'crn_enabled', label: 'CRN', dflt: 'True', opts: ['True', 'False'] },
+    { key: 'two_stage', label: '两阶段', dflt: 'False', opts: ['True', 'False'] },
+    { key: 'refine_top_k', label: '精评数', dflt: 8 },
   ],
   ismcts: [
     { key: 'max_iterations', label: '迭代', dflt: 80 },
     { key: 'time_limit_ms', label: '时限ms', dflt: 300 },
     { key: 'inner', label: '内层', dflt: 'blind', opts: ['blind', 'informed', 'round', 'exact'] },
     { key: 'enumerator', label: '枚举', dflt: 'full', opts: ['full', 'top_n', 'memory'] },
+    { key: 'branching_limit', label: '宽度', dflt: 8 },
+    { key: 'rollout_depth', label: '截断', dflt: 0 },
   ],
   llm: [
     { key: 'model', label: '模型', dflt: 'deepseek-chat', opts: ['deepseek-chat', 'deepseek-reasoner'] },

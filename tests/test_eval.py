@@ -242,11 +242,11 @@ class TestISMCTSBackprop:
         from guandan.ai.ismcts import ISMCTSDecider, _Node
 
         decider = ISMCTSDecider(max_iterations=1, time_limit_ms=1)
-        root = _Node(None, 0, None, 1.4)
-        child = _Node(None, 0, None, 1.4)
+        root = _Node(None, 0, 1.4)
+        child = _Node(None, 0, 1.4)
         child.parent = root
 
-        decider._backpropagate(child, True, 0)
+        decider._backpropagate(child, True)
 
         assert child.visits == 1 and child.wins == 1
         assert root.visits == 1 and root.wins == 1

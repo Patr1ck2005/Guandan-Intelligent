@@ -161,42 +161,46 @@ const MODEL_INFO = {
   },
   mc: {
     name: 'MC 蒙特卡洛',
-    desc: '采样对手手牌 → 内层模型模拟至终局 → 统计胜率。通过大量随机采样逼近真实期望。',
+    desc: 'CRN 公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审。',
     flow: `1. 候选生成（由enumerator控制）：
    · full: 穷举所有合法牌型
    · top_n: 启发式预筛TopN
    · memory: 记忆感知排序
-2. 对每个候选，执行 num_samples 次模拟：
-   a. 采样(sampler)：从unseen牌堆随机分配对手手牌
-      - random: 纯随机分配
-      - constrained: 约束采样（利用已知信息）
-   b. 模拟(inner)：用内层模型模拟剩余游戏
-      - Blind/Informed/Round/Exact 逐步决策至终局
-   c. 统计：我方队伍胜利 → win+1
-3. 胜率 = wins / samples → 投票选出最优候选
-4. 超时保护：time_limit_ms`,
+2. 构建一次确定性采样池（CRN）：num_samples 组对手手牌
+3. 每个候选拿同一池逐组模拟，胜率 = wins / sims（配对比较降噪）
+   · two_stage=true：先用 1/4 池粗筛全部候选，top refine_top_k 进全池精评
+   · 过牌也是真实候选（模拟其胜率，不再恒为0）
+4. 胜率排序 → 投票选出最优候选
+5. 超时保护：time_limit_ms`,
     params: [
       {key:'num_samples', label:'采样次数', type:'int', dflt:128, step:16},
       {key:'time_limit_ms', label:'超时限制(ms)', type:'int', dflt:10000, step:1000},
       {key:'sampler', label:'采样器', type:'select', dflt:'random', opts:{random:'Random 纯随机',constrained:'Constrained 约束'}},
       {key:'inner', label:'内层模型', type:'ref', dflt:'informed', refs:['blind','informed','round','exact']},
       {key:'enumerator', label:'候选枚举', type:'ref', dflt:'full', refs:['full','top_n','memory']},
+      {key:'crn_enabled', label:'公共随机数CRN', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
+      {key:'two_stage', label:'两阶段评审', type:'select', dflt:'False', opts:{'True':'开','False':'关'}},
+      {key:'refine_top_k', label:'精评候选数', type:'int', dflt:8, step:1},
     ]
   },
   ismcts: {
     name: 'IS-MCTS 树搜索',
-    desc: 'UCB 候选评审：对每个候选模拟计胜率，按访问次数选优。（如实说明：当前实现为 1 层 UCB 评审，未做深层树展开，行为接近逐候选 MC。）',
-    flow: `1. 枚举根候选（由enumerator控制）并全部加入根节点
+    desc: '标准 IS-MCTS：每次迭代一次确定性采样，多层 UCB 树；对手节点按对手视角选择。',
+    flow: `1. 枚举根候选（branching_limit 截断宽度，保留过牌）
 2. 循环 max_iterations 次（或超时）：
-   a. 选择(Select): 按UCB公式挑一个候选子节点
-   b. 模拟(Simulate): 用内层模型从该候选模拟至终局
-   c. 回传(Backpropagate): 更新该候选的 wins/visits
-3. 返回根候选的胜率统计
-4. 选访问次数最多的候选作为推荐`,
+   a. 采样一次对手手牌（determinization，本迭代全程共用）
+   b. 选择(Select): 按 UCB 下行；对手队伍节点取 (1-胜率) 最大化
+      （即最大化对手自己的胜率），且只走当前确定性牌局中合法的动作
+   c. 扩展(Expand): 在叶子惰性生成合法候选加入树（树随迭代加深）
+   d. 模拟(Simulate): 内层模型 playout（rollout_depth>0 时截断+启发式估值）
+   e. 回传(Backpropagate): 更新路径 wins/visits
+3. 选访问次数最多的根候选作为推荐（robust child）`,
     params: [
       {key:'max_iterations', label:'最大迭代', type:'int', dflt:500, step:50},
       {key:'time_limit_ms', label:'超时限制(ms)', type:'int', dflt:10000, step:1000},
       {key:'ucb_c', label:'UCB探索常数', type:'float', dflt:1.4, step:0.1},
+      {key:'branching_limit', label:'节点宽度上限', type:'int', dflt:8, step:1},
+      {key:'rollout_depth', label:'Rollout截断(0=到底)', type:'int', dflt:0, step:1},
       {key:'sampler', label:'采样器', type:'select', dflt:'random', opts:{random:'Random 纯随机',constrained:'Constrained 约束'}},
       {key:'inner', label:'内层模型', type:'ref', dflt:'informed', refs:['blind','informed','round','exact']},
       {key:'enumerator', label:'候选枚举', type:'ref', dflt:'full', refs:['full','top_n','memory']},
