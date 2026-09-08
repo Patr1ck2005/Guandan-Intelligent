@@ -54,6 +54,8 @@ _builder.param(_ism, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_ism, "ucb_c", "float", 1.4, label="UCB探索常数", step=0.1)
 _builder.param(_ism, "branching_limit", "int", 8, label="节点宽度上限")
 _builder.param(_ism, "rollout_depth", "int", 0, label="Rollout截断(0=到底)")
+_builder.param(_ism, "use_value_net", "select", "True", label="价值网络叶子估值",
+               options={"True": "开", "False": "关"})
 _builder.param(_ism, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
 _builder.param(_ism, "inner", "ref", "informed", label="内层模型", ref_category="inner_model")
@@ -259,6 +261,7 @@ def create_agent_for_player(config: dict, player_id: int):
                 ucb_c=_to_float(params, "ucb_c", 1.4),
                 branching_limit=_to_int(params, "branching_limit", 8),
                 rollout_depth=_to_int(params, "rollout_depth", 0),
+                use_value_net=_to_bool(params.get("use_value_net"), True),
                 config=config)
 
         from .mc_decider import MCDecider

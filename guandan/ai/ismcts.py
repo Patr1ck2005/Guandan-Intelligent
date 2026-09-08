@@ -66,7 +66,8 @@ class ISMCTSDecider:
     def __init__(self, sampler: Sampler = None, inner=None, enumerator=None,
                  max_iterations: int = 500, time_limit_ms: int = 10000,
                  ucb_c: float = 1.4, branching_limit: int = 8,
-                 rollout_depth: int = 0, config: dict = None):
+                 rollout_depth: int = 0, use_value_net: bool = True,
+                 config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
@@ -75,11 +76,16 @@ class ISMCTSDecider:
         self.ucb_c = ucb_c
         self.branching_limit = max(1, int(branching_limit))
         self.rollout_depth = max(0, int(rollout_depth))
+        # Stage-4 slot: consult the numpy value network at rollout-cutoff
+        # leaves when weights exist (data/models/value_net.npz); any absence
+        # or failure silently degrades to the rounds heuristic.
+        self.use_value_net = bool(use_value_net)
         self._config = config
         # Search-time stats (reset per analyze)
         self._max_depth_seen = 0
         self._determinizations = 0
         self._root_visits = 0
+        self._root_player_id = 0
         self.root: Optional[_Node] = None
 
     # ------------------------------------------------------------------
@@ -124,6 +130,7 @@ class ISMCTSDecider:
 
         can_pass = table_combo is not None and table.last_played_player != pid
         my_team = _TEAMS[pid]
+        self._root_player_id = pid
 
         # Pre-expand root children so every candidate shows up in the
         # result even with a tiny iteration budget. Root width is capped
@@ -376,7 +383,7 @@ class ISMCTSDecider:
                 result = calculate_result(state.finished_positions)
                 return result.winning_team == my_team
             if self.rollout_depth and step >= self.rollout_depth * 4:
-                return self._heuristic_value(state, my_team)
+                return self._leaf_value(state, my_team)
             if deadline is not None and time.time() > deadline:
                 return did_team_win(state, my_team)
 
@@ -418,9 +425,8 @@ class ISMCTSDecider:
 
     @staticmethod
     def _heuristic_value(state: GameState, my_team: int) -> bool:
-        """Leaf value when rollout_depth cuts the playout: the team with
-        fewer estimated remaining rounds is ahead. Stage-4 value networks
-        replace this slot."""
+        """Rounds-based leaf value: the team with fewer estimated remaining
+        rounds is ahead."""
         from .hand_eval import estimate_rounds
         my_rounds = sum(estimate_rounds(state.hands[p], state.level)
                         for p in range(4)
@@ -431,6 +437,34 @@ class ISMCTSDecider:
                          if p not in state.finished_positions
                          and _TEAMS[p] != my_team)
         return opp_rounds > my_rounds
+
+    def _leaf_value(self, state: GameState, my_team: int,
+                    net_override=None) -> bool:
+        """Stage-4 leaf slot: consult the value network when available,
+        otherwise fall back to the rounds heuristic. The net's features are
+        built from the ROOT player's perspective so `predict` directly
+        answers "does the root team win this round?"."""
+        net = net_override
+        if net is None and self.use_value_net:
+            from .models.nn_value import get_value_net
+            net = get_value_net()
+        if net is not None:
+            try:
+                root_pid = self._root_player_id
+                feat = self._leaf_features(state, root_pid)
+                p = net.predict(feat)
+                if p is not None:
+                    root_wins = p >= 0.5
+                    return (root_wins if my_team == _TEAMS[root_pid]
+                            else not root_wins)
+            except Exception:
+                pass  # any net failure degrades to the heuristic
+        return self._heuristic_value(state, my_team)
+
+    @staticmethod
+    def _leaf_features(state: GameState, root_pid: int):
+        from .models.nn_value import features_for
+        return features_for(state, root_pid, state.level)
 
     @staticmethod
     def _backpropagate(node: "_Node", won: bool):

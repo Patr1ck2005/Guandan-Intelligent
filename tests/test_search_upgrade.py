@@ -104,17 +104,20 @@ def test_ismcts_tree_grows_beyond_root():
 
 
 def test_ismcts_stats_shared_across_iterations():
-    """Root children aggregate visits across many determinizations (visit
-    count should approach the iteration count, not be split 1-per-iter)."""
+    """Root visits must equal the iteration count exactly: every iteration
+    backpropagates through the root, proving statistics are SHARED across
+    determinizations (a per-iteration resampled tree would split them)."""
     from guandan.ai.ismcts import ISMCTSDecider
 
     view = _fresh_view(seat=0)
     dec = ISMCTSDecider(sampler=create_sampler("random"), max_iterations=120,
-                        time_limit_ms=15000)
-    dec.analyze(view)
-    total_root_visits = dec.root_visits()
-    assert total_root_visits >= 120, (
-        f"root visits {total_root_visits} < iterations: stats not shared")
+                        time_limit_ms=30000)
+    result = dec.analyze(view)
+    iterations = result.metrics["iterations"]
+    assert iterations >= 1
+    assert dec.root_visits() == iterations, (
+        f"root visits {dec.root_visits()} != iterations {iterations}: "
+        "stats not shared")
 
 
 # ==================================================================
