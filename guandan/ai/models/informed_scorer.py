@@ -42,6 +42,10 @@ class InformedScorer(TestableModel):
         level = view.level
         table = view.table
         finder = ComboFinder(hand, level)
+        # Per-analyze finder cache: hands are frozen for the duration of one
+        # analyze, so each player's ComboFinder can be built once and reused
+        # across every candidate (profiling showed ~17M rebuilds per game).
+        self._finders: dict = {pid: finder}
 
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
 
@@ -60,14 +64,18 @@ class InformedScorer(TestableModel):
         for c in candidates:
             used_ids = {x.id for x in c.cards}
             hand_after = tuple(x for x in hand if x.id not in used_ids)
-            s, detail = self._score(c, hand, hand_after, state, pid, my_team)
+            # Compute the counter once — _score and _explain used to each
+            # re-run the full "who can beat this" scan per candidate.
+            who = self._first_who_can_beat(state, pid, c)
+            s, detail = self._score(c, hand, hand_after, state, pid, my_team,
+                                    who)
 
             results.append(CandidateResult(
                 combo_type=c.combo_type.name,
                 cards=[x.display for x in c.cards],
                 card_ids=[x.id for x in c.cards],
                 score=s,
-                reasoning=self._explain(c, state, pid, my_team),
+                reasoning=self._explain(c, state, pid, my_team, who),
                 detail=detail,
             ))
 
@@ -87,12 +95,24 @@ class InformedScorer(TestableModel):
             model_name=self.name,
         )
 
-    def _score(self, combo, hand_before, hand_after, state, pid, my_team):
+    def _hand_finder(self, state, pid: int) -> ComboFinder:
+        """Cached ComboFinder for one player's (frozen) hand within the
+        current analyze call."""
+        key = (id(state), pid)
+        f = self._finders.get(key)
+        if f is None:
+            f = ComboFinder(state.hands[pid], state.level)
+            self._finders[key] = f
+        return f
+
+    def _score(self, combo, hand_before, hand_after, state, pid, my_team,
+               who=None):
         rounds_before = len(hand_before) // 2
         rounds_after = len(hand_after) // 2
         round_delta = rounds_before - rounds_after
 
-        who = self._first_who_can_beat(state, pid, combo)
+        if who is None:
+            who = self._first_who_can_beat(state, pid, combo)
         round_score = round_delta * self.c["round_weight"]
         counter_score = 0.0
         counter_label = ""
@@ -143,7 +163,7 @@ class InformedScorer(TestableModel):
         return self.c["pass_neutral"]
 
     def _player_can_beat(self, state, pid, combo):
-        finder = ComboFinder(state.hands[pid], state.level)
+        finder = self._hand_finder(state, pid)
         resp = finder.pick_response(combo)
         if resp and can_beat(resp, combo): return True
         bomb = finder._find_any_bomb()
@@ -156,9 +176,10 @@ class InformedScorer(TestableModel):
             if self._player_can_beat(state, p, combo): return p
         return None
 
-    def _explain(self, combo, state, pid, my_team):
+    def _explain(self, combo, state, pid, my_team, who=None):
+        if who is None:
+            who = self._first_who_can_beat(state, pid, combo)
         parts = [f"出{combo.combo_type.name}"]
-        who = self._first_who_can_beat(state, pid, combo)
         if who is None: parts.append("| 无人能压")
         elif {0:0,1:1,2:0,3:1}[who] == my_team: parts.append(f"| 队友P{who}可接")
         else: parts.append(f"| 对手P{who}能压")

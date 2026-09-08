@@ -40,6 +40,11 @@ class MCDecider:
         self.num_samples = num_samples
         self.time_limit_ms = time_limit_ms
         self._config = config
+        # Level-keyed RulesEngine cache: the rollout validates one play per
+        # step and a game's level never changes mid-simulation (profiling:
+        # 2.9M constructions per game were pure waste; validation itself is
+        # only ~2% of runtime but the cache is free).
+        self._rules_cache: dict = {}
 
     def choose_play(self, view: PlayerView):
         """Main entry point. Returns list[Card] like BaseAgent."""
@@ -210,7 +215,10 @@ class MCDecider:
                 from .agent import BlindAgent
                 play_cards = BlindAgent().choose_play(sim_view)
 
-            rules = RulesEngine(sim_state.level)
+            rules = self._rules_cache.get(sim_state.level)
+            if rules is None:
+                rules = RulesEngine(sim_state.level)
+                self._rules_cache[sim_state.level] = rules
             result = rules.validate_play(
                 cards=play_cards, hand=hand,
                 table_state=sim_state.table,

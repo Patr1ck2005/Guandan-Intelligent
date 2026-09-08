@@ -23,6 +23,11 @@ class Sampler:
         raise NotImplementedError
 
 
+# Module-level constant deck: ids 0..107 are pure functions of the id, so
+# building this once saves a 108-card rebuild per sample() call.
+_ALL_CARDS: List[Card] = [Card.from_id(i) for i in range(108)]
+
+
 class RandomSampler(Sampler):
     """Pure random shuffle of unseen pool, dealt by opponent hand size."""
 
@@ -45,8 +50,8 @@ class RandomSampler(Sampler):
     def _unseen(self, view: PlayerView) -> List[Card]:
         my_ids = {c.id for c in view.my_hand}
         played_ids = {c.id for c in view.played_cards}
-        return [Card.from_id(i) for i in range(108)
-                if i not in my_ids and i not in played_ids]
+        return [c for c in _ALL_CARDS
+                if c.id not in my_ids and c.id not in played_ids]
 
 
 from .constrained_sampler import ConstrainedSampler

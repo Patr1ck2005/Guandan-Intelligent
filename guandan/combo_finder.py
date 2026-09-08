@@ -25,11 +25,18 @@ class ComboFinder:
         self.level = level
         self._parser = ComboParser(level)
         self._by_rank: Dict[Rank, List[Card]] = {}
+        # Single pass for by_rank + wild/normal split (profiling hotspot:
+        # two comprehensions called is_wild twice per card ~340M times/game).
+        wilds: List[Card] = []
+        normals: List[Card] = []
         for c in hand:
             self._by_rank.setdefault(c.rank, []).append(c)
-
-        self.wilds = [c for c in hand if c.is_wild(level)]
-        self.normals = [c for c in hand if not c.is_wild(level)]
+            if c.is_wild(level):
+                wilds.append(c)
+            else:
+                normals.append(c)
+        self.wilds = wilds
+        self.normals = normals
         self.wild_count = len(self.wilds)
 
     # ------------------------------------------------------------------
