@@ -100,36 +100,13 @@ def test_get_value_net_singleton(monkeypatch, tmp_path):
     assert nn_value.get_value_net() is None  # weights absent → heuristic path
 
 
-def test_ismcts_leaf_slot_uses_network_when_available(state_view, monkeypatch):
-    """rollout_depth>0 + available weights → _leaf_value consults the net;
-    unavailable weights → rounds heuristic (no crash)."""
-    from guandan.ai.ismcts import ISMCTSDecider
+def test_ismcts_rollback_keeps_value_net_module_intact():
+    """After the ismcts rollback (multi-level rewrite measured 0-20 vs
+    blind), the ISMCTS leaf slot is gone — the value network module must
+    still load/predict independently so stage-4 integration can return."""
+    from guandan.ai.ismcts import ISMCTSDecider  # noqa: F401  import sanity
 
-    state, view = state_view
-    dec = ISMCTSDecider(rollout_depth=1)
-    dec._root_player_id = view.player_id
-
-    class _StubNet:
-        available = True
-
-        @staticmethod
-        def predict(feat):
-            return 0.73
-
-    dec_val = dec._leaf_value(state, 0, net_override=_StubNet())
-    assert dec_val is True  # stub says 73% root win
-
-    # Heuristic fallback (no net) must return a bool
-    dec_val2 = dec._leaf_value(state, 0, net_override=None)
-    assert isinstance(dec_val2, bool)
-
-    # Broken net degrades to heuristic without raising
-    class _BrokenNet:
-        available = True
-
-        @staticmethod
-        def predict(feat):
-            raise RuntimeError("boom")
-
-    dec_val3 = dec._leaf_value(state, 0, net_override=_BrokenNet())
-    assert isinstance(dec_val3, bool)
+    net = ValueNetwork()
+    X = np.random.default_rng(5).normal(size=(4, FEATURE_DIM)).astype(np.float32)
+    p = net.predict_batch(X)
+    assert np.all((p >= 0) & (p <= 1))

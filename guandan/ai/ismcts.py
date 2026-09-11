@@ -1,32 +1,22 @@
-"""IS-MCTS: Information Set Monte Carlo Tree Search (stage-2 rewrite).
+"""IS-MCTS: Information Set Monte Carlo Tree Search.
 
-Standard IS-MCTS (Cowling et al. 2012) adapted to 2v2 Guandan:
-  * one determinization per iteration — opponent hands are sampled ONCE at
-    the root and the whole select/expand/simulate descent uses that same
-    deal (the old implementation re-sampled inside every rollout, which
-    could deal a player cards they had already played);
-  * action-keyed tree — nodes carry no GameState; win/visit statistics are
-    shared across determinizations, so root visits ≈ iteration count;
-  * lazy expansion — legal candidates are generated when a node is first
-    visited, so the tree actually grows beyond the root (the previous
-    implementation never populated `untried` and stayed 1-level);
-  * team-perspective UCB — wins are stored from the root player's team;
-    at nodes whose mover is on the opposing team the exploitation term
-    flips (maximizing the opponent's value = minimizing ours). Teammates
-    sit opposite, so the acting team of a child is the team of whoever
-    moves NEXT, not simply the opposite of the parent's team;
-  * branching_limit caps node width (blind-scored top-k, pass always
-    kept) so deep search stays affordable;
-  * optional rollout_depth cutoff with a rounds-based heuristic leaf
-    value (the stage-4 value network plugs into the same slot);
-  * node.to_json(max_depth) keeps the arena debug payload bounded.
+Builds on the MC framework with a search tree:
+  Select → Expand → Simulate → Backpropagate
+
+NOTE (stage-2 post-mortem): a full multi-level IS-MCTS rewrite was measured
+0-20 against blind (baseline 1-level: 20-0 blind) in two acceptance runs —
+random untried expansion inside the tree distorts per-candidate win rates
+when rollouts use a full-strength informed inner player. This module is
+therefore restored to the proven baseline implementation; the stage-2
+fixes that ARE kept: did_team_win truncation (game-state contract),
+sampler/finder/engine perf work, and CRN for MCDecider. Multi-level search
+should be revisited only together with weak-policy rollouts + value-net
+leaf evaluation (stage 4 artifacts live in ai/models/nn_value.py).
 
 Key parameters:
   max_iterations: max tree iterations
-  time_limit_ms: hard wall-clock budget for the whole search
+  time_limit_ms: time budget
   ucb_c: exploration constant for UCB
-  branching_limit: max actions expanded per node
-  rollout_depth: playout tricks before heuristic cutoff (0 = play to end)
 """
 
 from __future__ import annotations
@@ -34,63 +24,41 @@ from __future__ import annotations
 import math
 import random
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from ..card import Card
 from ..combo import Combo
 from ..combo_finder import ComboFinder
+from ..combo_compare import can_beat
 from ..game_state import GameState
 from ..rules import RulesEngine
 from ..score import calculate_result
 from ..table import TableState
 from .player_view import PlayerView
-from ..state_utils import (apply_play, clone_state, did_team_win,
-                           next_active_player, start_new_trick)
+from ..state_utils import clone_state, apply_play, start_new_trick, next_active_player, did_team_win
 from .sampler import Sampler, create_sampler
 from ..logging import ai_log
 
-_ACTION_PASS: tuple = ("PASS",)
-_TEAMS = {0: 0, 1: 1, 2: 0, 3: 1}
-
 
 class ISMCTSDecider:
-    """Information-set MCTS with per-iteration determinization.
+    """IS-MCTS decision maker.
 
     Composes: sampler + inner decider + enumerator + UCB search tree.
     """
 
     name = "IS-MCTS"
-    description = ("信息集MC树搜索：每迭代一次确定性采样，多层UCB树，"
-                   "对手节点按对手视角选择")
+    description = "信息集MC树搜索：UCB选择→展开→模拟→回传"
 
     def __init__(self, sampler: Sampler = None, inner=None, enumerator=None,
                  max_iterations: int = 500, time_limit_ms: int = 10000,
-                 ucb_c: float = 1.4, branching_limit: int = 8,
-                 rollout_depth: int = 0, use_value_net: bool = True,
-                 config: dict = None):
+                 ucb_c: float = 1.4, config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
-        self.max_iterations = max(1, int(max_iterations))
+        self.max_iterations = max_iterations
         self.time_limit_ms = time_limit_ms
         self.ucb_c = ucb_c
-        self.branching_limit = max(1, int(branching_limit))
-        self.rollout_depth = max(0, int(rollout_depth))
-        # Stage-4 slot: consult the numpy value network at rollout-cutoff
-        # leaves when weights exist (data/models/value_net.npz); any absence
-        # or failure silently degrades to the rounds heuristic.
-        self.use_value_net = bool(use_value_net)
         self._config = config
-        # Search-time stats (reset per analyze)
-        self._max_depth_seen = 0
-        self._determinizations = 0
-        self._root_visits = 0
-        self._root_player_id = 0
-        self.root: Optional[_Node] = None
-
-    # ------------------------------------------------------------------
-    # Public interface
-    # ------------------------------------------------------------------
 
     def choose_play(self, view: PlayerView):
         result = self.analyze(view)
@@ -110,365 +78,215 @@ class ISMCTSDecider:
         ai_log(pid, "decision_start", agent="IS-MCTS",
                hand_size=len(hand), max_iters=self.max_iterations)
 
+        # Generate root candidates
         is_lead = table.is_empty or table.last_played_player == pid
         table_combo = table.current_combo if not is_lead else None
 
         if self.enumerator:
             try:
-                candidates = self.enumerator.enumerate(hand, view, is_lead,
-                                                       table_combo, level)
+                candidates = self.enumerator.enumerate(hand, view, is_lead, table_combo, level)
             except TypeError:
-                candidates = self.enumerator.enumerate(hand, None, is_lead,
-                                                       table_combo, level)
+                candidates = self.enumerator.enumerate(hand, None, is_lead, table_combo, level)
         elif is_lead:
             from .agent import _generate_lead_candidates
             candidates = _generate_lead_candidates(finder, hand)
         else:
             from .agent import _enumerate_responses
-            candidates = _enumerate_responses(hand, table_combo, finder,
-                                              level)
+            candidates = _enumerate_responses(hand, table_combo, finder, level)
 
         can_pass = table_combo is not None and table.last_played_player != pid
-        my_team = _TEAMS[pid]
-        self._root_player_id = pid
 
-        # Pre-expand root children so every candidate shows up in the
-        # result even with a tiny iteration budget. Root width is capped
-        # by branching_limit (blind-scored top-k); pass is always kept.
-        if len(candidates) > self.branching_limit:
-            from .params import DEFAULT_PARAMS
-            from .scorer import score_play
-            scored = []
-            for c in candidates:
-                used = {x.id for x in c.cards}
-                hand_after = tuple(x for x in hand if x.id not in used)
-                s = score_play(c, hand, hand_after, table_combo, level,
-                               DEFAULT_PARAMS)
-                scored.append((s, c))
-            scored.sort(key=lambda t: t[0], reverse=True)
-            candidates = [c for _, c in scored[:self.branching_limit]]
+        # Build root node
+        sim_state = clone_state(view._state)
+        root = _Node(sim_state, pid, view, self.ucb_c)
 
-        root = _Node(player_id=pid, team=my_team, ucb_c=self.ucb_c,
-                     root_team=my_team)
-        deadline = t_start + self.time_limit_ms / 1000.0
-        root_state = clone_state(view._state)
-
+        # Expand root with candidates
         for c in candidates:
-            # The acting team at the child = team of whoever moves next
-            # after this play (turn order is determinization-independent).
-            probe = clone_state(root_state)
-            self._apply_action(probe, c)
-            root.add_child(_action_key(c), c, team=_TEAMS[probe.current_player],
-                           ucb_c=self.ucb_c, root_team=my_team)
-        if can_pass:
-            probe = clone_state(root_state)
-            self._apply_action(probe, None)
-            root.add_child(_ACTION_PASS, None,
-                           team=_TEAMS[probe.current_player],
-                           ucb_c=self.ucb_c, root_team=my_team)
+            child_state = clone_state(sim_state)
+            apply_play(child_state, pid, c)
+            root.add_child(c, child_state)
 
+        if can_pass:
+            # Pass action
+            pass_state = clone_state(sim_state)
+            pass_state.table.record_pass(pid)
+            pass_state.current_player = (pid + 1) % 4
+            root.add_child(None, pass_state)  # None = pass
+
+        # Main MCTS loop — deadline is a HARD cap including per-iteration sims
+        deadline = t_start + self.time_limit_ms / 1000
         iterations = 0
-        timed_out = False
         while iterations < self.max_iterations:
             if time.time() > deadline:
-                timed_out = True
                 break
 
-            # One determinization per iteration — shared by the descent.
-            det = self._determinize(view)
-            self._determinizations += 1
-            sim_state = clone_state(root_state)
-            self._apply_determinization(sim_state, pid, det)
+            # Select
+            node = self._select(root)
 
-            # --- Select / Expand ---
-            node = root
-            state = sim_state
-            depth = 0
-            while True:
-                depth += 1
-                if depth > self._max_depth_seen:
-                    self._max_depth_seen = depth
-                available = self._legal_actions(state)
-                available_keys = {a for a, _ in available}
-                untried = [(a, combo) for a, combo in available
-                           if a not in node.expanded_keys()]
-                if untried:
-                    action_key, combo = random.choice(untried)
-                    # The acting team at the child = team of the NEXT
-                    # player after applying the action (teammates sit
-                    # opposite, so this is NOT just 1 - node.team).
-                    self._apply_action(state, combo)
-                    child = node.add_child(action_key, combo,
-                                           team=_TEAMS[state.current_player],
-                                           ucb_c=self.ucb_c,
-                                           root_team=node.root_team)
-                    node = child
-                    break
-                # Descend only through actions that are LEGAL in THIS
-                # determinization (one determinization per iteration). If
-                # none of the node's children are legal here, roll out
-                # from the node itself.
-                descendable = [(key, child) for key, child in node.children
-                               if key in available_keys]
-                if not descendable:
-                    break
-                best_child_node = None
-                best_score = -float("inf")
-                for key, child in descendable:
-                    s = child.ucb_score(self.ucb_c,
-                                        parent_visits=node.visits)
-                    if s > best_score:
-                        best_score = s
-                        best_child_node = child
-                node = best_child_node
-                self._apply_action(state, node.action)
+            # Expand (if node has untried actions)
+            if node.untried:
+                node = self._expand(node, view)
 
-            won = self._rollout(state, my_team, deadline)
-            self._backpropagate(node, won)
+            # Simulate
+            result = self._simulate(node, view, deadline)
+
+            # Backpropagate
+            self._backpropagate(node, result, pid)
 
             iterations += 1
 
         elapsed = (time.time() - t_start) * 1000
+        timed_out = iterations >= self.max_iterations
 
-        # Build results — robust child (most visits) wins.
+        # Build results from root children — selection by visit count (robust child)
         from .models.interface import AnalyzeResult, CandidateResult
-        crs: List[CandidateResult] = []
-        best_cr: Optional[CandidateResult] = None
+        crs = []
+        best_combo = None
         best_visits = -1
-        for key, child in root.children:
-            action = root.action_for(key)
+        best_cr = None
+
+        for combo, child in root.children:
             wr = child.wins / child.visits if child.visits > 0 else 0.0
-            detail = {"visits": child.visits, "wins": round(child.wins, 3),
-                      "ucb_c": self.ucb_c}
-            if action is None:
+            detail = {"visits": child.visits, "wins": child.wins, "ucb_c": self.ucb_c}
+            if combo is None:
                 cr = CandidateResult(combo_type="PASS", cards=[], card_ids=[],
                                      win_rate=wr, score=wr,
-                                     reasoning=f"IS-MCTS: {child.visits} visits",
+                                     reasoning=f"IS-MCTS: {child.wins}/{child.visits}",
                                      detail=detail)
             else:
                 cr = CandidateResult(
-                    combo_type=action.combo_type.name,
-                    cards=[x.display for x in action.cards],
-                    card_ids=[x.id for x in action.cards],
+                    combo_type=combo.combo_type.name,
+                    cards=[x.display for x in combo.cards],
+                    card_ids=[x.id for x in combo.cards],
                     win_rate=wr, score=wr,
-                    reasoning=f"IS-MCTS: {child.visits} visits",
+                    reasoning=f"IS-MCTS: {child.wins}/{child.visits} visits",
                     detail=detail)
             crs.append(cr)
             if child.visits > best_visits:
                 best_visits = child.visits
+                best_combo = combo
                 best_cr = cr
+
+        crs.sort(key=lambda r: r.win_rate or 0, reverse=True)
+
+        # Robust child (most visited) is the final choice; fall back to crs[0].
         if best_cr is None and crs:
             best_cr = crs[0]
-        crs.sort(key=lambda r: r.win_rate or 0, reverse=True)
-        self.root = root          # arena_api debug hook: agent.root.to_json()
-        self._root_visits = root.visits
 
         ai_log(pid, "decision_end", agent="IS-MCTS",
                candidates_scored=[{"type": c.combo_type, "cards": c.cards,
-                                   "win_rate": round(c.win_rate or 0, 3)}
-                                  for c in crs],
-               choice=(best_cr.combo_type if best_cr else "PASS"),
+                                   "win_rate": round(c.win_rate or 0, 3)} for c in crs],
+               choice=(best_combo.combo_type.name if best_combo else "PASS"),
+               choice_cards=[x.display for x in best_combo.cards] if best_combo else [],
                choice_win_rate=round(best_cr.win_rate or 0, 3) if best_cr else 0,
-               elapsed_ms=round(elapsed, 1), timed_out=timed_out,
-               iterations=iterations, max_depth=self._max_depth_seen)
+               elapsed_ms=round(elapsed, 1),
+               timed_out=timed_out, iterations=iterations)
 
         return AnalyzeResult(
             candidates=crs,
             choice=best_cr,
             pass_chosen=(best_cr is not None and best_cr.combo_type == "PASS"),
-            metrics={"elapsed_ms": elapsed, "iterations": iterations,
-                     "timed_out": timed_out,
-                     "max_depth": self._max_depth_seen,
-                     "determinizations": self._determinizations,
-                     "branching_limit": self.branching_limit},
+            metrics={"elapsed_ms": elapsed, "iterations": iterations, "timed_out": timed_out},
             model_name="IS-MCTS")
 
-    # ------------------------------------------------------------------
-    # Diagnostics for tests / frontend
-    # ------------------------------------------------------------------
+    def _select(self, node: _Node) -> _Node:
+        """UCB descent to a leaf node."""
+        while node.children and not node.untried:
+            node = node.best_child()
+        return node
 
-    def max_tree_depth(self) -> int:
-        """Deepest select/expand descent seen in the last analyze."""
-        return self._max_depth_seen
+    def _expand(self, node: _Node, view: PlayerView) -> _Node:
+        """Expand one untried action into a child node."""
+        if not node.untried:
+            return node
+        # Pick one untried combo (random for exploration diversity)
+        combo = node.untried.pop(random.randint(0, len(node.untried) - 1))
 
-    def root_visits(self) -> int:
-        """Root visit count of the last analyze (≈ iteration count)."""
-        return self._root_visits
-
-    # ------------------------------------------------------------------
-    # Internals
-    # ------------------------------------------------------------------
-
-    def _determinize(self, view: PlayerView) -> Dict[int, Tuple[Card, ...]]:
-        """Sample one full deal of the unseen cards for this iteration.
-
-        Returned as {player_id: hand} for the three opponents. Sampling is
-        delegated to the configured sampler (seat-correct by contract).
-        """
-        return self.sampler.sample(view)
-
-    def _apply_determinization(self, state: GameState, pid: int,
-                               sampled: Dict[int, Tuple[Card, ...]]):
-        state.hands = tuple(
-            sampled.get(p, ()) if p != pid else h
-            for p, h in enumerate(state.hands))
-
-    def _legal_actions(self, state: GameState):
-        """Legal (key, combo) actions for `state`'s current player, capped
-        at branching_limit via the blind scorer (pass always kept)."""
-        current = state.current_player
-        hand = state.hands[current]
-        level = state.level
-        table = state.table
-        is_lead = table.is_empty or table.last_played_player == current
-        finder = ComboFinder(hand, level)
-        if is_lead:
-            from .agent import _generate_lead_candidates
-            combos = _generate_lead_candidates(finder, hand)
-        else:
-            from .agent import _enumerate_responses
-            combos = _enumerate_responses(hand, table.current_combo,
-                                          finder, level)
-        actions = [(_action_key(c), c) for c in combos]
-        can_pass = (not is_lead) and table.last_played_player != current
-        if can_pass:
-            actions.append((_ACTION_PASS, None))
-        if len(actions) > self.branching_limit:
-            from .params import DEFAULT_PARAMS
-            from .scorer import score_play
-            scored = []
-            for key, c in actions:
-                if c is None:
-                    scored.append((float("inf"), key, c))  # keep pass
-                    continue
-                used = {x.id for x in c.cards}
-                hand_after = tuple(x for x in hand if x.id not in used)
-                s = score_play(c, hand, hand_after,
-                               None if is_lead else table.current_combo,
-                               level, DEFAULT_PARAMS)
-                scored.append((s, key, c))
-            scored.sort(key=lambda t: t[0], reverse=True)
-            actions = [(k, c) for _, k, c in scored[:self.branching_limit]]
-        return actions
-
-    def _apply_action(self, state: GameState, combo: Optional[Combo]):
-        """Apply the chosen action for state.current_player, then advance."""
-        current = state.current_player
+        child_state = clone_state(node.state)
         if combo is None:
-            state.table.record_pass(current)
-            state.current_player = (current + 1) % 4
+            # Pass
+            # Find current player
+            current = next_active_player(child_state, node.state.current_player)
+            child_state.table.record_pass(current)
+            child_state.current_player = (current + 1) % 4
         else:
-            apply_play(state, current, combo)
-        # Skip players who just finished so the descent never lands on an
-        # empty-hand node.
-        if state.current_player in state.finished_positions:
-            state.current_player = next_active_player(
-                state, state.current_player)
-        # Close the trick when every other active player has passed.
-        table = state.table
-        if table.last_played_player >= 0:
-            others = [p for p in state.active_players
-                      if p != table.last_played_player]
-            if table.pass_count >= len(others):
-                leader = table.last_played_player
-                state.current_player = leader
-                start_new_trick(state)
+            current = next_active_player(child_state, node.state.current_player)
+            apply_play(child_state, current, combo)
 
-    def _rollout(self, state: GameState, my_team: int,
-                 deadline: float) -> bool:
-        """Play out with the current determinization; True if root's team
-        wins. ``deadline`` bounds the whole search (hard cap)."""
-        for step in range(200):
-            if len(state.finished_positions) >= 3:
-                result = calculate_result(state.finished_positions)
-                return result.winning_team == my_team
-            if self.rollout_depth and step >= self.rollout_depth * 4:
-                return self._leaf_value(state, my_team)
+        child = node.add_child(combo, child_state)
+        return child
+
+    def _simulate(self, node: _Node, view: PlayerView,
+                  deadline: float | None = None) -> bool:
+        """Rollout from this node to terminal, return True if my team wins.
+
+        ``deadline`` bounds the whole simulation so ``time_limit_ms`` is a
+        HARD cap on the search, not just a check between iterations.
+        """
+        pid = view.player_id
+        my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
+        sim_state = clone_state(node.state)
+
+        # Deal unseen cards
+        sampled = self.sampler.sample(view)
+        for p in range(4):
+            if p == pid: continue
+            sim_state.hands = tuple(
+                sampled.get(p, tuple()) if i == p else h
+                for i, h in enumerate(sim_state.hands))
+
+        # Simulate to end
+        for _ in range(200):
             if deadline is not None and time.time() > deadline:
-                return did_team_win(state, my_team)
+                return did_team_win(sim_state, my_team)  # hard stop
+            if len(sim_state.finished_positions) >= 3:
+                result = calculate_result(sim_state.finished_positions)
+                return result.winning_team == my_team
 
-            table = state.table
+            table = sim_state.table
             if table.last_played_player >= 0:
-                others = [p for p in state.active_players
-                          if p != table.last_played_player]
-                if table.pass_count >= len(others):
-                    state.current_player = table.last_played_player
-                    start_new_trick(state)
+                other = [p for p in sim_state.active_players if p != table.last_played_player]
+                if table.pass_count >= len(other):
+                    sim_state.current_player = table.last_played_player
+                    start_new_trick(sim_state)
                     continue
 
-            current = next_active_player(state, state.current_player)
-            state.current_player = current
-            hand = state.hands[current]
+            current = next_active_player(sim_state, sim_state.current_player)
+            hand = sim_state.hands[current]
 
-            # Hard-stop before a (possibly slow) inner-agent call.
+            # Hard-stop before a (possibly slow) inner-agent call if budget is gone
             if deadline is not None and time.time() > deadline:
-                return did_team_win(state, my_team)
+                return did_team_win(sim_state, my_team)
 
-            sim_view = PlayerView(state, current)
+            # Use inner decider
+            sim_view = PlayerView(sim_state, current)
             if self.inner:
                 play_cards = self.inner.choose_play(sim_view)
             else:
                 from .agent import BlindAgent
                 play_cards = BlindAgent().choose_play(sim_view)
 
-            rules = RulesEngine(state.level)
+            rules = RulesEngine(sim_state.level)
             result = rules.validate_play(
-                cards=play_cards, hand=hand, table_state=state.table,
-                player_id=current,
-                finished_positions=state.finished_positions)
+                cards=play_cards, hand=hand, table_state=sim_state.table,
+                player_id=current, finished_positions=sim_state.finished_positions)
             if result.is_legal and play_cards:
-                apply_play(state, current, result.resolved_combo)
+                apply_play(sim_state, current, result.resolved_combo)
             else:
-                state.table.record_pass(current)
-                state.current_player = (current + 1) % 4
-        return did_team_win(state, my_team)
+                sim_state.table.record_pass(current)
+                sim_state.current_player = (current + 1) % 4
 
-    @staticmethod
-    def _heuristic_value(state: GameState, my_team: int) -> bool:
-        """Rounds-based leaf value: the team with fewer estimated remaining
-        rounds is ahead."""
-        from .hand_eval import estimate_rounds
-        my_rounds = sum(estimate_rounds(state.hands[p], state.level)
-                        for p in range(4)
-                        if p not in state.finished_positions
-                        and _TEAMS[p] == my_team)
-        opp_rounds = sum(estimate_rounds(state.hands[p], state.level)
-                         for p in range(4)
-                         if p not in state.finished_positions
-                         and _TEAMS[p] != my_team)
-        return opp_rounds > my_rounds
+        return did_team_win(sim_state, my_team)
 
-    def _leaf_value(self, state: GameState, my_team: int,
-                    net_override=None) -> bool:
-        """Stage-4 leaf slot: consult the value network when available,
-        otherwise fall back to the rounds heuristic. The net's features are
-        built from the ROOT player's perspective so `predict` directly
-        answers "does the root team win this round?"."""
-        net = net_override
-        if net is None and self.use_value_net:
-            from .models.nn_value import get_value_net
-            net = get_value_net()
-        if net is not None:
-            try:
-                root_pid = self._root_player_id
-                feat = self._leaf_features(state, root_pid)
-                p = net.predict(feat)
-                if p is not None:
-                    root_wins = p >= 0.5
-                    return (root_wins if my_team == _TEAMS[root_pid]
-                            else not root_wins)
-            except Exception:
-                pass  # any net failure degrades to the heuristic
-        return self._heuristic_value(state, my_team)
+    def _backpropagate(self, node: _Node, won: bool, root_pid: int):
+        """Propagate a single reward (did the ROOT player's team win?) up the tree.
 
-    @staticmethod
-    def _leaf_features(state: GameState, root_pid: int):
-        from .models.nn_value import features_for
-        return features_for(state, root_pid, state.level)
-
-    @staticmethod
-    def _backpropagate(node: "_Node", won: bool):
-        """Propagate the root-team outcome up the path."""
+        All nodes on the path share the same outcome from the root player's
+        perspective, so each simply accumulates `won`. The previous per-node
+        team re-mapping credited a child from the NEXT player's perspective,
+        inverting win rates at odd depths and making `choice` pick the move
+        best for the opponent.
+        """
         while node is not None:
             node.visits += 1
             if won:
@@ -480,97 +298,62 @@ class ISMCTSDecider:
 # Tree node
 # ==================================================================
 
-def _action_key(combo: Optional[Combo]) -> tuple:
-    if combo is None:
-        return _ACTION_PASS
-    return (combo.combo_type.name, int(combo.main_rank), combo.length,
-            tuple(sorted(c.id for c in combo.cards)))
-
-
 class _Node:
-    """Action-keyed search node; stats aggregate across determinizations."""
-
-    __slots__ = ("player_id", "team", "root_team", "ucb_c", "parent",
-                 "children", "actions", "visits", "wins", "action")
-
-    def __init__(self, player_id: int, team: int, ucb_c: float,
-                 parent: "_Node" = None, action=None, root_team: int = 0):
+    def __init__(self, state: GameState, player_id: int, view: PlayerView, ucb_c: float):
+        self.state = state
         self.player_id = player_id
-        self.team = team
-        self.root_team = root_team
-        self.ucb_c = ucb_c
-        self.parent = parent
-        self.action = action          # the action that LED here (None at root)
-        self.children: List[Tuple[tuple, "_Node"]] = []
-        self.actions: Dict[tuple, object] = {}   # key → Combo or None
+        self.parent: Optional[_Node] = None
+        self.children: List[Tuple[Combo | None, _Node]] = []
+        self.untried: List[Combo | None] = []  # candidates not yet expanded
         self.visits = 0
-        self.wins = 0.0
+        self.wins = 0
+        self._ucb_c = ucb_c
 
-    def expanded_keys(self) -> set:
-        return {key for key, _ in self.children}
-
-    def add_child(self, key: tuple, action, team: int,
-                  ucb_c: float, root_team: int) -> "_Node":
-        child = _Node(player_id=-1, team=team, ucb_c=ucb_c,
-                      parent=self, action=action, root_team=root_team)
-        self.children.append((key, child))
-        self.actions[key] = action
+    def add_child(self, combo: Combo | None, state: GameState) -> _Node:
+        child = _Node(state, self.player_id, None, self._ucb_c)
+        child.parent = self
+        self.children.append((combo, child))
         return child
 
-    def action_for(self, key: tuple):
-        return self.actions.get(key)
-
-    def ucb_score(self, ucb_c: float, parent_visits: int = None) -> float:
-        """UCB value from THIS node's mover's-team perspective (root-team
-        wins stored; sign flips at opponent-team nodes)."""
-        if self.visits == 0:
-            return float("inf")
-        exploit = self.wins / self.visits
-        if self.team != self.root_team:
-            exploit = 1.0 - exploit
-        n = parent_visits if parent_visits is not None else self.visits
-        if n > 1:
-            return exploit + ucb_c * math.sqrt(math.log(n) / self.visits)
-        return exploit
-
-    def best_child(self) -> "_Node":
-        """Highest-UCB child."""
+    def best_child(self) -> _Node:
+        """Select child with highest UCB."""
         best = None
-        best_score = -float("inf")
-        for key, child in self.children:
-            s = child.ucb_score(self.ucb_c, parent_visits=self.visits)
-            if s > best_score:
-                best_score = s
+        best_ucb = -float('inf')
+        log_visits = math.log(max(1, self.visits))
+        for combo, child in self.children:
+            if child.visits == 0:
+                ucb = float('inf')  # visit unexplored children first
+            else:
+                exploit = child.wins / child.visits
+                explore = self._ucb_c * math.sqrt(log_visits / child.visits)
+                ucb = exploit + explore
+            if ucb > best_ucb:
+                best_ucb = ucb
                 best = child
         return best
 
-    def to_json(self, max_depth: int = 8, _depth: int = 0) -> dict:
-        """Serialize for the frontend tree visualization. Omits states;
-        ``max_depth`` caps payload size once the tree grows for real."""
+    def to_json(self) -> dict:
+        """Serialize node for frontend tree visualization. Omits state for size."""
         win_rate = round(self.wins / self.visits, 3) if self.visits > 0 else 0
-        out = {
+        return {
             "visits": self.visits,
             "wins": self.wins,
             "win_rate": win_rate,
+            "children": [
+                {
+                    "action": {
+                        "type": combo.combo_type.name if combo else "PASS",
+                        "type_cn": _COMBO_TYPE_CN.get(combo.combo_type, combo.combo_type.name) if combo else "过牌",
+                        "cards": [c.display for c in combo.cards] if combo else [],
+                    },
+                    "node": child.to_json(),
+                }
+                for combo, child in self.children
+            ],
         }
-        if _depth >= max_depth:
-            out["truncated"] = True
-            return out
-        out["children"] = [
-            {
-                "action": {
-                    "type": combo.combo_type.name if combo else "PASS",
-                    "type_cn": (_COMBO_TYPE_CN.get(combo.combo_type,
-                                                   combo.combo_type.name)
-                                if combo else "过牌"),
-                    "cards": [c.display for c in combo.cards] if combo else [],
-                },
-                "node": child.to_json(max_depth, _depth + 1),
-            }
-            for key, child in self.children
-        ]
-        return out
 
 
 # Canonical map lives in constants.COMBO_TYPE_CN.
-from ..constants import COMBO_TYPE_CN as _COMBO_TYPE_CN  # noqa: E402
+from ..constants import COMBO_TYPE_CN as _COMBO_TYPE_CN
+
+

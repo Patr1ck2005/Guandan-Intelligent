@@ -75,7 +75,10 @@ def next_active_player(state: GameState, from_player: int) -> int:
 def did_team_win(state: GameState, my_team: int) -> bool:
     """Check whether *my_team* won based on finish order so far."""
     if len(state.finished_positions) >= 3:
-        result = calculate_result(state.finished_positions)
+        # Defensive truncation: the round contract ends at the 3rd finish,
+        # so anything beyond 3 is an out-of-contract simulation bug — trim
+        # to the first three rather than raising inside a rollout.
+        result = calculate_result(state.finished_positions[:3])
         return result.winning_team == my_team
     if state.finished_positions:
         return _TEAMS[state.finished_positions[0]] == my_team
