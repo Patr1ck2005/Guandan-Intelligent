@@ -24,9 +24,11 @@ BASE_SEED = 4242
 
 PAIRS = [
     ({"id": "blind", "label": "blind-v2"},
-     {"id": "ismcts", "label": "ismcts-v4-depth2", "rollout_depth": 2}, 40),
+     {"id": "ismcts", "label": "ismcts-v5-depth2-net", "rollout_depth": 2},
+     40),
     ({"id": "mc", "label": "mc-v2-crn"},
-     {"id": "ismcts", "label": "ismcts-v4-depth2", "rollout_depth": 2}, 50),
+     {"id": "ismcts", "label": "ismcts-v5-depth2-net", "rollout_depth": 2},
+     50),
 ]
 
 
@@ -53,9 +55,10 @@ def main() -> None:
             "match",
             params={"a": la_prof, "b": lb_prof, "n_games": n_games,
                     "seed": BASE_SEED + offset, "max_workers": max_workers,
-                    "stage": "stage4-acceptance-depth2"},
+                    "stage": "stage5-acceptance-depth2-net"},
             result=match.to_dict(), seed=BASE_SEED + offset,
-            notes=f"stage4 acceptance {la} vs {lb} (rollout_depth=2 heuristic)")
+            notes=f"stage5 acceptance {la} vs {lb} "
+                  f"(rollout_depth=2 + value net v2, same seeds as stage4)")
 
 
 if __name__ == "__main__":

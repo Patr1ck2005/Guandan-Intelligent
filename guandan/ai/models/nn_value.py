@@ -32,7 +32,7 @@ from ...card import Rank
 
 WEIGHTS_PATH = os.path.join("data", "models", "value_net.npz")
 RANKS = 13  # ranks 2..A; jokers tracked separately
-FEATURE_DIM = 2 * (RANKS + 2 + 2) + 2  # per-side(15 hist + 2 scalars) ×2 + 2 global
+FEATURE_DIM = 2 * (RANKS + 2 + 2) + 7  # per-side(15 hist + 2 scalars) ×2 + 7 global
 
 _TEAMS = {0: 0, 1: 1, 2: 0, 3: 1}
 
@@ -67,13 +67,26 @@ def features_for(state, viewer: int, level: int) -> np.ndarray:
         vec.append(float(sum(1 for p in range(4)
                              if _TEAMS[p] == team
                              and p in state.finished_positions)))
+    # --- global / table-state features ---
+    # Derived from table state ONLY (never current_player): mid-trick
+    # semantics of current_player differ between the real game loop (stale
+    # at trick leader) and simulations (advanced per play), so it is not a
+    # consistent feature source. These table features are what make
+    # mid-trick / rollout-cutoff positions distinguishable (stage-5 fix
+    # for the stage-4 shallow-position distortion).
+    table = state.table
     vec.append(len(state.played_cards) / 108.0)
-    vec.append(1.0 if (state.table.last_played_player >= 0
-                       and _TEAMS[state.table.last_played_player] == my_team)
+    vec.append(1.0 if (table.last_played_player >= 0
+                       and _TEAMS[table.last_played_player] == my_team)
                else 0.0)
+    vec.append((len(table.current_combo.cards) / 8.0)
+               if table.current_combo is not None else 0.0)
+    vec.append(table.pass_count / 3.0)
+    vec.append(1.0 if table.is_empty else 0.0)
+    vec.append(len(state.hands[viewer]) / 27.0)
+    mate = next(p for p in range(4) if p != viewer and _TEAMS[p] == my_team)
+    vec.append(len(state.hands[mate]) / 27.0)
     return np.asarray(vec, dtype=np.float32)
-    # ``level`` is accepted for call-site symmetry with the dataset builder
-    # (it may enter the feature vector later); currently unused.
 
 
 class ValueNetwork:
