@@ -199,9 +199,12 @@ class ValueNetwork:
         return path
 
     @classmethod
-    def load(cls, path: str = WEIGHTS_PATH) -> "ValueNetwork":
+    def load(cls, path: Optional[str] = None) -> "ValueNetwork":
         """Load weights; a missing file yields available=False (callers
-        fall back to the heuristic leaf value)."""
+        fall back to the heuristic leaf value). ``path=None`` resolves the
+        module-global WEIGHTS_PATH at call time (test-monkeypatchable)."""
+        if path is None:
+            path = WEIGHTS_PATH
         if not os.path.exists(path):
             net = cls()
             net.available = False
@@ -229,6 +232,6 @@ def get_value_net() -> Optional[ValueNetwork]:
     gameplay falls back to the heuristic value with zero overhead."""
     global default_value_net
     if default_value_net is None:
-        net = ValueNetwork.load()
+        net = ValueNetwork.load(WEIGHTS_PATH)  # global read at call time
         default_value_net = net if net.available else None
     return default_value_net
