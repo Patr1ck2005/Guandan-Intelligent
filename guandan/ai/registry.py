@@ -46,15 +46,16 @@ _builder.param(_mc, "two_stage", "select", "False", label="两阶段评审",
                options={"True": "开", "False": "关"})
 _builder.param(_mc, "refine_top_k", "int", 8, label="精评候选数")
 
-# IS-MCTS — restored to the baseline 1-level implementation after the
-# stage-2 multi-level rewrite measured 0-20 vs blind (see ismcts.py
-# post-mortem note). Stage-2/4 keyword args are not accepted by this
-# signature; the factory falls back for signature compatibility.
+# IS-MCTS — baseline 1-level implementation + stage-4 rollout cutoff slot
+# (multi-level rewrite measured 0-20 vs blind; see ismcts.py post-mortem).
 _ism = _builder.model("decider", "ismcts", "IS-MCTS 树搜索",
-    description="UCB 候选评审：对候选逐个胜率模拟，按访问次数选优（1 层 UCB）", is_mc=True)
+    description="UCB 候选评审：对候选逐个胜率模拟，按访问次数选优（1 层 UCB，支持价值网络截断估值）", is_mc=True)
 _builder.param(_ism, "max_iterations", "int", 500, label="最大迭代")
 _builder.param(_ism, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_ism, "ucb_c", "float", 1.4, label="UCB探索常数", step=0.1)
+_builder.param(_ism, "rollout_depth", "int", 0, label="Rollout截断(0=到底)")
+_builder.param(_ism, "use_value_net", "select", "True", label="价值网络叶子估值",
+               options={"True": "开", "False": "关"})
 _builder.param(_ism, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
 _builder.param(_ism, "inner", "ref", "informed", label="内层模型", ref_category="inner_model")
@@ -259,7 +260,6 @@ def create_agent_for_player(config: dict, player_id: int):
                     max_iterations=_to_int(params, "max_iterations", 500),
                     time_limit_ms=_to_int(params, "time_limit_ms", 10000),
                     ucb_c=_to_float(params, "ucb_c", 1.4),
-                    branching_limit=_to_int(params, "branching_limit", 8),
                     rollout_depth=_to_int(params, "rollout_depth", 0),
                     use_value_net=_to_bool(params.get("use_value_net"), True),
                     config=config)

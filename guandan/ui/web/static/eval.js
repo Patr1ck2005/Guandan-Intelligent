@@ -22,6 +22,7 @@ const MODEL_PARAMS = {
     { key: 'time_limit_ms', label: '时限ms', dflt: 300 },
     { key: 'inner', label: '内层', dflt: 'blind', opts: ['blind', 'informed', 'round', 'exact'] },
     { key: 'enumerator', label: '枚举', dflt: 'full', opts: ['full', 'top_n', 'memory'] },
+    { key: 'rollout_depth', label: '截断', dflt: 0 },
   ],
   llm: [
     { key: 'model', label: '模型', dflt: 'deepseek-chat', opts: ['deepseek-chat', 'deepseek-reasoner'] },

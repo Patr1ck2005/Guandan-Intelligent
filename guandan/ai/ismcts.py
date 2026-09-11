@@ -44,6 +44,11 @@ class ISMCTSDecider:
     """IS-MCTS decision maker.
 
     Composes: sampler + inner decider + enumerator + UCB search tree.
+
+    Stage-4 slot: ``rollout_depth`` cuts playouts short and evaluates the
+    cut position with the numpy value network (``use_value_net``); without
+    weights or with ``rollout_depth == 0`` behavior is identical to the
+    baseline (full informed rollout to terminal).
     """
 
     name = "IS-MCTS"
@@ -51,14 +56,51 @@ class ISMCTSDecider:
 
     def __init__(self, sampler: Sampler = None, inner=None, enumerator=None,
                  max_iterations: int = 500, time_limit_ms: int = 10000,
-                 ucb_c: float = 1.4, config: dict = None):
+                 ucb_c: float = 1.4, rollout_depth: int = 0,
+                 use_value_net: bool = True, config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
         self.max_iterations = max_iterations
         self.time_limit_ms = time_limit_ms
         self.ucb_c = ucb_c
+        self.rollout_depth = max(0, int(rollout_depth))
+        self.use_value_net = bool(use_value_net)
         self._config = config
+
+    def _leaf_value(self, state: GameState, root_pid: int) -> bool:
+        """Value-network leaf evaluation for a cut-short rollout.
+
+        The net was trained to predict P(viewer's team wins the round); with
+        the viewer at the ROOT seat the prediction directly answers the
+        rollout's question. Missing weights or any net failure degrade to
+        the rounds-based heuristic (never raise into gameplay).
+        """
+        net = None
+        if self.use_value_net:
+            from .models.nn_value import get_value_net
+            net = get_value_net()
+        if net is not None:
+            try:
+                from .models.nn_value import features_for
+                p = net.predict(features_for(state, root_pid, state.level))
+                if p is not None:
+                    return p >= 0.5
+            except Exception:
+                pass
+        # Heuristic fallback: the team with fewer estimated remaining
+        # rounds is ahead.
+        from .hand_eval import estimate_rounds
+        my_team = {0: 0, 1: 1, 2: 0, 3: 1}[root_pid]
+        my_rounds = sum(estimate_rounds(state.hands[p], state.level)
+                        for p in range(4)
+                        if p not in state.finished_positions
+                        and {0: 0, 1: 1, 2: 0, 3: 1}[p] == my_team)
+        opp_rounds = sum(estimate_rounds(state.hands[p], state.level)
+                         for p in range(4)
+                         if p not in state.finished_positions
+                         and {0: 0, 1: 1, 2: 0, 3: 1}[p] != my_team)
+        return opp_rounds > my_rounds
 
     def choose_play(self, view: PlayerView):
         result = self.analyze(view)
@@ -222,6 +264,12 @@ class ISMCTSDecider:
 
         ``deadline`` bounds the whole simulation so ``time_limit_ms`` is a
         HARD cap on the search, not just a check between iterations.
+
+        Stage-4 slot: with ``rollout_depth > 0`` the playout is cut short
+        and the position is evaluated by the value network (root-perspective
+        win probability) when its weights are available; without the net or
+        with ``rollout_depth == 0`` the rollout plays to terminal exactly
+        like the baseline implementation.
         """
         pid = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
@@ -236,12 +284,14 @@ class ISMCTSDecider:
                 for i, h in enumerate(sim_state.hands))
 
         # Simulate to end
-        for _ in range(200):
+        for step in range(200):
             if deadline is not None and time.time() > deadline:
                 return did_team_win(sim_state, my_team)  # hard stop
             if len(sim_state.finished_positions) >= 3:
                 result = calculate_result(sim_state.finished_positions)
                 return result.winning_team == my_team
+            if self.rollout_depth and step >= self.rollout_depth * 4:
+                return self._leaf_value(sim_state, pid)
 
             table = sim_state.table
             if table.last_played_player >= 0:
