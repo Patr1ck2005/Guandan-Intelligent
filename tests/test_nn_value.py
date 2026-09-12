@@ -101,9 +101,10 @@ def test_get_value_net_singleton(monkeypatch, tmp_path):
 
 
 def test_ismcts_leaf_slot_uses_network_when_available(state_view, monkeypatch):
-    """v4 leaf slot: rollout_depth>0 + available weights → _leaf_value
-    consults the net; missing weights or a broken net degrade to the
-    rounds heuristic without raising."""
+    """v4 leaf slot (v5 semantics): rollout_depth>0 + available weights →
+    _leaf_value returns the net's CONTINUOUS p (thresholding at 0.5
+    collapses the UCB signal); missing weights or a broken net degrade to
+    the 0/1 rounds heuristic without raising."""
     from guandan.ai.ismcts import ISMCTSDecider
 
     state, view = state_view
@@ -120,11 +121,11 @@ def test_ismcts_leaf_slot_uses_network_when_available(state_view, monkeypatch):
     # Stub the singleton lookup so no real weights are needed.
     import guandan.ai.models.nn_value as nv
     monkeypatch.setattr(nv, "get_value_net", lambda: _StubNet())
-    assert dec._leaf_value(state, view.player_id) is True
+    assert dec._leaf_value(state, view.player_id) == pytest.approx(0.73)
 
     # Heuristic fallback when the singleton is None (weights absent)
     monkeypatch.setattr(nv, "get_value_net", lambda: None)
-    assert isinstance(dec._leaf_value(state, view.player_id), bool)
+    assert dec._leaf_value(state, view.player_id) in (0.0, 1.0)
 
     # A broken net degrades to the heuristic instead of raising
     class _BrokenNet:
@@ -135,4 +136,61 @@ def test_ismcts_leaf_slot_uses_network_when_available(state_view, monkeypatch):
             raise RuntimeError("boom")
 
     monkeypatch.setattr(nv, "get_value_net", lambda: _BrokenNet())
-    assert isinstance(dec._leaf_value(state, view.player_id), bool)
+    assert dec._leaf_value(state, view.player_id) in (0.0, 1.0)
+
+
+# --- stage-5 table-state features (globals start at index 34) ------------
+# 34 played_frac, 35 last_player_is_mine, 36 combo_size/8, 37 passes/3,
+# 38 is_lead, 39 own_size/27, 40 mate_size/27
+
+
+def test_table_features_reflect_mid_trick_state(state_view):
+    """v2 table globals track the TableState so mid-trick positions are
+    distinguishable — the stage-5 fix for the shallow-position collapse."""
+    from guandan.combo import Combo, ComboType
+
+    state, view = state_view
+    vid = view.player_id
+    lead = features_for(state, vid, state.level)
+    assert lead[38] == 1.0                      # empty table → viewer leads
+    assert lead[36] == 0.0 and lead[37] == 0.0  # nothing on the table
+
+    opp = (vid + 1) % 4
+    c1, c2 = state.hands[opp][0], state.hands[opp][1]
+    combo = Combo(combo_type=ComboType.PAIR, cards=(c1, c2),
+                  main_rank=c1.rank, length=2, level=state.level)
+    state.table.record_play(opp, combo)
+    mid = features_for(state, vid, state.level)
+    assert mid[38] == 0.0                        # opponent now leads
+    assert mid[35] == 0.0                        # leader is not my team
+    assert mid[36] == pytest.approx(2 / 8.0)     # 2-card combo on table
+    assert not np.allclose(lead, mid)            # same hands, different table
+
+    state.table.record_pass((opp + 1) % 4)
+    after_pass = features_for(state, vid, state.level)
+    assert after_pass[37] == pytest.approx(1 / 3.0)
+
+
+def test_table_features_team_perspective(state_view):
+    """Team-relative globals: last-player flag follows the viewer's team;
+    own/mate hand-size globals mirror the actual hands."""
+    from guandan.combo import Combo, ComboType
+
+    teams = {0: 0, 1: 1, 2: 0, 3: 1}
+    state, view = state_view
+    vid = view.player_id
+    mate = next(p for p in range(4)
+                if p != vid and teams[p] == teams[vid])
+
+    feat = features_for(state, vid, state.level)
+    assert feat[39] == pytest.approx(len(state.hands[vid]) / 27.0)
+    assert feat[40] == pytest.approx(len(state.hands[mate]) / 27.0)
+
+    combo = Combo(combo_type=ComboType.SINGLE,
+                  cards=(state.hands[mate][0],),
+                  main_rank=state.hands[mate][0].rank, length=1,
+                  level=state.level)
+    state.table.record_play(mate, combo)
+    feat = features_for(state, vid, state.level)
+    assert feat[35] == 1.0                       # teammate leads → my team
+    assert feat[38] == 0.0

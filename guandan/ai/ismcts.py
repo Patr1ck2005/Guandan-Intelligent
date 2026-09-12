@@ -13,6 +13,18 @@ sampler/finder/engine perf work, and CRN for MCDecider. Multi-level search
 should be revisited only together with weak-policy rollouts + value-net
 leaf evaluation (stage 4 artifacts live in ai/models/nn_value.py).
 
+NOTE (stage-5 negative result): the value-net leaf at rollout_depth=2 —
+with a properly calibrated net (83.6% holdout, healthy per-slice
+calibration) and CONTINUOUS rewards — was measured 12-8 against blind on
+the same seeds where the heuristic leaf goes 3-17 (85% for ismcts).
+Mechanism: at 8-ply cutoff the net sees the temporarily favourable state
+after spending a bomb but not the long-term cost, and continuous p gaps
+between candidates (~0.2) dilute the UCB exploitation signal relative to
+binary outcomes. The heuristic rounds-based leaf remains the strongest
+leaf for shallow rollouts; use_value_net therefore defaults to False.
+The net slot stays wired for future work: candidate-aware features,
+training states drawn from the rollout policy itself, deeper cutoffs.
+
 Key parameters:
   max_iterations: max tree iterations
   time_limit_ms: time budget
@@ -49,6 +61,11 @@ class ISMCTSDecider:
     cut position with the numpy value network (``use_value_net``); without
     weights or with ``rollout_depth == 0`` behavior is identical to the
     baseline (full informed rollout to terminal).
+
+    Stage-5: ``use_value_net`` defaults to False — a calibrated net with
+    continuous leaf rewards measured WORSE than the heuristic leaf at
+    depth 2 (12-8 vs 3-17 against blind on identical seeds, myopic state
+    preference + diluted UCB signal; see module docstring).
     """
 
     name = "IS-MCTS"
@@ -57,7 +74,7 @@ class ISMCTSDecider:
     def __init__(self, sampler: Sampler = None, inner=None, enumerator=None,
                  max_iterations: int = 500, time_limit_ms: int = 10000,
                  ucb_c: float = 1.4, rollout_depth: int = 0,
-                 use_value_net: bool = True, config: dict = None):
+                 use_value_net: bool = False, config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
@@ -68,13 +85,20 @@ class ISMCTSDecider:
         self.use_value_net = bool(use_value_net)
         self._config = config
 
-    def _leaf_value(self, state: GameState, root_pid: int) -> bool:
+    def _leaf_value(self, state: GameState, root_pid: int) -> float:
         """Value-network leaf evaluation for a cut-short rollout.
 
-        The net was trained to predict P(viewer's team wins the round); with
-        the viewer at the ROOT seat the prediction directly answers the
-        rollout's question. Missing weights or any net failure degrade to
-        the rounds-based heuristic (never raise into gameplay).
+        Returns a continuous reward in [0, 1]: the net's predicted
+        P(root team wins the round) directly. Stage-5 lesson: thresholding
+        p at 0.5 into a boolean collapses the UCB signal whenever
+        candidate predictions sit on one side of 0.5 (smoke showed
+        wr=1.000 for every candidate; the stage-4 bad net showed the
+        mirrored wr=0.000). Mean-of-rewards keeps candidate ordering
+        discriminative and is identical to a win rate when rewards are
+        0/1 terminal outcomes (rollout_depth == 0).
+
+        Missing weights or any net failure degrade to the rounds-based
+        heuristic (never raise into gameplay).
         """
         net = None
         if self.use_value_net:
@@ -85,11 +109,11 @@ class ISMCTSDecider:
                 from .models.nn_value import features_for
                 p = net.predict(features_for(state, root_pid, state.level))
                 if p is not None:
-                    return p >= 0.5
+                    return float(p)
             except Exception:
                 pass
         # Heuristic fallback: the team with fewer estimated remaining
-        # rounds is ahead.
+        # rounds is ahead (0/1 reward, same scale as the net path).
         from .hand_eval import estimate_rounds
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[root_pid]
         my_rounds = sum(estimate_rounds(state.hands[p], state.level)
@@ -100,7 +124,7 @@ class ISMCTSDecider:
                          for p in range(4)
                          if p not in state.finished_positions
                          and {0: 0, 1: 1, 2: 0, 3: 1}[p] != my_team)
-        return opp_rounds > my_rounds
+        return 1.0 if opp_rounds > my_rounds else 0.0
 
     def choose_play(self, view: PlayerView):
         result = self.analyze(view)
@@ -193,7 +217,7 @@ class ISMCTSDecider:
             if combo is None:
                 cr = CandidateResult(combo_type="PASS", cards=[], card_ids=[],
                                      win_rate=wr, score=wr,
-                                     reasoning=f"IS-MCTS: {child.wins}/{child.visits}",
+                                     reasoning=f"IS-MCTS: {child.wins:g}/{child.visits}",
                                      detail=detail)
             else:
                 cr = CandidateResult(
@@ -201,7 +225,7 @@ class ISMCTSDecider:
                     cards=[x.display for x in combo.cards],
                     card_ids=[x.id for x in combo.cards],
                     win_rate=wr, score=wr,
-                    reasoning=f"IS-MCTS: {child.wins}/{child.visits} visits",
+                    reasoning=f"IS-MCTS: {child.wins:g}/{child.visits} visits",
                     detail=detail)
             crs.append(cr)
             if child.visits > best_visits:
@@ -259,8 +283,11 @@ class ISMCTSDecider:
         return child
 
     def _simulate(self, node: _Node, view: PlayerView,
-                  deadline: float | None = None) -> bool:
-        """Rollout from this node to terminal, return True if my team wins.
+                  deadline: float | None = None) -> float:
+        """Rollout from this node to terminal, return a reward in [0, 1]
+        from the ROOT player's perspective (1.0 win / 0.0 loss for real
+        terminal outcomes; the value net returns continuous p at the
+        cutoff leaf — see _leaf_value).
 
         ``deadline`` bounds the whole simulation so ``time_limit_ms`` is a
         HARD cap on the search, not just a check between iterations.
@@ -328,19 +355,20 @@ class ISMCTSDecider:
 
         return did_team_win(sim_state, my_team)
 
-    def _backpropagate(self, node: _Node, won: bool, root_pid: int):
-        """Propagate a single reward (did the ROOT player's team win?) up the tree.
+    def _backpropagate(self, node: _Node, reward: float, root_pid: int):
+        """Propagate a single reward (root player's team win probability)
+        up the tree.
 
         All nodes on the path share the same outcome from the root player's
-        perspective, so each simply accumulates `won`. The previous per-node
+        perspective, so each simply accumulates `reward` (0/1 for terminal
+        outcomes, continuous p at net leaves). The previous per-node
         team re-mapping credited a child from the NEXT player's perspective,
         inverting win rates at odd depths and making `choice` pick the move
         best for the opponent.
         """
         while node is not None:
             node.visits += 1
-            if won:
-                node.wins += 1
+            node.wins += reward
             node = node.parent
 
 

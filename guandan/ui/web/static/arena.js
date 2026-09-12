@@ -198,7 +198,7 @@ const MODEL_INFO = {
       {key:'time_limit_ms', label:'超时限制(ms)', type:'int', dflt:10000, step:1000},
       {key:'ucb_c', label:'UCB探索常数', type:'float', dflt:1.4, step:0.1},
       {key:'rollout_depth', label:'Rollout截断(0=到底)', type:'int', dflt:0, step:1},
-      {key:'use_value_net', label:'价值网络叶估值', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
+      {key:'use_value_net', label:'价值网络叶估值', type:'select', dflt:'False', opts:{'True':'开','False':'关'}},
       {key:'sampler', label:'采样器', type:'select', dflt:'random', opts:{random:'Random 纯随机',constrained:'Constrained 约束'}},
       {key:'inner', label:'内层模型', type:'ref', dflt:'informed', refs:['blind','informed','round','exact']},
       {key:'enumerator', label:'候选枚举', type:'ref', dflt:'full', refs:['full','top_n','memory']},

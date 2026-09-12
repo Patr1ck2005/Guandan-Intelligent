@@ -54,7 +54,7 @@ _builder.param(_ism, "max_iterations", "int", 500, label="最大迭代")
 _builder.param(_ism, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_ism, "ucb_c", "float", 1.4, label="UCB探索常数", step=0.1)
 _builder.param(_ism, "rollout_depth", "int", 0, label="Rollout截断(0=到底)")
-_builder.param(_ism, "use_value_net", "select", "True", label="价值网络叶子估值",
+_builder.param(_ism, "use_value_net", "select", "False", label="价值网络叶子估值",
                options={"True": "开", "False": "关"})
 _builder.param(_ism, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
@@ -261,7 +261,7 @@ def create_agent_for_player(config: dict, player_id: int):
                     time_limit_ms=_to_int(params, "time_limit_ms", 10000),
                     ucb_c=_to_float(params, "ucb_c", 1.4),
                     rollout_depth=_to_int(params, "rollout_depth", 0),
-                    use_value_net=_to_bool(params.get("use_value_net"), True),
+                    use_value_net=_to_bool(params.get("use_value_net"), False),
                     config=config)
             except TypeError:
                 # Signature fallback: an older ISMCTSDecider (e.g. during a
