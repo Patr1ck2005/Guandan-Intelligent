@@ -47,8 +47,9 @@ from ..rules import RulesEngine
 from ..score import calculate_result
 from ..table import TableState
 from .player_view import PlayerView
-from ..state_utils import clone_state, apply_play, start_new_trick, next_active_player, did_team_win
+from ..state_utils import clone_state, apply_play, next_active_player
 from .sampler import Sampler, create_sampler
+from .sim_core import deal_unseen, playout
 from ..logging import ai_log
 
 
@@ -297,6 +298,10 @@ class ISMCTSDecider:
         win probability) when its weights are available; without the net or
         with ``rollout_depth == 0`` the rollout plays to terminal exactly
         like the baseline implementation.
+
+        The rollout itself is the canonical sim_core.playout; the leaf
+        cutoff fires on the pre-trick-reset state (check order preserved
+        from the pre-refactor loop).
         """
         pid = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
@@ -304,56 +309,23 @@ class ISMCTSDecider:
 
         # Deal unseen cards
         sampled = self.sampler.sample(view)
-        for p in range(4):
-            if p == pid: continue
-            sim_state.hands = tuple(
-                sampled.get(p, tuple()) if i == p else h
-                for i, h in enumerate(sim_state.hands))
+        deal_unseen(sim_state, pid, sampled)
 
-        # Simulate to end
-        for step in range(200):
-            if deadline is not None and time.time() > deadline:
-                return did_team_win(sim_state, my_team)  # hard stop
-            if len(sim_state.finished_positions) >= 3:
-                result = calculate_result(sim_state.finished_positions)
-                return result.winning_team == my_team
-            if self.rollout_depth and step >= self.rollout_depth * 4:
-                return self._leaf_value(sim_state, pid)
+        leaf_fn = None
+        if self.rollout_depth:
+            cutoff = self.rollout_depth * 4
 
-            table = sim_state.table
-            if table.last_played_player >= 0:
-                other = [p for p in sim_state.active_players if p != table.last_played_player]
-                if table.pass_count >= len(other):
-                    sim_state.current_player = table.last_played_player
-                    start_new_trick(sim_state)
-                    continue
+            def leaf_fn(st, step, _pid=pid):
+                return self._leaf_value(st, _pid) if step >= cutoff else None
 
-            current = next_active_player(sim_state, sim_state.current_player)
-            hand = sim_state.hands[current]
-
-            # Hard-stop before a (possibly slow) inner-agent call if budget is gone
-            if deadline is not None and time.time() > deadline:
-                return did_team_win(sim_state, my_team)
-
-            # Use inner decider
-            sim_view = PlayerView(sim_state, current)
+        def _policy(st, actor):
             if self.inner:
-                play_cards = self.inner.choose_play(sim_view)
-            else:
-                from .agent import BlindAgent
-                play_cards = BlindAgent().choose_play(sim_view)
+                return self.inner.choose_play(PlayerView(st, actor))
+            from .agent import BlindAgent
+            return BlindAgent().choose_play(PlayerView(st, actor))
 
-            rules = RulesEngine(sim_state.level)
-            result = rules.validate_play(
-                cards=play_cards, hand=hand, table_state=sim_state.table,
-                player_id=current, finished_positions=sim_state.finished_positions)
-            if result.is_legal and play_cards:
-                apply_play(sim_state, current, result.resolved_combo)
-            else:
-                sim_state.table.record_pass(current)
-                sim_state.current_player = (current + 1) % 4
-
-        return did_team_win(sim_state, my_team)
+        return playout(sim_state, _policy, my_team, deadline=deadline,
+                       leaf_fn=leaf_fn)
 
     def _backpropagate(self, node: _Node, reward: float, root_pid: int):
         """Propagate a single reward (root player's team win probability)

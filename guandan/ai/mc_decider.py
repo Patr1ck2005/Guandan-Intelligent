@@ -14,8 +14,9 @@ from ..rules import RulesEngine
 from ..table import TableState
 from ..score import calculate_result
 from .player_view import PlayerView
-from ..state_utils import clone_state, apply_play, start_new_trick, next_active_player, did_team_win
+from ..state_utils import clone_state, apply_play, did_team_win
 from .sampler import Sampler, create_sampler
+from .sim_core import deal_unseen, playout
 from ..logging import ai_log
 
 
@@ -217,6 +218,10 @@ class MCDecider:
         state, so ``time_limit_ms`` is a HARD bound on each MC decision.
         ``sampled`` is a precomputed determinization (CRN pool entry); when
         None, fresh hands are sampled per simulation (legacy behavior).
+
+        The rollout itself is the canonical sim_core.playout — check order
+        (deadline → terminal → leaf → trick_end) preserves the pre-refactor
+        semantics exactly.
         """
         pid = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
@@ -238,61 +243,21 @@ class MCDecider:
         # Deal unseen cards — precomputed (CRN) or fresh per simulation.
         if sampled is None:
             sampled = self.sampler.sample(view)
-        for p in range(4):
-            if p == pid:
-                continue
-            sim_state.hands = tuple(
-                sampled.get(p, tuple()) if i == p else h
-                for i, h in enumerate(sim_state.hands))
+        deal_unseen(sim_state, pid, sampled)
 
-        # Simulate to end
-        for _ in range(200):
-            if deadline is not None and time.time() > deadline:
-                return did_team_win(sim_state, my_team)  # hard stop; report partial state
-            if len(sim_state.finished_positions) >= 3:
-                return did_team_win(sim_state, my_team)
-
-            table = sim_state.table
-            if table.last_played_player >= 0:
-                other = [p for p in sim_state.active_players
-                         if p != table.last_played_player]
-                if table.pass_count >= len(other):
-                    sim_state.current_player = table.last_played_player
-                    start_new_trick(sim_state)
-                    continue
-
-            current = next_active_player(sim_state, sim_state.current_player)
-            hand = sim_state.hands[current]
-
-            # Hard-stop before a (possibly slow) inner-agent call if budget is gone
-            if deadline is not None and time.time() > deadline:
-                return did_team_win(sim_state, my_team)
-
-            # Use inner decider
-            sim_view = PlayerView(sim_state, current)
+        def _policy(st, actor):
             if self.inner:
-                play_cards = self.inner.choose_play(sim_view)
-            else:
-                from .agent import BlindAgent
-                play_cards = BlindAgent().choose_play(sim_view)
+                return self.inner.choose_play(PlayerView(st, actor))
+            from .agent import BlindAgent
+            return BlindAgent().choose_play(PlayerView(st, actor))
 
-            rules = self._rules_cache.get(sim_state.level)
-            if rules is None:
-                rules = RulesEngine(sim_state.level)
-                self._rules_cache[sim_state.level] = rules
-            result = rules.validate_play(
-                cards=play_cards, hand=hand,
-                table_state=sim_state.table,
-                player_id=current,
-                finished_positions=sim_state.finished_positions)
+        return playout(sim_state, _policy, my_team, deadline=deadline,
+                       rules_for=self._rules_for) > 0.5
 
-            if not result.is_legal:
-                play_cards = []
-
-            if play_cards:
-                apply_play(sim_state, current, result.resolved_combo)
-            else:
-                sim_state.table.record_pass(current)
-                sim_state.current_player = (current + 1) % 4
-
-        return did_team_win(sim_state, my_team)
+    def _rules_for(self, level: int) -> RulesEngine:
+        """Per-level RulesEngine cache (rules are stateless validators)."""
+        rules = self._rules_cache.get(level)
+        if rules is None:
+            rules = RulesEngine(level)
+            self._rules_cache[level] = rules
+        return rules

@@ -14,8 +14,9 @@ from ...combo import Combo
 from ...combo_finder import ComboFinder
 from ...combo_compare import can_beat
 from ...game_state import GameState
-from ...state_utils import clone_state, apply_play
+from ...state_utils import clone_state, apply_play, next_active_player
 from ..player_view import PlayerView
+from ..sim_core import is_terminal, trick_complete, new_trick
 from .interface import TestableModel, AnalyzeResult, CandidateResult
 
 
@@ -136,39 +137,29 @@ class EndgameExactSolver(TestableModel):
             return 0
         if depth > 20:
             return 0
-        if len(state.finished_positions) >= 3:
+        if is_terminal(state):
             self._terminal_evals += 1
             from ...score import calculate_result
-            result = calculate_result(state.finished_positions)
+            result = calculate_result(state.finished_positions[:3])
             teams = {0: 0, 1: 1, 2: 0, 3: 1}
             if result.winning_team == my_team:
                 return 10 - depth
             return -10 + depth
 
         # Find next active player
-        for _ in range(4):
-            if current_pid not in state.finished_positions:
-                break
-            current_pid = (current_pid + 1) % 4
+        current_pid = next_active_player(state, current_pid)
 
         table = state.table
         hand = state.hands[current_pid]
         finder = ComboFinder(hand, state.level)
 
         # Check trick end
-        if table.last_played_player >= 0:
-            other_active = [p for p in state.active_players if p != table.last_played_player]
-            if table.pass_count >= len(other_active):
-                state.current_player = table.last_played_player
-                from ...game import Game
-                # Start new trick manually
-                leader = table.last_played_player
-                state.table.reset_for_new_trick(leader)
-                state.trick_number += 1
-                state.current_player = leader
-                current_pid = leader
-                hand = state.hands[current_pid]
-                finder = ComboFinder(hand, state.level)
+        if trick_complete(state):
+            new_trick(state)
+            current_pid = state.current_player
+            table = state.table
+            hand = state.hands[current_pid]
+            finder = ComboFinder(hand, state.level)
 
         # Generate candidates
         if table.is_empty or table.last_played_player == current_pid:

@@ -57,6 +57,10 @@ class Game:
         # round since the deck is re-dealt.
         from .ai.action_log import ActionLog
         self.action_log = ActionLog()
+        # Persistent agent-call executor (created lazily on first timed
+        # decision, shut down when play_game exits). One executor per GAME
+        # instead of one per decision — no allocation churn per ply.
+        self._executor: Optional[ThreadPoolExecutor] = None
 
     def play_game(self) -> GameResult:
         """Play until one team wins.
@@ -92,6 +96,10 @@ class Game:
         except Exception as e:
             game_logger.warning("game_error", error=f"{type(e).__name__}: {e}"[:200])
             raise
+        finally:
+            if self._executor is not None:
+                self._executor.shutdown(wait=False, cancel_futures=True)
+                self._executor = None
 
     def _play_round(self, starter_hint: Optional[int] = None) -> RoundResult:
         """Play one round (one hand).
@@ -106,6 +114,11 @@ class Game:
             level = self.team_levels[constants.TEAMS[starter_hint]]
         else:
             level = self.team_levels[0]
+        # RulesEngine is re-created EVERY round on purpose: the round's level
+        # changes with the previous round's winner, and the engine validates
+        # against that level. Treat this as the documented contract (agents
+        # must not cache RuleEngines across rounds; sim_core caches per level
+        # within a single decision only).
         self.rules = RulesEngine(level)
 
         # Deal (isolated RNG → per-seed reproducible shuffles)
@@ -208,21 +221,31 @@ class Game:
                               action_log=self.action_log,
                               tribute_records=self.tribute_records)
 
+            # Contract (see ai/sim_core.py): current_player ALWAYS points at
+            # the player whose decision is pending. Simulations maintain the
+            # same invariant, so agent logic sees one consistent semantics in
+            # real games and sims alike.
+            self.state.current_player = current
+
             if self.agent_timeout_ms > 0:
                 timeout_s = self.agent_timeout_ms / 1000
-                executor = ThreadPoolExecutor(max_workers=1)
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=1)
                 try:
-                    future = executor.submit(agent.choose_play, view)
+                    future = self._executor.submit(agent.choose_play, view)
                     play_cards = future.result(timeout=timeout_s)
                 except FutureTimeoutError:
                     game_logger.warning("agent_timeout", player=current,
                                         timeout_ms=self.agent_timeout_ms)
                     play_cards = self._force_play(current, hand)
-                    # Do NOT block on shutdown: the worker keeps running until the
-                    # agent itself returns, so the timeout truly caps this move.
-                    executor.shutdown(wait=False, cancel_futures=True)
-                else:
-                    executor.shutdown(wait=True)
+                    # Abandon this executor: the timed-out agent still occupies
+                    # its worker thread until it returns on its own. The next
+                    # timed decision lazily creates a fresh executor, so a
+                    # stuck agent can never delay subsequent decisions
+                    # (per-decision timeout isolation preserved).
+                    if self._executor is not None:
+                        self._executor.shutdown(wait=False, cancel_futures=True)
+                        self._executor = None
             else:
                 play_cards = agent.choose_play(view)
 

@@ -29,6 +29,7 @@ from ..score import calculate_result
 from ..state_utils import clone_state, apply_play, start_new_trick, next_active_player, did_team_win
 from .scorer import choose_best_play, score_play, teammate_context_score
 from .opponent import CardCounter
+from .sim_core import deal_unseen, playout
 from ..logging import ai_log
 from .player_view import PlayerView
 from .params import AIParams, DEFAULT_PARAMS
@@ -755,7 +756,9 @@ class MonteCarloAgent(BaseAgent):
     ) -> bool:
         """Run one simulation from the current state.
 
-        Returns True if my team wins.
+        Returns True if my team wins. The rollout is the canonical
+        sim_core.playout (check order terminal → trick_end preserved;
+        no deadline on this path, matching the pre-refactor loop).
         """
         my_id = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[my_id]
@@ -774,13 +777,8 @@ class MonteCarloAgent(BaseAgent):
         # Deal unseen cards using tracker (constrained sampling)
         if view.tracker is not None:
             sampled = view.tracker.sample_opponent_hands()
-            for pid in range(4):
-                if pid == my_id:
-                    continue
-                sim_state.hands = tuple(
-                    tuple(sampled.get(pid, [])) if i == pid else h
-                    for i, h in enumerate(sim_state.hands)
-                )
+            deal_unseen(sim_state, my_id,
+                        {p: tuple(sampled.get(p, [])) for p in range(4)})
         else:
             # Fallback: random deal
             my_card_ids = {c.id for c in view.my_hand}
@@ -789,62 +787,27 @@ class MonteCarloAgent(BaseAgent):
                     if i not in my_card_ids and i not in played_ids]
             random.shuffle(pool)
             idx = 0
+            sampled = {}
             for pid in range(4):
                 if pid == my_id:
                     continue
                 size = view.opponent_hand_size(pid)
-                sim_state.hands = tuple(
-                    tuple(pool[idx:idx + size]) if i == pid else h
-                    for i, h in enumerate(sim_state.hands)
-                )
+                sampled[pid] = tuple(pool[idx:idx + size])
                 idx += size
+            deal_unseen(sim_state, my_id, sampled)
+
         # Simulate remainder using configured simulation model
         sim_agent = self._make_sim_agent(my_id)
         agents = [sim_agent for _ in range(4)]
 
-        for _ in range(200):  # safety limit
-            if len(sim_state.finished_positions) >= 3:
-                return did_team_win(sim_state, my_team)
-
-            table = sim_state.table
-            if table.last_played_player >= 0:
-                other_active = [p for p in sim_state.active_players
-                                if p != table.last_played_player]
-                if table.pass_count >= len(other_active):
-                    sim_state.current_player = table.last_played_player
-                    start_new_trick(sim_state)
-                    continue
-
-            current = next_active_player(sim_state, sim_state.current_player)
-            agent = agents[current]
-            sim_hand = sim_state.hands[current]
+        def _policy(st, actor):
+            agent = agents[actor]
             # InformedAgent needs full state; others use PlayerView
             if isinstance(agent, InformedAgent):
-                play_cards = agent.choose_play_full(sim_state, current)
-            else:
-                sim_view = PlayerView(sim_state, current)
-                play_cards = agent.choose_play(sim_view)
+                return agent.choose_play_full(st, actor)
+            return agent.choose_play(PlayerView(st, actor))
 
-            # Validate
-            rules = RulesEngine(sim_state.level)
-            result = rules.validate_play(
-                cards=play_cards, hand=sim_hand,
-                table_state=sim_state.table,
-                player_id=current,
-                finished_positions=sim_state.finished_positions,
-            )
-
-            if not result.is_legal:
-                play_cards = []
-
-            if play_cards:
-                apply_play(sim_state, current, result.resolved_combo)
-            else:
-                sim_state.table.record_pass(current)
-                sim_state.current_player = (current + 1) % 4
-
-        # Fallback: check result
-        return did_team_win(sim_state, my_team)
+        return playout(sim_state, _policy, my_team) > 0.5
 
     def _make_sim_agent(self, player_id=None):
         """Create a simulation agent based on config."""
