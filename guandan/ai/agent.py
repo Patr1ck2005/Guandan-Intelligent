@@ -27,9 +27,11 @@ from ..game_state import GameState
 from ..rules import RulesEngine
 from ..score import calculate_result
 from ..state_utils import clone_state, apply_play, start_new_trick, next_active_player, did_team_win
-from .scorer import choose_best_play, score_play, teammate_context_score
+from .scorer import score_play, choose_best_play, teammate_context_score
 from .opponent import CardCounter
 from .sim_core import deal_unseen, playout
+from .unified_scorer import Weights, score_candidate, TRACKER_COVER
+from .hand_eval import estimate_rounds
 from ..logging import ai_log
 from .player_view import PlayerView
 from .params import AIParams, DEFAULT_PARAMS
@@ -412,25 +414,39 @@ def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...]) -> Li
 
 
 class HeuristicAgent(BaseAgent):
-    """Picks the play with the best immediate heuristic score."""
+    """Blind greedy decider — unified_scorer blind perspective.
+
+    One formula (see unified_scorer.py): heuristic tempo via
+    estimate_rounds + fixed bomb/team/control sub-structures scaled by
+    the 6-knob Weights vector carried in AIParams.
+    """
 
     def __init__(self, params: AIParams = DEFAULT_PARAMS, **kw):
         self.params = params
+        self._w = Weights(
+            tempo_weight=params.tempo_weight,
+            bomb_discipline=params.bomb_discipline,
+            team_support=params.team_support,
+            control_preservation=params.control_preservation,
+            pass_threshold=params.pass_threshold,
+            sim_pass_prob=params.sim_pass_prob,
+        )
 
-    def choose_play(self, view: PlayerView) -> List[Card]:
-        t0 = time.time()
+    def _weights(self) -> Weights:
+        return self._w
+
+    def _decide(self, view: PlayerView, stochastic: bool) -> List[Card]:
         pid = view.player_id
         hand = view.my_hand
         table = view.table
         level = view.level
+        w = self._weights()
         finder = ComboFinder(hand, level)
-
-        # Log the AI's view
-        ai_log(pid, "decision_start", view=view.to_json())
 
         # Generate candidates — use FAST methods only
         if table.is_empty or table.last_played_player == pid:
             candidates = _generate_lead_candidates(finder, hand)
+            table_combo = None
         else:
             candidates = []
             combo = finder.pick_response(table.current_combo)
@@ -439,11 +455,11 @@ class HeuristicAgent(BaseAgent):
             bomb = finder._find_any_bomb()
             if bomb and bomb not in candidates:
                 candidates.append(bomb)
+            table_combo = table.current_combo
 
         can_pass = (not table.is_empty and table.last_played_player != pid)
 
-        # Public teammate context (same helper as BlindAgent; weights
-        # default to 0 so this is a no-op until enabled).
+        # Public teammate context for the unified blind team structure.
         teammate = (pid + 2) % 4
         teammate_passed = any(
             actor == teammate and combo is None
@@ -454,152 +470,79 @@ class HeuristicAgent(BaseAgent):
             "teammate_passed": teammate_passed,
             "finished_positions": view.finished_positions,
         }
-
-        # Score candidates
-        scored = []
-        for c in candidates:
-            used_ids = {x.id for x in c.cards}
-            hand_after = tuple(x for x in hand if x.id not in used_ids)
-            s = score_play(c, hand, hand_after, table.current_combo, level,
-                           self.params, context=context)
-            scored.append((c, s))
-
-        scored.sort(key=lambda x: x[1], reverse=True)
-
-        # Log candidates
-        ai_log(pid, "candidates", candidates=[
-            {
-                "type": c.combo_type.name,
-                "cards": [x.display for x in c.cards],
-                "length": c.length,
-                "main_rank": c.main_rank.name,
-                "score": round(s, 2),
-            }
-            for c, s in scored[:15]
-        ])
-
-        best = choose_best_play(candidates, hand, table.current_combo, level,
-                                can_pass, self.params, context=context)
-
-        elapsed = (time.time() - t0) * 1000
-        ai_log(pid, "decision_end",
-               choice=("pass" if best is None else f"{best.combo_type.name} {[c.display for c in best.cards]}"),
-               elapsed_ms=round(elapsed, 1))
-
-        if best is None:
-            return []
-        return list(best.cards)
-
-
-# ==================================================================
-# BlindAgent — simulation-only, weight-based, ignores opponent hands
-# ==================================================================
-
-class BlindAgent(BaseAgent):
-    """Blind agent for MC simulations — scores by AIParams weights.
-
-    Does NOT inspect opponent hands. Tunable via 12 AIParams weights.
-    """
-
-    def __init__(self, params: AIParams = DEFAULT_PARAMS):
-        self.params = params
-
-    def choose_play(self, view: PlayerView) -> List[Card]:
-        hand = view.my_hand
-        table = view.table
-        pid = view.player_id
-        level = view.level
-        p = self.params
-        finder = ComboFinder(hand, level)
-
-        if table.is_empty or table.last_played_player == pid:
-            candidates = _generate_lead_candidates(finder, hand)
-            table_combo = None
-        else:
-            candidates = []
-            combo = finder.pick_response(table.current_combo)
-            if combo: candidates.append(combo)
-            bomb = finder._find_any_bomb()
-            if bomb and bomb not in candidates:
-                candidates.append(bomb)
-            table_combo = table.current_combo
-
-        can_pass = (table_combo is not None and table.last_played_player != pid)
-
-        # Public teammate context for 2v2 heuristics (weights default to 0):
-        # seat parity gives the partner; trick_history shows who passed.
-        teammate = (pid + 2) % 4
-        teammate_passed = any(
-            actor == teammate and combo is None
-            for actor, combo in (table.trick_history or []))
-        context = {
-            "player_id": pid,
-            "last_played_player": table.last_played_player,
-            "teammate_passed": teammate_passed,
-            "finished_positions": view.finished_positions,
-        }
-
-        # Public-info opponent modeling (stage 4.2): how much of the game is
-        # already observed? Late in the hand, unseen pools are small, so the
-        # risk of a hidden bomb grows → require a higher bar to spend ours.
-        observed_frac = min(1.0, len(view.played_cards) / 54.0)
-        bomb_guard = p.bomb_overuse_penalty * (0.5 + 0.5 * observed_frac)
-        # Tracker-driven: when NO active opponent plausibly holds a bomb,
-        # covering the trick is safer than the base score suggests.
-        opp_bomb_prob = None
-        if p.opp_model_cover_bonus and view.tracker is not None:
+        # Tracker-driven covering: when NO active opponent plausibly holds
+        # a bomb, covering the trick is low-risk (public-info opponent
+        # modeling; scaled with team_support).
+        if view.tracker is not None and can_pass and w.team_support:
             probs = [view.tracker.prob_player_has_bomb(p_)
                      for p_ in view.active_players
                      if p_ != pid and p_ != teammate]
-            opp_bomb_prob = max(probs) if probs else 1.0
-        if (p.opp_model_cover_bonus and table_combo is not None
-                and opp_bomb_prob is not None and opp_bomb_prob < 0.25):
-            context["_cover_bonus"] = p.opp_model_cover_bonus
+            if probs and max(probs) < 0.25:
+                context["_cover_bonus"] = TRACKER_COVER * w.team_support
 
-        best = None
-        best_score = float('-inf')
-        total = len(hand)
-
+        scored = []
+        hand_t = tuple(hand)
+        # Cache the expensive before-hand tempo estimate once per decision
+        rounds_before = estimate_rounds(hand_t, level)
         for c in candidates:
-            eff = (c.length / total) * p.efficiency_weight if total > 0 else 0
-            bomb_pen = 0.0
-            if c.is_bomb:
-                if table_combo is None:
-                    bomb_pen = p.bomb_lead_penalty
-                elif not table_combo.is_bomb:
-                    # Later game → more conservative with bombs over non-bombs
-                    bomb_pen = bomb_guard
-                else:
-                    bomb_pen = p.bomb_vs_bomb_bonus
-            usage = c.length * p.card_usage_weight
-            pos = p.lead_bonus if table_combo is None else (p.follow_bonus if not c.is_bomb else 0)
-            # Per-card penalty for leading high-value cards
-            if table_combo is None:
-                rv = effective_rank(c.main_rank, level)
-                rank_card_count = sum(1 for x in c.cards if x.rank == c.main_rank)
-                if rv >= 16:  # jokers
-                    pos += p.joker_lead_penalty * max(1, rank_card_count)
-                elif rv == 15:  # level card (级牌)
-                    pos += p.rank_card_lead_penalty * max(1, rank_card_count)
-                elif rv >= 13:  # K, A
-                    pos += p.high_rank_lead_penalty
-            s = eff + bomb_pen + usage + pos + teammate_context_score(
-                c, table_combo, level, context, p)
-            if s > best_score:
-                best_score = s
-                best = c
+            used_ids = {x.id for x in c.cards}
+            hand_after = tuple(x for x in hand if x.id not in used_ids)
+            s = score_candidate(
+                c, pid=pid, hand_before=hand_t, hand_after=hand_after,
+                level=level, weights=w, perspective="blind",
+                table_combo=table_combo,
+                last_played_player=table.last_played_player,
+                context=context, rounds_before=rounds_before)
+            scored.append((c, s))
 
-        if best is not None and best_score >= p.pass_threshold:
-            return list(best.cards)
-        if can_pass and random.random() > p.sim_pass_prob:
+        best, best_score = max(scored, key=lambda t: t[1]) if scored \
+            else (None, float("-inf"))
+
+        if best is None:
+            # no legal response — must pass, not play an illegal single;
+            # blind sims keep the forced hand[0] lead fallback
+            if stochastic and not can_pass and hand:
+                return [hand[0]]
             return []
-        if best is not None:
+        if best_score >= w.pass_threshold or not can_pass:
             return list(best.cards)
-        if can_pass:
-            return []  # no legal response — must pass, not play an illegal single
-        if hand:
-            return [hand[0]]
-        return []
+        if stochastic and random.random() > w.sim_pass_prob:
+            # rollout diversity: below threshold, pass most of the time
+            # (pre-refactor BlindAgent mechanism, semantics kept)
+            return []
+        return list(best.cards)
+
+    def choose_play(self, view: PlayerView) -> List[Card]:
+        t0 = time.time()
+        pid = view.player_id
+        ai_log(pid, "decision_start", view=view.to_json())
+
+        best = self._decide(view, stochastic=False)
+
+        elapsed = (time.time() - t0) * 1000
+        ai_log(pid, "decision_end",
+               choice=("pass" if not best else str([c.display for c in best])),
+               elapsed_ms=round(elapsed, 1))
+        return best
+
+
+# ==================================================================
+# BlindAgent — simulation-only variant of HeuristicAgent (unified blind
+# perspective + stochastic pass for rollout diversity)
+# ==================================================================
+
+class BlindAgent(HeuristicAgent):
+    """Blind agent for MC simulations — unified blind perspective.
+
+    Same formula as HeuristicAgent (one blind implementation now, not
+    two drifted copies); adds the stochastic pass-below-threshold
+    mechanism for rollout diversity (sim_pass_prob semantics kept from
+    the pre-refactor code: below threshold it passes with probability
+    ``1 - sim_pass_prob``).
+    """
+
+    def choose_play(self, view: PlayerView) -> List[Card]:
+        return self._decide(view, stochastic=True)
 
 
 # ==================================================================
@@ -822,152 +765,28 @@ class MonteCarloAgent(BaseAgent):
 # ==================================================================
 
 class InformedAgent(BaseAgent):
-    """Informed agent for MC simulations — exploits known opponent hands.
+    '''Informed agent for sims — thin adapter over InformedScorer.
 
-    No tunable weights — checks who can beat what directly.
-    """
+    Pre-refactor this carried a THIRD drifted copy of the informed
+    formula (own full-info scoring plus a team-rounds-potential term);
+    it now delegates to the unified informed scorer so simulations and
+    scoring share one semantics.
+    '''
+
+    def __init__(self, **kw):
+        from .models.informed_scorer import InformedScorer
+        self._scorer = InformedScorer()
 
     def choose_play(self, view: PlayerView) -> List[Card]:
-        # Fallback: shouldn't be called directly
         return self.choose_play_full(view._state, view.player_id)
 
     def choose_play_full(self, state: GameState, player_id: int) -> List[Card]:
-        hand = state.hands[player_id]
-        table = state.table
-        level = state.level
-        finder = ComboFinder(hand, level)
-
-        # Team mapping
-        my_team = {0: 0, 1: 1, 2: 0, 3: 1}[player_id]
-        partner = (player_id + 2) % 4
-
-        # Generate candidates
-        if table.is_empty or table.last_played_player == player_id:
-            candidates = _generate_lead_candidates(finder, hand)
-            table_combo = None
-        else:
-            candidates = _enumerate_responses(hand, table.current_combo, finder, level)
-            table_combo = table.current_combo
-
-        can_pass = table_combo is not None and table.last_played_player != player_id
-
-        best = None
-        best_score = float('-inf')
-
-        for c in candidates:
-            s = self._score_full_info(c, hand, state, player_id, my_team, partner)
-            if s > best_score:
-                best_score = s
-                best = c
-
-        # Pass decision
-        if can_pass:
-            pass_score = self._score_pass(state, player_id, my_team)
-            if pass_score >= best_score or best is None:
-                return []
-
-        if best is not None:
-            return list(best.cards)
-        if hand:
-            return [hand[0]]
-        return []
-
-    def _score_full_info(self, candidate: Combo, hand: Tuple[Card, ...],
-                         state: GameState, player_id: int,
-                         my_team: int, partner: int) -> float:
-        """Score a candidate using full known information. No tunable weights."""
-        level = state.level
-
-        # 1. My rounds saved
-        rounds_me_before = estimate_rounds_for_player(state, player_id)
-        hand_after = _remove_cards(hand, candidate.cards)
-        rounds_me_after = estimate_rounds_given_hand(hand_after, state, player_id)
-        my_rounds_saved = rounds_me_before - rounds_me_after
-
-        # 2. Can the next active player beat this? (deterministic: we know their hand)
-        # ComboFinder per player: hands don't change within one decision,
-        # so build once per player and reuse across all candidates.
-        finders = {p: ComboFinder(state.hands[p], state.level)
-                   for p in range(4)
-                   if p != player_id and p not in state.finished_positions}
-        next_player = next_active_player(state, (player_id + 1) % 4)
-        can_be_beaten_by = []
-        cannot_be_beaten_by = []
-        for p in range(4):
-            if p == player_id or p in state.finished_positions:
-                continue
-            if _can_player_beat(state, p, candidate, finders[p]):
-                can_be_beaten_by.append(p)
-            else:
-                cannot_be_beaten_by.append(p)
-
-        # 3. Team vs opponent rounds impact
-        team_rounds = 0
-        opp_rounds = 0
-        for p in range(4):
-            if p in state.finished_positions:
-                continue
-            r = estimate_rounds_for_player(state, p)
-            if {0: 0, 1: 1, 2: 0, 3: 1}[p] == my_team:
-                team_rounds += r
-            else:
-                opp_rounds += r
-
-        # 4. Score
-        score = my_rounds_saved * 5.0
-
-        # If no one can beat it → huge bonus (I keep control)
-        if not can_be_beaten_by:
-            score += 8.0
-        else:
-            # Someone will beat it → small penalty
-            # If it's a teammate who beats it, that's fine
-            teammates_beating = [p for p in can_be_beaten_by
-                                if {0: 0, 1: 1, 2: 0, 3: 1}[p] == my_team]
-            if teammates_beating:
-                score += 2.0  # teammate can cover
-            else:
-                score -= 3.0  # opponent will take control
-
-        # 5. Bomb usage
-        if candidate.is_bomb:
-            table_combo = state.table.current_combo
-            if table_combo is None:
-                score -= 5.0
-            elif not table_combo.is_bomb:
-                # Quick check: does hand have any non-bomb that beats the table?
-                finder = ComboFinder(hand, state.level)
-                resp = finder.pick_response(table_combo)
-                if resp and not resp.is_bomb:
-                    score -= 4.0  # have cheaper option
-
-        # 6. Team rounds advantage
-        rounds_diff = opp_rounds - team_rounds
-        score += rounds_diff * 1.0
-
-        return score
-
-    def _score_pass(self, state: GameState, player_id: int, my_team: int) -> float:
-        """Score the pass option."""
-        # Passing is neutral for my rounds
-        # It might help if a teammate can take control
-        table_combo = state.table.current_combo
-        if table_combo is None:
-            return 0.0
-
-        # Check if a teammate can beat the current combo
-        partner = (player_id + 2) % 4
-        for p in [partner]:
-            if p not in state.finished_positions:
-                if _can_player_beat(state, p, table_combo):
-                    return 3.0  # teammate can handle it
-
-        # Check if any opponent can beat it (they already have control)
-        last_player = state.table.last_played_player
-        if {0: 0, 1: 1, 2: 0, 3: 1}.get(last_player) == my_team:
-            return 2.0  # my team already has control, passing is fine
-
-        return 0.0  # neutral
+        result = self._scorer.analyze(PlayerView(state, player_id))
+        best = result.choice
+        if best is None or best.combo_type == "PASS" or not best.card_ids:
+            return []
+        idset = set(best.card_ids)
+        return [c for c in state.hands[player_id] if c.id in idset]
 
 
 # ==================================================================

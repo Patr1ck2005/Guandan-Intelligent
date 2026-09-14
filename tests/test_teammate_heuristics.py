@@ -1,8 +1,10 @@
-"""Teammate-aware heuristic tests (stage 4.1).
+"""Blind team-structure tests (unified formula).
 
-Only public information is used (seat parity, trick history, finished
-positions) — no opponent-hand access. All weights default to 0.0, so
-"off" behaviour must be byte-identical to the previous scoring.
+The pre-refactor per-effect weights (support_teammate_lead etc.) are gone:
+one ``team_support`` knob now scales a FIXED public-info sub-structure
+(see ai/unified_scorer.py — BLIND_* derived constants). These tests lock
+the structure's direction (support low follows, cover opponents, push a
+finished teammate) and its scaling behaviour.
 """
 
 import os
@@ -10,10 +12,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import pytest
+
 from guandan.card import Card, Rank, Suit  # noqa: E402
 from guandan.combo import Combo, ComboType  # noqa: E402
 from guandan.ai.params import AIParams  # noqa: E402
 from guandan.ai.scorer import score_play, teammate_context_score  # noqa: E402
+from guandan.ai.unified_scorer import Weights  # noqa: E402
 
 
 def _card(rank: Rank, suit: Suit = Suit.CLUBS, deck: int = 0) -> Card:
@@ -29,24 +34,6 @@ def _single(card: Card) -> Combo:
                  main_rank=card.rank, length=1, level=2)
 
 
-def _ids(cards):
-    return [c.id for c in cards]
-
-
-def test_zero_weights_identical_to_classic():
-    """With all teammate weights 0 (default), scores equal the classic path."""
-    hand = tuple(_card(r) for r in [Rank.THREE, Rank.K])
-    low = _single(_card(Rank.THREE))
-    high = _single(_card(Rank.K))
-    ctx = {"player_id": 0, "last_played_player": 1, "teammate_passed": True,
-           "finished_positions": [2]}
-    for combo in (low, high):
-        classic = score_play(combo, hand, tuple(), low, 2)
-        with_ctx = score_play(combo, hand, tuple(), low, 2, context=ctx)
-        assert classic == with_ctx, f"{combo}: {classic} != {with_ctx}"
-    print("  PASS zero weights => identical scores")
-
-
 def test_support_teammate_lead_prefers_low_follow():
     """Teammate owns the table: following low scores higher than covering high."""
     hand = tuple(_card(r) for r in [Rank.THREE, Rank.K])
@@ -54,31 +41,27 @@ def test_support_teammate_lead_prefers_low_follow():
     high = _single(_card(Rank.K))
     ctx = {"player_id": 0, "last_played_player": 2,  # teammate (seat 2) owns table
            "teammate_passed": False, "finished_positions": []}
-    p = AIParams(support_teammate_lead=6.0)
+    p = AIParams(team_support=2.0)
     s_low = score_play(low, hand, tuple(), low, 2, p, context=ctx)
     s_high = score_play(high, hand, tuple(), low, 2, p, context=ctx)
     assert s_low > s_high, f"low {s_low} should beat high {s_high}"
-    print(f"  PASS support_teammate_lead (low {s_low:.2f} > high {s_high:.2f})")
 
 
-def test_support_teammate_lead_flips_preference():
-    """Following: K and 3 score IDENTICALLY with the weight off (the classic
-    scorer has no per-rank follow preference). Turning the weight on makes
-    the low card strictly better — i.e. the weight CREATES the 送牌 bias."""
+def test_team_support_scales_linearly():
+    """Doubling team_support doubles the team adjustment, zero removes it."""
     hand = tuple(_card(r) for r in [Rank.THREE, Rank.K])
     low = _single(_card(Rank.THREE))
-    high = _single(_card(Rank.K))
     ctx = {"player_id": 0, "last_played_player": 2,
            "teammate_passed": False, "finished_positions": []}
-    off = AIParams()  # all teammate weights 0
-    on = AIParams(support_teammate_lead=12.0)
-    natural = score_play(high, hand, tuple(), low, 2, off, context=ctx) - \
-        score_play(low, hand, tuple(), low, 2, off, context=ctx)
-    flipped = score_play(high, hand, tuple(), low, 2, on, context=ctx) - \
-        score_play(low, hand, tuple(), low, 2, on, context=ctx)
-    assert natural == 0.0, "no follow preference without the weight"
-    assert flipped < 0, "with the weight on, 3 must outscore K"
-    print(f"  PASS follow bias created (0.00 -> {flipped:.2f})")
+    s0 = score_play(low, hand, tuple(), low, 2,
+                    AIParams(team_support=0.0), context=ctx)
+    s1 = score_play(low, hand, tuple(), low, 2,
+                    AIParams(team_support=1.0), context=ctx)
+    s2 = score_play(low, hand, tuple(), low, 2,
+                    AIParams(team_support=2.0), context=ctx)
+    base = s1 - s0
+    assert base > 0, "teammate-owned table must add a positive team term"
+    assert s2 - s0 == pytest_approx(2 * base)
 
 
 def test_block_opponent_lead_bonus():
@@ -89,11 +72,10 @@ def test_block_opponent_lead_bonus():
                "teammate_passed": True, "finished_positions": []}
     mate_ctx = {"player_id": 0, "last_played_player": 2,  # teammate owns table
                 "teammate_passed": True, "finished_positions": []}
-    p = AIParams(block_opponent_lead=5.0)
+    p = AIParams(team_support=1.0)
     s_opp = score_play(cover, hand, tuple(), cover, 2, p, context=opp_ctx)
     s_mate = score_play(cover, hand, tuple(), cover, 2, p, context=mate_ctx)
     assert s_opp > s_mate, "covering an opponent should outscore overriding a partner"
-    print(f"  PASS block_opponent_lead (opp {s_opp:.2f} > mate {s_mate:.2f})")
 
 
 def test_push_teammate_endgame_bonus():
@@ -104,11 +86,10 @@ def test_push_teammate_endgame_bonus():
                "teammate_passed": False, "finished_positions": [2]}
     ctx_not = {"player_id": 0, "last_played_player": -1,
                "teammate_passed": False, "finished_positions": []}
-    p = AIParams(push_teammate_endgame=4.0)
+    p = AIParams(team_support=1.0)
     s_fin = score_play(single, hand3, hand3[1:], None, 2, p, context=ctx_fin)
     s_not = score_play(single, hand3, hand3[1:], None, 2, p, context=ctx_not)
-    assert s_fin - s_not == pytest_approx(p.push_teammate_endgame)
-    print(f"  PASS push_teammate_endgame (+{s_fin - s_not:.2f})")
+    assert s_fin - s_not == pytest_approx(1.0 * 1.0)  # BLIND_PUSH × 1 card
 
 
 def test_bombs_get_half_endgame_bonus():
@@ -120,24 +101,37 @@ def test_bombs_get_half_endgame_bonus():
     hand = tuple(bomb_cards) + tuple(_card(r) for r in [Rank.THREE])
     ctx = {"player_id": 0, "last_played_player": -1,
            "teammate_passed": False, "finished_positions": [2]}
-    p = AIParams(push_teammate_endgame=4.0)
-    got = teammate_context_score(bomb, None, 2, ctx, p)
-    assert got == pytest_approx(4.0 * 4 * 0.5), f"bomb bonus {got}"
-    print(f"  PASS bomb half-weight ({got:.2f})")
+    got = teammate_context_score(bomb, None, 2, ctx, AIParams(team_support=1.0))
+    assert got == pytest_approx(1.0 * 4 * 0.5), f"bomb bonus {got}"
 
 
 def test_no_context_neutral():
     """context=None (or empty) returns exactly 0 adjustment."""
     hand = tuple(_card(r) for r in [Rank.THREE])
     single = _single(_card(Rank.THREE))
-    p = AIParams(support_teammate_lead=9.0, block_opponent_lead=9.0,
-                 push_teammate_endgame=9.0)
+    p = AIParams(team_support=2.0)
     assert teammate_context_score(single, None, 2, None, p) == 0.0
     assert teammate_context_score(single, None, 2, {}, p) == 0.0
     a = score_play(single, hand, tuple(), None, 2, p, context=None)
     b = score_play(single, hand, tuple(), None, 2, p, context={})
     assert a == b
-    print("  PASS no-context neutral")
+
+
+def test_zero_team_support_disables_team_terms():
+    """team_support=0 removes every team term (pure tempo/bomb/control)."""
+    hand = tuple(_card(r) for r in [Rank.THREE, Rank.K])
+    low = _single(_card(Rank.THREE))
+    ctx = {"player_id": 0, "last_played_player": 2,
+           "teammate_passed": False, "finished_positions": [2]}
+    w_off = Weights(team_support=0.0)
+    from guandan.ai.unified_scorer import team_structure_blind
+    assert team_structure_blind(low, low, 2, 0, 2, ctx) != 0.0
+    # via score_play the scaled contribution vanishes
+    s_off = score_play(low, hand, tuple(), low, 2,
+                       AIParams(team_support=0.0), context=ctx)
+    s_on = score_play(low, hand, tuple(), low, 2,
+                      AIParams(team_support=1.0), context=ctx)
+    assert s_on > s_off
 
 
 def pytest_approx(expected, tol=1e-6):
@@ -145,14 +139,3 @@ def pytest_approx(expected, tol=1e-6):
         def __eq__(self, other):
             return abs(other - expected) < tol
     return _A()
-
-
-if __name__ == "__main__":
-    test_zero_weights_identical_to_classic()
-    test_support_teammate_lead_prefers_low_follow()
-    test_support_teammate_lead_flips_preference()
-    test_block_opponent_lead_bonus()
-    test_push_teammate_endgame_bonus()
-    test_bombs_get_half_endgame_bonus()
-    test_no_context_neutral()
-    print("OK")

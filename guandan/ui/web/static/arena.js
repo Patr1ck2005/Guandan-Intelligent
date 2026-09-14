@@ -49,64 +49,31 @@ const CCN = {deduction:'确定推演',sampling:'不确定采样',endgame:'残局
 const MODEL_INFO = {
   informed: {
     name: 'Informed 控权评分',
-    desc: '利用已知四家手牌信息，对每个候选牌型做加权评分，选出最优出牌。',
-    flow: `1. 生成候选牌型
-   · 首家时：枚举低单张、对子、三条、顺子、炸弹等
-   · 跟牌时：枚举所有能压过桌面的同类型牌型 + 炸弹
-2. 对每个候选计算评分（所有权重可调）：
-   · 轮次节省 = (打出前手牌轮次 - 打出后手牌轮次) × round_weight
-   · 检查下一家谁能压制此牌型：
-     - 无人能压 → +no_counter_bonus
-     - 队友能压 → +teammate_cover_bonus
-     - 对手能压 → -opponent_counter_penalty
-   · 炸弹检测：
-     - 首家出炸弹 → -bomb_lead_penalty
-     - 有更优非炸弹方案却出炸弹 → -bomb_overuse_penalty
-3. 过牌评分：
-   · 队友可接 → +pass_teammate_bonus
-   · 本队已有控权 → +pass_control_bonus
-   · 其他情况 → pass_neutral
-4. 按总分降序排列，取最高分为推荐选择`,
+    desc: '统一公式 informed 视野：已知四家手牌，固定子结构 × 3 个权重旋钮。',
+    flow: `统一打分公式（ai/unified_scorer.py）：
+score = W.tempo × 轮次节省(精确计数)
+      + W.bomb × 炸弹结构(首发-5 / 浪费-4)
+      + W.team × 团队结构(无人能压+8 / 队友可接+2 / 对手压制-3)
+过牌：队友可接+3 / 本队控权+2（同一 W.team 缩放）
+三个旋钮缩放各自子结构的强度；结构本身固定。`,
     params: [
-      {key:'round_weight', label:'轮次节省权重', type:'float', dflt:5.0, step:0.5},
-      {key:'no_counter_bonus', label:'无人能压奖励', type:'float', dflt:8.0, step:0.5},
-      {key:'teammate_cover_bonus', label:'队友可接奖励', type:'float', dflt:2.0, step:0.5},
-      {key:'opponent_counter_penalty', label:'对手能压惩罚', type:'float', dflt:3.0, step:0.5},
-      {key:'bomb_lead_penalty', label:'首家出炸弹惩罚', type:'float', dflt:5.0, step:0.5},
-      {key:'bomb_overuse_penalty', label:'出炸弹却非必要惩罚', type:'float', dflt:4.0, step:0.5},
-      {key:'pass_teammate_bonus', label:'过牌队友可接奖励', type:'float', dflt:3.0, step:0.5},
-      {key:'pass_control_bonus', label:'过牌本队控权奖励', type:'float', dflt:2.0, step:0.5},
-      {key:'pass_neutral', label:'过牌基线分', type:'float', dflt:0.0, step:0.5},
+      {key:'tempo_weight', label:'节奏权重', type:'float', dflt:5.0, step:0.5},
+      {key:'bomb_discipline', label:'炸弹纪律', type:'float', dflt:1.0, step:0.5},
+      {key:'team_support', label:'团队强度', type:'float', dflt:1.0, step:0.5},
+      {key:'pass_threshold', label:'过牌阈值', type:'float', dflt:0.0, step:0.5},
     ]
   },
   round: {
     name: 'Round 轮次评分',
-    desc: '基于精确轮次估计(estimate_rounds)，评估每个候选对团队轮次差距的影响。',
-    flow: `1. 计算当前团队轮次和对手轮次基线
-   · 己方总轮次 = Σ队友 estimate_rounds(手牌)
-   · 对手总轮次 = Σ对手 estimate_rounds(手牌)
-   · 差距 = 对手轮次 - 己方轮次
-2. 对每个候选模拟打出后的状态：
-   · 己方轮次变化 = 打出前 - 打出后（正值=改善）
-   · 差距变化 = 新差距 - 旧差距（负值=追近）
-   · round_score = 轮次变化 × round_delta_weight
-   · gap_score = 差距变化 × gap_improve_weight（追近为负→扣分或加分取方向）
-3. 控权检查（同Informed）：
-   · 无人能压 → +no_counter_bonus
-   · 队友能压 → +teammate_cover_bonus
-   · 对手能压 → -opponent_counter_penalty
-4. 过牌评分：
-   · 队友可接 → +pass_teammate_bonus
-   · 其他 → pass_default
-5. 按总分降序排列，取最高分`,
+    desc: '统一公式 blind 视野变体（保留对照，语义已重定基线）。',
+    flow: `与 Blind 同公式同结构，仅默认节奏权重不同。
+保留为非默认内层模型，供研究对照。`,
     params: [
-      {key:'round_delta_weight', label:'轮次改善权重', type:'float', dflt:8.0, step:0.5},
-      {key:'gap_improve_weight', label:'差距改善权重', type:'float', dflt:3.0, step:0.5},
-      {key:'no_counter_bonus', label:'无人能压奖励', type:'float', dflt:6.0, step:0.5},
-      {key:'teammate_cover_bonus', label:'队友可接奖励', type:'float', dflt:2.0, step:0.5},
-      {key:'opponent_counter_penalty', label:'对手能压惩罚', type:'float', dflt:2.0, step:0.5},
-      {key:'pass_teammate_bonus', label:'过牌队友可接奖励', type:'float', dflt:4.0, step:0.5},
-      {key:'pass_default', label:'过牌基线', type:'float', dflt:1.0, step:0.5},
+      {key:'tempo_weight', label:'节奏权重', type:'float', dflt:8.0, step:0.5},
+      {key:'bomb_discipline', label:'炸弹纪律', type:'float', dflt:1.0, step:0.5},
+      {key:'team_support', label:'团队强度', type:'float', dflt:1.0, step:0.5},
+      {key:'control_preservation', label:'控制牌保护', type:'float', dflt:1.0, step:0.5},
+      {key:'pass_threshold', label:'过牌阈值', type:'float', dflt:0.0, step:0.5},
     ]
   },
   exact: {
@@ -131,32 +98,20 @@ const MODEL_INFO = {
   },
   blind: {
     name: 'Blind 盲评',
-    desc: '只看自己手牌，不看对手信息，用12个AIParams权重做启发式打分。作为AI智能的基线。',
-    flow: `1. 生成候选牌型（同Informed/HeuristicAgent）
-2. 对每个候选（含过牌）计算加权得分：
-   · 效率分 = (牌型张数/总张数) × efficiency_weight
-   · 炸弹处理：
-     - 首家出炸 → bomb_lead_penalty（默认扣12分）
-     - 炸非炸 → bomb_overuse_penalty（默认扣10分）
-     - 炸对炸 → bomb_vs_bomb_bonus（+2分）
-   · 位置分：首家 +lead_bonus，跟牌 +follow_bonus
-   · 出牌利用率：牌型张数 × card_usage_weight
-   · 特殊惩罚：Joker首发 -joker_lead_penalty，K+首发 penalty
-3. 过牌判断：最优候选分 < pass_threshold → 过牌
-4. 按总分降序输出`,
+    desc: '统一公式 blind 视野：estimate_rounds 节奏估计 + 公共信息团队/控制结构，6 旋钮。',
+    flow: `统一打分公式（ai/unified_scorer.py）：
+score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
+      + W.bomb × 炸弹结构(首发-5 / 浪费-4 / 炸对炸+2)
+      + W.team × 团队结构(送牌/压牌/护头游/tracker掩护)
+      + W.control × 控制结构(Joker/级牌/K+首发惩罚)
+过牌：最优分 < pass_threshold → 过牌（盲评模拟带随机过牌机制）`,
     params: [
-      {key:'efficiency_weight', label:'效率权重', type:'float', dflt:20.0, step:1.0},
-      {key:'round_weight', label:'轮次权重', type:'float', dflt:8.0, step:0.5},
-      {key:'bomb_lead_penalty', label:'首家出炸弹惩罚', type:'float', dflt:-12.0, step:1.0},
-      {key:'bomb_overuse_penalty', label:'有过炸惩罚', type:'float', dflt:-10.0, step:1.0},
-      {key:'bomb_vs_bomb_bonus', label:'炸弹对炸弹奖励', type:'float', dflt:2.0, step:0.5},
-      {key:'lead_bonus', label:'首先出牌奖励', type:'float', dflt:1.0, step:0.5},
-      {key:'follow_bonus', label:'跟牌奖励', type:'float', dflt:1.0, step:0.5},
-      {key:'joker_lead_penalty', label:'Joker首发惩罚', type:'float', dflt:-1.0, step:0.5},
-      {key:'high_rank_lead_penalty', label:'高牌(K+)首发惩罚', type:'float', dflt:-0.3, step:0.1},
-      {key:'card_usage_weight', label:'出牌利用率权重', type:'float', dflt:0.3, step:0.1},
+      {key:'tempo_weight', label:'节奏权重', type:'float', dflt:8.0, step:0.5},
+      {key:'bomb_discipline', label:'炸弹纪律', type:'float', dflt:1.0, step:0.5},
+      {key:'team_support', label:'团队强度', type:'float', dflt:1.0, step:0.5},
+      {key:'control_preservation', label:'控制牌保护', type:'float', dflt:1.0, step:0.5},
       {key:'pass_threshold', label:'过牌阈值', type:'float', dflt:0.0, step:0.5},
-      {key:'sim_pass_prob', label:'模拟过牌概率', type:'float', dflt:0.15, step:0.05},
+      {key:'sim_pass_prob', label:'模拟过牌机制', type:'float', dflt:0.15, step:0.05},
     ]
   },
   mc: {

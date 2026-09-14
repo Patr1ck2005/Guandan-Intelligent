@@ -127,13 +127,14 @@ def test_tribute_records_public_on_view():
 
 
 def test_opp_model_cover_bonus():
-    """cover bonus applies only via context flag (tracker-driven)."""
+    """cover bonus applies only via context flag (tracker-driven) and is
+    scaled by team_support in the unified formula."""
     hand = tuple(Card.from_id(i) for i in [0, 1])  # 3C 3D
     follow = Combo(combo_type=ComboType.SINGLE, cards=(hand[1],),
                    main_rank=hand[1].rank, length=1, level=2)
     table = Combo(combo_type=ComboType.SINGLE, cards=(Card.from_id(2),),
                   main_rank=Rank.THREE, length=1, level=2)
-    p = AIParams(opp_model_cover_bonus=3.0)
+    p = AIParams(team_support=1.0)
     with_bonus = dict(player_id=0, last_played_player=1, teammate_passed=False,
                       finished_positions=[], _cover_bonus=3.0)
     without = {k: v for k, v in with_bonus.items() if k != "_cover_bonus"}

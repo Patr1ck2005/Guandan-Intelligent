@@ -1,0 +1,244 @@
+"""Unified candidate scorer — ONE formula, two information perspectives.
+
+Clean-baseline philosophy: a single scoring formula whose sub-structures
+are FIXED (derived constants, documented below) and whose magnitude is
+controlled by a tiny weight vector (``Weights``, 6 knobs). Information
+differences between agents are perspective hooks, not different formulas:
+
+* ``informed`` (full-state inner model, the flagship path): exact tempo
+  from card counts, counter analysis from the real four hands. Defaults
+  reproduce the pre-refactor InformedScorer EXACTLY (golden fixture:
+  tests/fixtures/golden_informed_scores.json).
+* ``blind`` (public-info baseline): heuristic tempo via
+  ``hand_eval.estimate_rounds``, team signals from public context and
+  the tracker. Re-baselined after unification (approved).
+
+Formula (all terms share one scale):
+
+    score = W.tempo  * tempo_delta        (+ blind-only small usage bonus)
+          + W.bomb   * bomb_structure     (lead / overuse / vs-bomb)
+          + W.team   * team_structure     (counter analysis / support)
+          + W.control* control_structure  (blind-only positional terms)
+
+The PASS option is scored by ``score_pass`` with the same weights.
+``Weights.pass_threshold`` is applied by ``choose_candidate``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+from ..card import effective_rank
+from ..combo import Combo
+from .hand_eval import estimate_rounds
+
+TEAMS = {0: 0, 1: 1, 2: 0, 3: 1}
+
+
+@dataclass(frozen=True)
+class Weights:
+    """The six intelligence knobs of the whole system.
+
+    Defaults preserve the flagship (informed inner) behaviour exactly;
+    ``control_preservation`` only affects the blind perspective (the
+    informed counter analysis already covers control spending).
+    """
+
+    tempo_weight: float = 5.0
+    bomb_discipline: float = 1.0
+    team_support: float = 1.0
+    control_preservation: float = 1.0
+    pass_threshold: float = 0.0
+    sim_pass_prob: float = 0.15   # rollout diversity knob (mechanism)
+
+
+DEFAULT_WEIGHTS = Weights()
+
+# --- fixed sub-structures (derived constants, NOT tunable) --------------
+# bomb structure — magnitudes from the pre-refactor informed defaults
+BOMB_LEAD = -5.0        # leading with a bomb
+BOMB_OVERUSE = -4.0     # bomb over a beatable non-bomb (wasting it)
+BOMB_VS_BOMB = 2.0      # bomb answering a bomb (blind-only term)
+# team structure — informed counter analysis (pre-refactor defaults)
+TEAM_NO_COUNTER = 8.0
+TEAM_TEAMMATE_COVER = 2.0
+TEAM_OPPONENT_COUNTER = -3.0
+# team pass structure (informed _score_pass)
+PASS_TEAMMATE = 3.0
+PASS_CONTROL = 2.0
+PASS_NEUTRAL = 0.0
+# blind team sub-structure (public info; small principled defaults so
+# team_support actually tunes something for the baseline)
+BLIND_PUSH_ENDGAME = 1.0      # per card when teammate already finished
+BLIND_LEAD_SUPPORT = 1.0      # teammate owns the table → low follow
+BLIND_BLOCK_COVER = 1.0       # opponent owns table & teammate passed
+TRACKER_COVER = 2.0           # tracker-driven covering bonus (no opp bomb)
+# control structure — blind positional terms (pre-refactor AIParams)
+CONTROL_JOKER = -18.0         # per joker card led
+CONTROL_RANK_CARD = -10.0     # per level card led
+CONTROL_HIGH = -0.5           # K/A lead
+CONTROL_LEAD = 1.0
+CONTROL_FOLLOW = 1.0
+USAGE_RATIO = 0.04            # blind-only per-card usage bonus (0.3/8)
+
+
+def tempo_delta(hand_before: tuple, hand_after: tuple, level: int,
+                perspective: str,
+                rounds_before: Optional[float] = None) -> float:
+    """Rounds-to-empty reduction. Informed counts exactly (len//2, the
+    pre-refactor informed semantics); blind estimates via estimate_rounds.
+
+    ``rounds_before`` lets callers cache the (expensive) before-hand
+    estimate once per decision instead of once per candidate.
+    """
+    if perspective == "informed":
+        return len(hand_before) // 2 - len(hand_after) // 2
+    if rounds_before is None:
+        rounds_before = estimate_rounds(hand_before, level)
+    return rounds_before - estimate_rounds(hand_after, level)
+
+
+def bomb_structure(candidate: Combo, table_combo: Optional[Combo],
+                   hand_before: tuple, level: int, perspective: str,
+                   has_non_bomb_response: Optional[bool] = None) -> float:
+    """Bomb discipline sub-structure.
+
+    informed: lead → -5; over a non-bomb combo with a real non-bomb
+    response available → -4 (waste); vs a bomb → 0 (no term, as before).
+    blind: same lead value; overuse via the round-delta heuristic (hand
+    scan impossible); vs-bomb → +2 (pre-refactor blind bonus).
+    """
+    if not candidate.is_bomb:
+        return 0.0
+    if table_combo is None:
+        return BOMB_LEAD
+    if not table_combo.is_bomb:
+        if has_non_bomb_response is not None:
+            return BOMB_OVERUSE if has_non_bomb_response else 0.0
+        # blind heuristic: a bomb that does not reduce rounds is waste
+        hand_after = tuple(
+            c for c in hand_before
+            if c.id not in {x.id for x in candidate.cards})
+        delta = (estimate_rounds(hand_before, level)
+                 - estimate_rounds(hand_after, level))
+        return 0.0 if delta > 0 else BOMB_OVERUSE
+    return BOMB_VS_BOMB if perspective == "blind" else 0.0
+
+
+def team_structure_informed(who_can_beat: Optional[int], pid: int) -> float:
+    """Counter analysis against the real four hands. ``who_can_beat`` is
+    the first seat (other than the player) that can beat the candidate,
+    or None when nobody can."""
+    if who_can_beat is None:
+        return TEAM_NO_COUNTER
+    if TEAMS[who_can_beat] == TEAMS[pid]:
+        return TEAM_TEAMMATE_COVER
+    return TEAM_OPPONENT_COUNTER
+
+
+def team_structure_blind(candidate: Combo, table_combo: Optional[Combo],
+                         last_played_player: int, pid: int, level: int,
+                         context: Optional[dict] = None) -> float:
+    """Public-info team signals (scaled by W.team_support at call site)."""
+    ctx = context or {}
+    teammate = (pid + 2) % 4
+    finished = ctx.get("finished_positions") or []
+    score = 0.0
+    if teammate in finished:
+        factor = 0.5 if candidate.is_bomb else 1.0
+        score += BLIND_PUSH_ENDGAME * candidate.length * factor
+    if table_combo is None:
+        return score
+    if last_played_player == teammate and not candidate.is_bomb:
+        eff = effective_rank(candidate.main_rank, level)
+        score += BLIND_LEAD_SUPPORT * max(0.0, 16.0 - eff) / 16.0
+    if (last_played_player >= 0 and last_played_player != teammate
+            and ctx.get("teammate_passed") and not candidate.is_bomb):
+        score += BLIND_BLOCK_COVER
+    if (ctx.get("_cover_bonus") and last_played_player >= 0
+            and last_played_player != teammate and not candidate.is_bomb):
+        score += ctx["_cover_bonus"]
+    return score
+
+
+def control_structure(candidate: Combo, table_combo: Optional[Combo],
+                      level: int) -> float:
+    """Blind-only positional/control terms (pre-refactor AIParams values)."""
+    score = 0.0
+    if table_combo is None:
+        score += CONTROL_LEAD
+        rv = effective_rank(candidate.main_rank, level)
+        rank_card_count = sum(1 for c in candidate.cards
+                              if c.rank == candidate.main_rank)
+        if rv >= 16:
+            score += CONTROL_JOKER * max(1, rank_card_count)
+        elif rv == 15:
+            score += CONTROL_RANK_CARD * max(1, rank_card_count)
+        elif rv >= 13:
+            score += CONTROL_HIGH
+    else:
+        if not candidate.is_bomb:
+            score += CONTROL_FOLLOW
+    return score
+
+
+def score_candidate(candidate: Combo, *, pid: int, hand_before: tuple,
+                    hand_after: tuple, level: int, weights: Weights,
+                    perspective: str, table_combo: Optional[Combo] = None,
+                    last_played_player: int = -1, context: Optional[dict] = None,
+                    who_can_beat: Optional[int] = None,
+                    has_non_bomb_response: Optional[bool] = None,
+                    rounds_before: Optional[float] = None) -> float:
+    """Score one candidate play. Higher = better."""
+    s = weights.tempo_weight * tempo_delta(hand_before, hand_after, level,
+                                           perspective,
+                                           rounds_before=rounds_before)
+    if perspective == "blind":
+        s += USAGE_RATIO * weights.tempo_weight * candidate.length
+        s += weights.bomb_discipline * bomb_structure(
+            candidate, table_combo, hand_before, level, perspective,
+            has_non_bomb_response)
+        s += weights.team_support * team_structure_blind(
+            candidate, table_combo, last_played_player, pid, level, context)
+        s += weights.control_preservation * control_structure(
+            candidate, table_combo, level)
+    else:  # informed
+        s += weights.bomb_discipline * bomb_structure(
+            candidate, table_combo, hand_before, level, perspective,
+            has_non_bomb_response)
+        s += weights.team_support * team_structure_informed(who_can_beat, pid)
+    return s
+
+
+def score_pass(*, pid: int, table_combo: Optional[Combo],
+               last_played_player: int, perspective: str, weights: Weights,
+               teammate_can_beat: Optional[bool] = None,
+               partner_finished: bool = False) -> float:
+    """Score the PASS option with the same weight vector."""
+    if perspective == "informed":
+        if table_combo is None:
+            return PASS_NEUTRAL
+        partner = (pid + 2) % 4
+        if not partner_finished and teammate_can_beat:
+            return PASS_TEAMMATE
+        if last_played_player >= 0 and TEAMS.get(last_played_player) == TEAMS[pid]:
+            return PASS_CONTROL
+        return PASS_NEUTRAL
+    # blind: neutral baseline (pre-refactor blind pass behaviour)
+    return 0.0
+
+
+def choose_candidate(scored: list, weights: Weights, can_pass: bool):
+    """Pick the best from ``[(candidate, score), ...]``; None = pass.
+
+    Pass also emerges here when the best score is below
+    ``weights.pass_threshold`` and passing is legal.
+    """
+    if not scored:
+        return None
+    best_cand, best_score = max(scored, key=lambda t: t[1])
+    if can_pass and best_cand is not None \
+            and best_score < weights.pass_threshold:
+        return None
+    return best_cand

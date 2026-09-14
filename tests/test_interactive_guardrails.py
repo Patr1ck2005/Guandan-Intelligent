@@ -191,11 +191,14 @@ def test_mc_agent_with_null_params_still_created():
 def test_ai_params_from_dict_skips_none():
     from guandan.ai.params import AIParams
 
-    p = AIParams.from_dict({"pass_threshold": None, "round_weight": None,
-                            "efficiency_weight": 10.0})
-    assert p.pass_threshold == 0.0   # default preserved
-    assert p.round_weight == 8.0     # default preserved
-    assert p.efficiency_weight == 10.0  # explicit value kept
+    p = AIParams.from_dict({"pass_threshold": None, "tempo_weight": None,
+                            "bomb_discipline": 1.5})
+    assert p.pass_threshold == 0.0     # default preserved
+    assert p.tempo_weight == 8.0       # default preserved
+    assert p.bomb_discipline == 1.5    # explicit value kept
+    # pre-refactor keys are unknown now and must be ignored entirely
+    old = AIParams.from_dict({"efficiency_weight": 10.0, "round_weight": 3.0})
+    assert old.tempo_weight == 8.0 and old.bomb_discipline == 1.0
 
 
 def test_set_auto_play_resolves_pending_tribute_return():

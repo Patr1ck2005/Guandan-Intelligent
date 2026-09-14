@@ -89,18 +89,16 @@ for k, v in DEFA.to_dict().items():
     _builder.param(_i_blind, k, "float", v, label=k, step=0.5)
 
 _i_inf = _builder.model("inner_model", "informed", "Informed 控权评分",
-    description="利用已知四家手牌，按控权权重打分", needs_full_info=True)
-for k, v in {"round_weight":5.0,"no_counter_bonus":8.0,"teammate_cover_bonus":2.0,
-             "opponent_counter_penalty":3.0,"bomb_lead_penalty":5.0,
-             "bomb_overuse_penalty":4.0,"pass_teammate_bonus":3.0,
-             "pass_control_bonus":2.0,"pass_neutral":0.0}.items():
+    description="利用已知四家手牌，统一公式 informed 视野", needs_full_info=True)
+for k, v in {"tempo_weight":5.0,"bomb_discipline":1.0,
+             "team_support":1.0,"pass_threshold":0.0}.items():
     _builder.param(_i_inf, k, "float", v, label=k, step=0.5)
 
 _i_rnd = _builder.model("inner_model", "round", "Round 轮次评分",
-    description="基于estimate_rounds的精确轮次计算", needs_full_info=True)
-for k, v in {"round_delta_weight":8.0,"gap_improve_weight":3.0,"no_counter_bonus":6.0,
-             "teammate_cover_bonus":2.0,"opponent_counter_penalty":2.0,
-             "pass_teammate_bonus":4.0,"pass_default":1.0}.items():
+    description="统一公式 blind 视野变体（保留对照）", needs_full_info=True)
+for k, v in {"tempo_weight":8.0,"bomb_discipline":1.0,
+             "team_support":1.0,"control_preservation":1.0,
+             "pass_threshold":0.0}.items():
     _builder.param(_i_rnd, k, "float", v, label=k, step=0.5)
 
 _i_ex = _builder.model("inner_model", "exact", "Exact 精确求解",

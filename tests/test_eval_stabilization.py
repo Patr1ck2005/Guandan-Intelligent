@@ -143,16 +143,16 @@ def test_tuner_apply_rejects_unknown_keys(client, isolated_config):
 
 def test_tuner_apply_clamps_and_writes_atomically(client, isolated_config):
     r = _post(client, "/api/eval/tuner/apply",
-              {"weights": {"round_weight": 99999.0}})
+              {"weights": {"tempo_weight": 99999.0}})
     assert r.status_code == 200
     body = r.get_json()
     assert body["applied"] is True
     disk = json.loads(isolated_config.read_text(encoding="utf-8"))
     # clamped to the search-space high bound (20.0)
-    assert disk["decider"]["model_params"]["blind"]["round_weight"] <= 20.0
+    assert disk["decider"]["model_params"]["blind"]["tempo_weight"] <= 20.0
     # inner blind kept in sync
-    assert disk["inner_model"]["model_params"]["blind"]["round_weight"] \
-        == disk["decider"]["model_params"]["blind"]["round_weight"]
+    assert disk["inner_model"]["model_params"]["blind"]["tempo_weight"] \
+        == disk["decider"]["model_params"]["blind"]["tempo_weight"]
     # no temp file left behind
     leftovers = [p for p in isolated_config.parent.iterdir()
                  if p.suffix == ".tmp"]

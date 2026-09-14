@@ -27,18 +27,19 @@ from .metrics import wilson_interval
 
 # name -> (low, high); only float fields worth tuning end-to-end
 SEARCH_SPACE: dict = {
-    "efficiency_weight": (0.0, 40.0),
-    "round_weight": (0.0, 20.0),
-    "card_usage_weight": (0.0, 2.0),
-    "support_teammate_lead": (0.0, 12.0),
-    "block_opponent_lead": (0.0, 10.0),
-    "push_teammate_endgame": (0.0, 10.0),
-    "opp_model_cover_bonus": (0.0, 8.0),
+    # The unified intelligence knobs (ai/unified_scorer.Weights). Tuning
+    # these reaches EVERY model: the blind decider carries the same fields
+    # and the informed inner scales the same structures.
+    "tempo_weight": (1.0, 20.0),
+    "bomb_discipline": (0.0, 3.0),
+    "team_support": (0.0, 3.0),
+    "control_preservation": (0.0, 3.0),
+    "pass_threshold": (-5.0, 5.0),
 }
 
-# Endpoint knobs are excluded on purpose (pass_threshold / bomb penalties /
-# sim_pass_prob change pass dynamics non-monotonically and made the early
-# search unstable; the classic weights above dominate the score landscape).
+# Endpoint/mechanism knobs are excluded on purpose (sim_pass_prob changes
+# rollout diversity non-monotonically; the five weights above cover the
+# score landscape of the unified formula).
 
 
 @dataclass
