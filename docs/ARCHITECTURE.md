@@ -112,13 +112,25 @@ score = W.tempo  × 轮次节省
 
 ## 7. 测量方法论（改动必须过这套验收）
 
+> 统计功效的现实：40 局、p=0.5 时 95% CI 半宽约 **±15.5pp**（`SE=0.5/√n`），
+> Elo 差 SE≈`347/√n`。**几十局只能发现 ≥15pp 的效应**，判定单决策级改动
+> 必须用决策级指标。详见 `docs/RESEARCH_NOTES.md` §2。
+
 1. **配对种子**：改动前后用**同一 base_seed** 跑同规模对局，逐局可比；
-2. **Wilson 区间**：胜率必须附 95% CI（`guandan/eval/metrics.py`）；
-3. **CRN**：同一决策内所有候选共享样本池（`mc_decider` 默认开）；
-4. **崩溃韧性**：长跑用分块（`stage6_confirm_mc.py` 的 `seed_offset`），
+   报"配对差 CI"与"独立胜率 CI"**两个口径**（配对收益 `1/(1-ρ)`）；
+2. **决策级 regret 基准**（首选证据）：固定一份带**精确解标签**的决策点清单，
+   逐点算 `regret = V* − V(选择)` 与 top-1 命中率，配对 bootstrap CI
+   （`tools/bench_decision_regret.py`；标签来自 `EndgameExactSolver` 的值向量）；
+3. **Wilson 区间**：比例类指标必须附 95% CI（`guandan/eval/metrics.py`）；
+4. **CRN 是假设不是公理**：同一决策内候选共享样本池（`mc_decider` 默认开）
+   有反例（arXiv 2605.04732 命题1）。改动涉及采样/评估时必须用
+   `tools/probe_crn_variance.py` 报**本项目的方差比**，不能只在文档里断言；
+5. **崩溃韧性**：长跑用分块（`stage6_confirm_mc.py` 的 `seed_offset`），
    每块独立入库，机器中断最多损失当前块；
-5. **入库**：全部结果 `store.store_run` 到 `data/eval_history.db`；
-6. **不退化门槛**：重构类改动要求旗舰对基线 ≥90% 且保持对次名模型的压制。
+6. **入库**：全部结果 `store.store_run` 到 `data/eval_history.db`
+   （图表见 `/api/eval/benchmark/summary` 与评测室「基准图表」）；
+7. **不退化门槛**：match 级只作粗门槛（旗舰对基线 ≥90%），**不作为**
+   单决策改动的判据；判据以第 2 项为准。
 
 ## 8. 新增算法检查清单
 
