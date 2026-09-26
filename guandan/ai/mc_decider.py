@@ -37,6 +37,7 @@ class MCDecider:
                  crn_enabled: bool = True, two_stage: bool = False,
                  refine_top_k: int = 8, selector: str = "uniform",
                  reward: str = "binary", fusion_depth: int = 0,
+                 exact_below_cards: int = 0, exact_time_limit_ms: int = 2000,
                  config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
@@ -70,6 +71,11 @@ class MCDecider:
         # (blind) policy before the informed policy takes over. 0 = the
         # historic behavior. See _run_one_simulation for the rationale.
         self.fusion_depth = max(0, int(fusion_depth or 0))
+        # Exact-leaf threshold: when the remaining cards of the determinized
+        # state fit, value it by minimax instead of a rollout. 0 = off (the
+        # historic, rollout-only behavior). See _run_one_simulation.
+        self.exact_below_cards = max(0, int(exact_below_cards or 0))
+        self._exact_ms = max(1, int(exact_time_limit_ms or 2000))
         self._config = config
         # Level-keyed RulesEngine cache: the rollout validates one play per
         # step and a game's level never changes mid-simulation (profiling:
@@ -328,6 +334,22 @@ class MCDecider:
         if sampled is None:
             sampled = self.sampler.sample(view)
         deal_unseen(sim_state, pid, sampled)
+
+        # Exact leaf: after our play and the determinization the position is
+        # a PERFECT-INFORMATION state, so when it is small enough it can be
+        # valued by minimax instead of a greedy rollout. This is a compute
+        # threshold, not a game-phase switch: the SAME estimator is used for
+        # every candidate of a given decision (they share the state size), so
+        # no ordinal value is ever ranked against a probability.
+        # Motivation: the endgame benchmark showed MC's rollout value is
+        # essentially uninformative about optimal play (RESEARCH_NOTES 5.5).
+        if self.exact_below_cards > 0:
+            from .models.endgame_solver import exact_value
+            v = exact_value(sim_state, (pid + 1) % 4, my_team,
+                            time_limit_ms=self._exact_ms,
+                            max_cards=self.exact_below_cards)
+            if v is not None:
+                return 1.0 if v > 0 else 0.0
 
         # EPIMC-lite (arXiv 2408.02380): the rollout policy is the source of
         # strategy fusion — an informed policy plays as if it knew every

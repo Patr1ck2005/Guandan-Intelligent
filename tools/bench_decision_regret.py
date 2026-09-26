@@ -236,7 +236,15 @@ def _deciders():
         ("mc-graded", lambda: _mc(64, reward="graded")),
         ("mc-sh", lambda: _mc(64, selector="sequential_halving")),
         ("ismcts-depth2", lambda: _ismcts(2)),
+        ("danlm-njupt", lambda: _danlm("fin-njupt-guandan-ai")),
+        ("danlm-caiji", lambda: _danlm("fin-caiji")),
     ]
+
+
+def _danlm(bot: str):
+    """External competition bot (vendored from DanLM) as a decider."""
+    from guandan.eval.selfplay import build_player_agent
+    return build_player_agent({"id": "danlm-bot", "bot": bot})
 
 
 def _chosen_key(agent, state, point_index=None) -> tuple:

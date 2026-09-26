@@ -155,13 +155,18 @@ def _deciders():
     return [
         ("blind", lambda: BlindAgent()),
         ("mc-binary", lambda: _mc(64)),
-        ("mc-fusion1", lambda: _mc(64, fusion_depth=1)),
-        ("mc-fusion2", lambda: _mc(64, fusion_depth=2)),
-        ("mc-fusion4", lambda: _mc(64, fusion_depth=4)),
+        ("danlm-njupt", lambda: _danlm("fin-njupt-guandan-ai")),
+        ("danlm-caiji", lambda: _danlm("fin-caiji")),
         ("ismcts-depth2", lambda: ISMCTSDecider(
             inner=InformedScorer(), enumerator=FullEnumerator(),
             max_iterations=200, time_limit_ms=120000, rollout_depth=2)),
     ]
+
+
+def _danlm(bot: str):
+    """External competition bot (vendored from DanLM) as a decider."""
+    from guandan.eval.selfplay import build_player_agent
+    return build_player_agent({"id": "danlm-bot", "bot": bot})
 
 
 def _candidate_list(state, enumerator):
