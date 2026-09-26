@@ -1,4 +1,4 @@
-"""Stage-4 trainer — fit the numpy value network on the built dataset.
+﻿"""Stage-4 trainer — fit the numpy value network on the built dataset.
 
 Usage:
     python tools/stage4_train.py [dataset_path] [epochs]
@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, ".")
 
-from guandan.ai.models.nn_value import (FEATURE_DIM, WEIGHTS_PATH,
+from guandan.ai.research.nn_value import (FEATURE_DIM, WEIGHTS_PATH,
                                         ValueNetwork)
 
 

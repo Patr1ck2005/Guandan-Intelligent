@@ -11,7 +11,7 @@ therefore restored to the proven baseline implementation; the stage-2
 fixes that ARE kept: did_team_win truncation (game-state contract),
 sampler/finder/engine perf work, and CRN for MCDecider. Multi-level search
 should be revisited only together with weak-policy rollouts + value-net
-leaf evaluation (stage 4 artifacts live in ai/models/nn_value.py).
+leaf evaluation (the stage-4/5 pipeline is archived under ai/research/).
 
 NOTE (stage-5 negative result): the value-net leaf at rollout_depth=2 —
 with a properly calibrated net (83.6% holdout, healthy per-slice
@@ -21,8 +21,9 @@ Mechanism: at 8-ply cutoff the net sees the temporarily favourable state
 after spending a bomb but not the long-term cost, and continuous p gaps
 between candidates (~0.2) dilute the UCB exploitation signal relative to
 binary outcomes. The heuristic rounds-based leaf remains the strongest
-leaf for shallow rollouts; use_value_net therefore defaults to False.
-The net slot stays wired for future work: candidate-aware features,
+leaf for shallow rollouts, so use_value_net was REMOVED from the runtime
+path entirely; the full pipeline (features, trainer, dataset tools) is
+archived under ai/research/ for future work: candidate-aware features,
 training states drawn from the rollout policy itself, deeper cutoffs.
 
 Key parameters:
@@ -59,14 +60,15 @@ class ISMCTSDecider:
     Composes: sampler + inner decider + enumerator + UCB search tree.
 
     Stage-4 slot: ``rollout_depth`` cuts playouts short and evaluates the
-    cut position with the numpy value network (``use_value_net``); without
-    weights or with ``rollout_depth == 0`` behavior is identical to the
-    baseline (full informed rollout to terminal).
+    cut position with the rounds-based heuristic leaf (see _leaf_value);
+    with ``rollout_depth == 0`` behavior is identical to the baseline
+    (full informed rollout to terminal).
 
-    Stage-5: ``use_value_net`` defaults to False — a calibrated net with
-    continuous leaf rewards measured WORSE than the heuristic leaf at
-    depth 2 (12-8 vs 3-17 against blind on identical seeds, myopic state
-    preference + diluted UCB signal; see module docstring).
+    Stage-5: the value-network leaf was removed from the runtime path — a
+    calibrated net with continuous leaf rewards measured WORSE than the
+    heuristic leaf at depth 2 (12-8 vs 3-17 against blind on identical
+    seeds, myopic state preference + diluted UCB signal; see module
+    docstring). The pipeline is archived under ai/research/.
     """
 
     name = "IS-MCTS"
@@ -75,7 +77,7 @@ class ISMCTSDecider:
     def __init__(self, sampler: Sampler = None, inner=None, enumerator=None,
                  max_iterations: int = 500, time_limit_ms: int = 10000,
                  ucb_c: float = 1.4, rollout_depth: int = 0,
-                 use_value_net: bool = False, config: dict = None):
+                 config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
@@ -83,38 +85,21 @@ class ISMCTSDecider:
         self.time_limit_ms = time_limit_ms
         self.ucb_c = ucb_c
         self.rollout_depth = max(0, int(rollout_depth))
-        self.use_value_net = bool(use_value_net)
         self._config = config
 
     def _leaf_value(self, state: GameState, root_pid: int) -> float:
-        """Value-network leaf evaluation for a cut-short rollout.
+        """Heuristic leaf evaluation for a cut-short rollout.
 
-        Returns a continuous reward in [0, 1]: the net's predicted
-        P(root team wins the round) directly. Stage-5 lesson: thresholding
-        p at 0.5 into a boolean collapses the UCB signal whenever
-        candidate predictions sit on one side of 0.5 (smoke showed
-        wr=1.000 for every candidate; the stage-4 bad net showed the
-        mirrored wr=0.000). Mean-of-rewards keeps candidate ordering
-        discriminative and is identical to a win rate when rewards are
-        0/1 terminal outcomes (rollout_depth == 0).
+        The team with fewer estimated remaining rounds is ahead. Returns
+        a 0/1 reward on the same [0, 1] scale as terminal outcomes, so
+        mean-of-rewards stays a valid win rate at any rollout depth.
 
-        Missing weights or any net failure degrade to the rounds-based
-        heuristic (never raise into gameplay).
+        Stage-5 note: a value-network leaf was measured WORSE than this
+        heuristic at depth 2 (12-8 vs 3-17 against blind, same seeds) and
+        its binary thresholding collapsed the UCB signal outright; the
+        net pipeline is archived under ai/research/ and no longer part of
+        the runtime path.
         """
-        net = None
-        if self.use_value_net:
-            from .models.nn_value import get_value_net
-            net = get_value_net()
-        if net is not None:
-            try:
-                from .models.nn_value import features_for
-                p = net.predict(features_for(state, root_pid, state.level))
-                if p is not None:
-                    return float(p)
-            except Exception:
-                pass
-        # Heuristic fallback: the team with fewer estimated remaining
-        # rounds is ahead (0/1 reward, same scale as the net path).
         from .hand_eval import estimate_rounds
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[root_pid]
         my_rounds = sum(estimate_rounds(state.hands[p], state.level)

@@ -99,18 +99,6 @@ class CardCounter:
                         comb(remaining_total, hand_size))
         return min(prob, 1.0)
 
-    def estimate_opponent_bomb_prob(self, player_id: int) -> float:
-        """Estimate probability that opponent has a bomb."""
-        # A bomb requires 4+ of the same rank
-        total_prob = 0.0
-        for rank in Rank:
-            if rank.value <= 14:  # only normal ranks (not jokers)
-                unseen = self.unseen_by_rank(rank)
-                if unseen >= 4:
-                    p = self.prob_player_has_rank(player_id, rank, 4)
-                    total_prob = 1 - (1 - total_prob) * (1 - p)
-        return total_prob
-
     def estimate_remaining_distribution(self) -> Dict[int, List[Card]]:
         """Sample a random distribution of unseen cards to opponents.
 

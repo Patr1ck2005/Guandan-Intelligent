@@ -1,8 +1,10 @@
-"""Stage-4 value network unit tests.
+"""Archived value-network unit tests (ai/research/nn_value.py).
 
-Covers: feature contract, forward shape/probability bounds, tiny-dataset
-training decreases loss, save/load round-trip, missing-weights fallback
-(available=False), and the ISMCTS leaf-value integration slot.
+The module is archived — NOT part of the runtime path — but its data
+pipeline (features, training, persistence) stays tested because future
+work restarts from it. Covers: feature contract, forward shape/probability
+bounds, tiny-dataset training, save/load round-trip, missing-weights
+fallback, and the table-state features added in stage 5.
 """
 
 from __future__ import annotations
@@ -12,8 +14,9 @@ import os
 import numpy as np
 import pytest
 
-from guandan.ai.models import nn_value
-from guandan.ai.models.nn_value import FEATURE_DIM, ValueNetwork, features_for
+from guandan.ai.research import nn_value
+from guandan.ai.research.nn_value import (FEATURE_DIM, ValueNetwork,
+                                          features_for)
 
 
 @pytest.fixture()
@@ -100,42 +103,16 @@ def test_get_value_net_singleton(monkeypatch, tmp_path):
     assert nn_value.get_value_net() is None  # weights absent → heuristic path
 
 
-def test_ismcts_leaf_slot_uses_network_when_available(state_view, monkeypatch):
-    """v4 leaf slot (v5 semantics): rollout_depth>0 + available weights →
-    _leaf_value returns the net's CONTINUOUS p (thresholding at 0.5
-    collapses the UCB signal); missing weights or a broken net degrade to
-    the 0/1 rounds heuristic without raising."""
+def test_ismcts_leaf_value_is_heuristic_only(state_view):
+    """Stage-5/clean-baseline: the value net was removed from the runtime
+    path — the ISMCTS cutoff leaf is the rounds-based heuristic and
+    returns a 0/1 reward on the [0,1] scale."""
     from guandan.ai.ismcts import ISMCTSDecider
 
     state, view = state_view
     dec = ISMCTSDecider(rollout_depth=1)
-    dec.use_value_net = True
-
-    class _StubNet:
-        available = True
-
-        @staticmethod
-        def predict(feat):
-            return 0.73
-
-    # Stub the singleton lookup so no real weights are needed.
-    import guandan.ai.models.nn_value as nv
-    monkeypatch.setattr(nv, "get_value_net", lambda: _StubNet())
-    assert dec._leaf_value(state, view.player_id) == pytest.approx(0.73)
-
-    # Heuristic fallback when the singleton is None (weights absent)
-    monkeypatch.setattr(nv, "get_value_net", lambda: None)
-    assert dec._leaf_value(state, view.player_id) in (0.0, 1.0)
-
-    # A broken net degrades to the heuristic instead of raising
-    class _BrokenNet:
-        available = True
-
-        @staticmethod
-        def predict(feat):
-            raise RuntimeError("boom")
-
-    monkeypatch.setattr(nv, "get_value_net", lambda: _BrokenNet())
+    assert not hasattr(dec, "use_value_net"), \
+        "the value-net knob must be gone from the runtime decider"
     assert dec._leaf_value(state, view.player_id) in (0.0, 1.0)
 
 

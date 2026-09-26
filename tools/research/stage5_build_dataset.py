@@ -1,4 +1,4 @@
-"""Stage-5 dataset builder — every-decision positions, round-level labels.
+﻿"""Stage-5 dataset builder — every-decision positions, round-level labels.
 
 Fixes the two distribution mismatches that made the stage-4 value net
 distort shallow positions (smoke showed wr=0.000 / choice=SINGLE):
@@ -48,7 +48,7 @@ def _play_one_game(args):
     import random as _random
     from guandan.game import Game as _Game
     from guandan.eval.selfplay import build_player_agent as _build
-    from guandan.ai.models.nn_value import features_for
+    from guandan.ai.research.nn_value import features_for
 
     rng = _random.Random(seed)
     _random.seed(seed)

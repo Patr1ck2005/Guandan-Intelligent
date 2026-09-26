@@ -1,4 +1,4 @@
-"""Stage-5 trainer — fit value net v2 with honest holdout + slice report.
+﻿"""Stage-5 trainer — fit value net v2 with honest holdout + slice report.
 
 Improvements over stage4_train:
   * explicit 85/15 holdout split (fit's internal split only tracks the
@@ -24,7 +24,7 @@ sys.path.insert(0, ".")
 
 import numpy as np
 
-from guandan.ai.models.nn_value import (FEATURE_DIM, WEIGHTS_PATH,
+from guandan.ai.research.nn_value import (FEATURE_DIM, WEIGHTS_PATH,
                                         ValueNetwork)
 
 

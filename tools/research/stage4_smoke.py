@@ -1,5 +1,12 @@
 """v4 smoke: rollout_depth + value net → iterations per decision vs v1.
 
+ARCHIVED EXPERIMENT RECORD — this script no longer runs against the
+current runtime: the clean-baseline refactor removed the value-net leaf
+path from ISMCTSDecider (the `use_value_net` knob is gone), so configs B
+and C below are historical. The measured outcome is documented in
+guandan/ai/ismcts.py: the calibrated net lost to the heuristic leaf at
+depth 2 (12-8 vs 3-17 against blind, same seeds).
+
 Prints iterations, elapsed, choice for three configs on the same fixed
 lead position:
   A) v1 exact (rollout_depth=0)          — full informed rollout

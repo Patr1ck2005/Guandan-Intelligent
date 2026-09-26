@@ -1,4 +1,4 @@
-"""Stage-4 dataset builder — (features, team-win) pairs from selfplay games.
+﻿"""Stage-4 dataset builder — (features, team-win) pairs from selfplay games.
 
 Plays seeded games between competent agents (mc-v2 vs blind so games vary),
 replays every recorded position through the feature extractor, and writes a
@@ -31,7 +31,7 @@ import numpy as np
 
 from guandan.game import Game
 from guandan.eval.selfplay import build_player_agent
-from guandan.ai.models.nn_value import features_for, FEATURE_DIM
+from guandan.ai.research.nn_value import features_for, FEATURE_DIM
 
 OUT_DEFAULT = "data/models/value_dataset.npz"
 
