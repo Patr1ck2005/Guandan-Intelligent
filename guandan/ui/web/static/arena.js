@@ -897,8 +897,143 @@ async function runT() {
 function stopT() { if(T.abort){T.abort.abort();T.abort=null;} finishT(); }
 function finishT() { T.running=false; const btn=document.getElementById('btn-at'); btn.textContent='分析'; btn.className='btn btn-gn btn-sm'; }
 
+// ==================================================================
+// Tab 2 — 教学解读（陪练视角）: 多模型同局面对比
+// ==================================================================
+
+/** Wilson 95% interval for k successes in n trials (pure math, no deps). */
+function wilsonCI(k, n, z=1.96) {
+  if (!n || n <= 0) return null;
+  const p = k / n, z2 = z * z;
+  const den = 1 + z2 / n;
+  const center = (p + z2 / (2 * n)) / den;
+  const half = (z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / den;
+  return [Math.max(0, center - half), Math.min(1, center + half)];
+}
+
+/** Per-candidate sampling stats: mc/ismcts carry detail.{samples,visits,wins}. */
+function _candStats(c) {
+  const d = c.detail || {};
+  const n = d.samples != null ? d.samples : (d.visits != null ? d.visits : null);
+  const k = d.wins != null ? d.wins : null;
+  if (n == null || k == null || n <= 0) return { n: null, k: null, ci: null };
+  return { n, k, ci: wilsonCI(k, n) };
+}
+
+function _playKey(c) {
+  if (!c) return 'none';
+  if (c.combo_type === 'PASS') return 'PASS';
+  return (c.card_ids || []).slice().sort((a, b) => a - b).join(',');
+}
+
+function _playLabel(c) {
+  if (!c) return '?';
+  if (c.combo_type === 'PASS') return '过牌';
+  return `${c.combo_type || '?'} ${(c.cards || []).join(' ')}`;
+}
+
+function _pct(x) { return (x * 100).toFixed(1) + '%'; }
+
+/**
+ * 教学解读：在多个模型跑完同一局面后，给出
+ *   1) 一致/分歧结论（含模型各自的选择与不确定性）
+ *   2) 采样噪声区间（Wilson）与"领先是否在噪声内"的判断
+ *   3) 教学要点（本次分歧暴露了各模型的偏好差异）
+ * 数据全部来自己有的 analyze 结果，不新增后端接口。
+ */
+function teachT() {
+  const el = document.getElementById('teach');
+  if (!el) return;
+  const ok = (T.res || []).filter(r => !r.error && r.choice);
+  if (ok.length < 1) { el.innerHTML = '<span class="emp">跑一次分析后生成解读</span>'; return; }
+
+  const rows = ok.map(r => {
+    const c = r.choice;
+    const st = _candStats(c);
+    const cands = (r.candidates || []).filter(x => x.combo_type !== 'PASS' || true);
+    // runner-up = the next candidate that is a different play
+    const others = cands.filter(x => _playKey(x) !== _playKey(c));
+    const runner = others.length ? others[0] : null;
+    const rSt = runner ? _candStats(runner) : null;
+    return { r, name: r.model_name || r.model_id, choice: c, key: _playKey(c), st, runner, rSt };
+  });
+
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.key)) groups.set(row.key, []);
+    groups.get(row.key).push(row);
+  }
+
+  let html = '';
+  // --- 结论 ---
+  if (groups.size === 1) {
+    const first = rows[0];
+    html += `<div class="teach-head ok">模型一致：<b>${_playLabel(first.choice)}</b></div>`;
+  } else {
+    html += `<div class="teach-head diff">模型分歧（${groups.size} 种选择）</div>`;
+    let i = 0;
+    for (const [key, group] of groups) {
+      i++;
+      const lead = group[0];
+      const wr = lead.choice.win_rate != null ? ` 胜率 ${_pct(lead.choice.win_rate)}`
+        : (lead.choice.score != null ? ` 评分 ${lead.choice.score.toFixed(1)}` : '');
+      const ci = lead.st && lead.st.ci ? ` (95% CI ${_pct(lead.st.ci[0])}–${_pct(lead.st.ci[1])})` : '';
+      const who = group.map(g => g.name).join('、');
+      html += `<div class="teach-row"><span class="teach-tag">${i}</span>` +
+        `<b>${_playLabel(lead.choice)}</b><span class="teach-meta">${who}${wr}${ci}</span></div>`;
+    }
+  }
+
+  // --- 每个模型的细节：领先幅度 + 采样量 ---
+  html += '<div class="teach-sec">各模型依据</div>';
+  for (const row of rows) {
+    const st = row.st;
+    const bits = [];
+    if (row.choice.win_rate != null) bits.push(`胜率 ${_pct(row.choice.win_rate)}`);
+    if (st.n) bits.push(`样本 ${st.n}`);
+    if (row.choice.score != null) bits.push(`评分 ${row.choice.score.toFixed(1)}`);
+    let gap = '';
+    if (row.runner && row.choice.win_rate != null && row.runner.win_rate != null) {
+      const d = (row.choice.win_rate - row.runner.win_rate) * 100;
+      const overlap = st.ci && row.rSt && row.rSt.ci &&
+        st.ci[0] <= row.rSt.ci[1] && row.rSt.ci[0] <= st.ci[1];
+      gap = `；领先次优 ${d.toFixed(1)}pp${overlap ? '（区间重叠 → 差异可能在采样噪声内）' : '（区间不重叠 → 优势较稳健）'}`;
+    }
+    const reason = row.choice.reasoning ? `<div class="teach-reason">${row.choice.reasoning}</div>` : '';
+    html += `<div class="teach-row"><span class="teach-model">${row.name}</span>` +
+      `<span class="teach-meta">${bits.join(' · ')}${gap}</span>${reason}</div>`;
+  }
+
+  // --- 教学要点 ---
+  const tips = [];
+  const noSamples = rows.filter(x => !x.st.n);
+  const lowSamples = rows.filter(x => x.st.n && x.st.n < 30);
+  if (groups.size > 1) {
+    tips.push('分歧本身就是信息：不同评估函数在同一局面给出不同答案，说明该局面接近"势均力敌"，' +
+      '人类牌手在此类局面上也常出现分歧。');
+  } else {
+    tips.push('多个独立模型给出同一选择，说明该局面存在明确的稳健解，可作为标准打法记忆。');
+  }
+  if (noSamples.length) {
+    tips.push(`有 ${noSamples.length} 个模型是启发式打分（无采样）：它的分数是"偏好强度"，` +
+      '没有概率含义，不能与蒙特卡洛胜率直接比较。');
+  }
+  if (lowSamples.length) {
+    tips.push(`有模型样本数 < 30（${lowSamples.map(x => x.name + ':' + x.st.n).join('、')}）：` +
+      '胜率估计噪声较大，结论仅作参考。');
+  }
+  if (rows.some(x => x.st.ci)) {
+    tips.push('注意：这里的 95% 区间只反映**采样噪声**（同样的对手假设下重复抽样的波动），' +
+      '不包含"对手真实手牌未知"带来的不确定性——真实对局的不确定性更大。');
+  }
+  html += '<div class="teach-sec">教学要点</div><ul class="teach-tips">' +
+    tips.map(t => `<li>${t}</li>`).join('') + '</ul>';
+
+  el.innerHTML = html;
+}
+
 function renderResT() {
-  const el=document.getElementById('tres'); if(!T.res.length){el.innerHTML='<span class="emp">无结果</span>';return;}
+  const el=document.getElementById('tres'); if(!T.res.length){el.innerHTML='<span class="emp">无结果</span>';teachT();return;}
   // Remember which model detail sections are open
   const openModels = new Set();
   el.querySelectorAll('.mres .mcand[open]').forEach(d => {
@@ -915,6 +1050,7 @@ function renderResT() {
     let cdHtml = cds.length?`<details class="mcand"${openAttr}><summary>候选 (${cds.length})</summary>`+cds.map((c,i)=>{const best=i===0;const cwr=c.win_rate!=null?Math.round(c.win_rate*100):0;const detHtml=_renderDetail(c.detail,r.model_id);return `<div class="crow${best?' best':''}"><div class="cr-main">${c.combo_type==='PASS'?'<span style="color:#e67e22;font-weight:bold">过牌</span>':`<span class="combo-tag" style="background:#daa520;color:#222;padding:1px 2px;border-radius:2px;font-size:0.62em">${c.combo_type||'?'}</span> ${(c.cards||[]).join(' ')}`}<span class="cwr">${cwr?`<span class="wbar" style="width:${Math.max(cwr,1)}px"></span><span class="wtxt">${cwr}%</span>`:''}</span></div>${detHtml?`<div class="cr-detail">${detHtml}</div>`:''}</div>`}).join('')+'</details>':'';
     return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${wr?`<span class="mw">${wr}</span>`:''}</div>${cdHtml}</div>`;
   }).join('');
+  teachT();
 }
 
 function renderDbgT(results) {

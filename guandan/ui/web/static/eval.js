@@ -95,9 +95,10 @@ function setMode(mode) {
   // The model picker drives benchmark/match/roundrobin only; tuner uses its
   // own reference lineup and history is read-only.
   const modelSect = document.getElementById('model-picker').closest('.sect');
-  if (modelSect) modelSect.style.display = (mode === 'tuner' || mode === 'history') ? 'none' : '';
+  if (modelSect) modelSect.style.display = (mode === 'tuner' || mode === 'history' || mode === 'charts') ? 'none' : '';
   if (mode === 'match') renderMatchPicker();
   if (mode === 'history') { renderParamPanel(); renderHistory(); return; }
+  if (mode === 'charts') { renderParamPanel(); renderBenchmarkCharts(); return; }
   renderParamPanel();
   document.getElementById('eval-result').innerHTML = '<div class="emp">选择评估类型并运行</div>';
 }
@@ -168,8 +169,10 @@ function renderMatchPicker() {
 // Param panel
 // ==================================================================
 function renderParamPanel() {
-  if (E.mode === 'history') {
-    document.getElementById('param-panel').innerHTML = '<span class="emp">历史为只读视图</span>';
+  if (E.mode === 'history' || E.mode === 'charts') {
+    document.getElementById('param-panel').innerHTML = E.mode === 'charts'
+      ? '<span class="emp">图表为只读视图（右侧「↻ 刷新」重取）</span>'
+      : '<span class="emp">历史为只读视图</span>';
     document.getElementById('run-panel').innerHTML = '';
     return;
   }
@@ -1017,6 +1020,162 @@ async function renderRunDetail(id) {
   } catch (e) {
     el.innerHTML = '<div class="bad">加载失败: ' + escapeHtml(e.message) + '</div>';
   }
+}
+
+// ==================================================================
+// Benchmark charts — 模型梯队 / 对阵战绩 / 时间线（纯 DOM + SVG，无依赖）
+// 数据来自 GET /api/eval/benchmark/summary（历史库的只读聚合）
+// ==================================================================
+
+const CHART_W = 660;
+
+async function renderBenchmarkCharts() {
+  const el = document.getElementById('eval-result');
+  if (!el) return;
+  el.innerHTML = '<div class="emp">加载基准图表…</div>';
+  let d;
+  try {
+    const r = await fetch('/api/eval/benchmark/summary?limit=200');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    d = await r.json();
+  } catch (e) {
+    el.innerHTML = '<div class="bad">加载失败: ' + escapeHtml(e.message) + '</div>';
+    return;
+  }
+  el.innerHTML = chartPanel(d);
+}
+
+function pctTxt(p, digits) {
+  return (p == null) ? '-' : (p * 100).toFixed(digits == null ? 1 : digits) + '%';
+}
+
+function chartPanel(d) {
+  const ladder = d.ladder || [], matchups = d.matchups || [], timeline = d.timeline || [];
+  const unk = d.unknown || {};
+  let h = `<div class="chart-head">
+    <h3>基准图表</h3>
+    <span class="mono chart-meta">扫描 ${d.runs_scanned || 0} 条运行 · 生成于 ${escapeHtml(d.generated_at || '')}</span>
+    <button class="btn btn-gy" onclick="renderBenchmarkCharts()" title="重新拉取 /api/eval/benchmark/summary">↻ 刷新</button>
+  </div>`;
+  // Bad rows are reported instead of silently disappearing from the charts.
+  if ((unk.total || 0) > 0) {
+    const samples = (unk.samples || []).map(s => '#' + s.run_id + ' ' + s.reason).join('；');
+    h += `<div class="chart-warn">${unk.total} 行无法解析（运行 ${unk.runs || 0} · 对阵 ${unk.match_rows || 0} · 模型 ${unk.model_rows || 0}）`
+      + (samples ? '：' + escapeHtml(samples) : '') + '</div>';
+  }
+  if (!ladder.length && !matchups.length && !timeline.length) {
+    h += '<div class="emp">暂无历史数据 — 先跑一次基准 / 自对弈，结果自动入库后即可成图</div>';
+    return h;
+  }
+  h += '<h3>模型梯队（胜率 · Wilson 95% 置信区间）</h3>' + ladderChart(ladder);
+  h += '<h3>对阵战绩（比分 A-B）</h3>' + matchupTable(matchups);
+  h += '<h3>时间线（每次运行的最好胜率）</h3>' + timelineChart(timeline);
+  return h;
+}
+
+// Horizontal bars: win rate per model with a Wilson CI whisker. The bar's
+// <title> carries wins/losses/CI/accuracy so no extra table is needed.
+function ladderChart(rows) {
+  if (!rows.length) return '<div class="emp">暂无胜率数据（需要自对弈 / 循环赛历史）</div>';
+  const W = CHART_W, LAB = 130, ROW = 26, TOP = 10, BOT = 18;
+  const H = TOP + rows.length * ROW + BOT;
+  const x0 = LAB, x1 = W - 58;
+  const xAt = p => x0 + Math.max(0, Math.min(1, p)) * (x1 - x0);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" style="max-width:${W}px" role="img">`;
+  for (let g = 0; g <= 4; g++) {
+    const gx = xAt(g / 4);
+    svg += `<line x1="${gx}" y1="${TOP}" x2="${gx}" y2="${H - BOT}" stroke="#2a2d33"/>`
+      + `<text x="${gx}" y="${H - 5}" font-size="9" fill="#778899" text-anchor="middle">${g * 25}%</text>`;
+  }
+  rows.forEach((m, i) => {
+    const cy = TOP + i * ROW + ROW / 2 - 3;
+    const wr = m.win_rate;
+    const tip = `${m.label}：${m.wins}胜${m.losses}负（${m.total} 局）`
+      + (wr == null ? ' · 无对局' : ` · 胜率 ${pctTxt(wr)}`)
+      + (m.ci_low == null ? '' : ` · CI [${pctTxt(m.ci_low)}–${pctTxt(m.ci_high)}]`)
+      + (m.accuracy == null ? '' : ` · 场景准确率 ${m.accuracy}%（${m.accuracy_samples || 0} 样本）`);
+    svg += `<text x="4" y="${cy + 4}" font-size="11" fill="#dddddd">${escapeHtml(m.label)}</text>`
+      + `<rect x="${x0}" y="${cy - 6}" width="${x1 - x0}" height="12" rx="3" fill="#1d2026"/>`;
+    if (wr == null) {
+      svg += `<text x="${x0 + 6}" y="${cy + 4}" font-size="10" fill="#777777">无对局（仅基准准确率）</text>`;
+    } else {
+      const bw = Math.max(2, xAt(wr) - x0);
+      svg += `<rect x="${x0}" y="${cy - 6}" width="${bw}" height="12" rx="3" `
+        + `fill="${wr >= 0.5 ? '#27ae60' : '#c0392b'}" fill-opacity="0.85"><title>${escapeHtml(tip)}</title></rect>`;
+      if (m.ci_low != null && m.ci_high != null) {
+        const cl = xAt(m.ci_low), ch = xAt(m.ci_high);
+        svg += `<line x1="${cl}" y1="${cy - 9}" x2="${cl}" y2="${cy + 9}" stroke="#f1c40f" stroke-width="1.5"/>`
+          + `<line x1="${ch}" y1="${cy - 9}" x2="${ch}" y2="${cy + 9}" stroke="#f1c40f" stroke-width="1.5"/>`
+          + `<line x1="${cl}" y1="${cy}" x2="${ch}" y2="${cy}" stroke="#f1c40f" stroke-width="1.5"><title>${escapeHtml(tip)}</title></line>`;
+      }
+      svg += `<text x="${x1 + 6}" y="${cy + 4}" font-size="10" fill="#9ad06a">${pctTxt(wr)}</text>`;
+    }
+  });
+  return svg + '</svg>';
+}
+
+function matchupTable(rows) {
+  if (!rows.length) return '<div class="emp">暂无对阵记录（需要自对弈历史）</div>';
+  let h = '<table class="ev"><tr><th>A</th><th>B</th><th>比分(A-B)</th><th>局数</th>'
+    + '<th>A 胜率</th><th>Wilson 95%</th><th>seeds</th><th>最近(UTC)</th></tr>';
+  for (const m of rows) {
+    const seeds = m.seeds || [];
+    const seedTxt = seeds.length > 4 ? seeds.slice(0, 4).join(',') + `…(${seeds.length})`
+      : (seeds.join(',') || '-');
+    // reoriented > 0: some runs stored this pair with the sides swapped; rows
+    // are canonicalised (alphabetical) so the numbers are already merged.
+    const flip = m.reoriented
+      ? ` <span class="mono" style="color:#888" title="${m.reoriented} 次运行的 A/B 方向相反，已合并">↔${m.reoriented}</span>` : '';
+    h += `<tr><td>${escapeHtml(m.a)}${flip}</td><td>${escapeHtml(m.b)}</td>`
+      + `<td class="mono">${m.a_wins}-${m.b_wins}</td><td>${m.games}</td>`
+      + `<td class="${m.a_win_rate == null ? '' : (m.a_win_rate >= 0.5 ? 'ok' : 'bad')}">${pctTxt(m.a_win_rate)}</td>`
+      + `<td class="mono">[${pctTxt(m.ci_low)}–${pctTxt(m.ci_high)}]</td>`
+      + `<td class="mono">${escapeHtml(seedTxt)}</td>`
+      + `<td>${escapeHtml(m.last_ts_utc || '-')}</td></tr>`;
+  }
+  return h + '</table>';
+}
+
+// Step line over the chronological run list; one tooltip per point. Runs
+// without win-rate data (pure benchmark / generate) get no point.
+function timelineChart(rows) {
+  if (!rows.length) return '<div class="emp">暂无运行记录</div>';
+  const pts = rows.filter(r => r.best_win_rate != null);
+  if (pts.length < 2) {
+    return `<div class="emp">可比较的胜率点不足（${pts.length} 个）— 至少两次自对弈 / 循环赛后显示时间线</div>`;
+  }
+  const W = CHART_W, H = 200, L = 46, R = 18, T = 14, B = 34;
+  const vals = pts.map(p => p.best_win_rate);
+  let lo = Math.max(0, Math.min(...vals) - 0.05);
+  let hi = Math.min(1, Math.max(...vals) + 0.05);
+  if (hi - lo < 0.1) { const c = (hi + lo) / 2; lo = Math.max(0, c - 0.05); hi = Math.min(1, c + 0.05); }
+  const xAt = i => L + i * ((W - L - R) / (pts.length - 1));
+  const yAt = v => H - B - (v - lo) * ((H - T - B) / Math.max(1e-9, hi - lo));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" style="max-width:${W}px" role="img">`;
+  for (let g = 0; g <= 4; g++) {
+    const gy = yAt(lo + g * (hi - lo) / 4);
+    svg += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" stroke="#2a2d33"/>`
+      + `<text x="${L - 6}" y="${gy + 4}" font-size="9" fill="#778899" text-anchor="end">${Math.round((lo + g * (hi - lo) / 4) * 100)}%</text>`;
+  }
+  let path = `M${xAt(0)},${yAt(pts[0].best_win_rate)}`;
+  for (let i = 1; i < pts.length; i++) {
+    path += ` L${xAt(i)},${yAt(pts[i - 1].best_win_rate)} L${xAt(i)},${yAt(pts[i].best_win_rate)}`;
+  }
+  svg += `<path d="${path}" fill="none" stroke="#4e8cff" stroke-width="2"/>`;
+  pts.forEach((p, i) => {
+    const cx = xAt(i), cy = yAt(p.best_win_rate);
+    const tip = `#${p.id} · ${p.kind}${p.stage ? ' · ' + p.stage : ''} · ${p.ts_utc || ''}`
+      + ` · 最好胜率 ${pctTxt(p.best_win_rate)}`
+      + (p.best_accuracy == null ? '' : ` · 最好准确率 ${p.best_accuracy}%`);
+    svg += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#4e8cff"><title>${escapeHtml(tip)}</title></circle>`;
+    if (pts.length <= 12 || i === 0 || i === pts.length - 1) {
+      svg += `<text x="${cx}" y="${H - 16}" font-size="9" fill="#778899" text-anchor="middle">#${p.id}</text>`;
+    }
+  });
+  svg += '</svg>';
+  const skipped = rows.length - pts.length;
+  return svg + `<div class="chart-note">x = 运行顺序（#id 为历史编号）· y = 该次运行的最好胜率`
+    + (skipped ? ` · ${skipped} 次运行无胜率数据（如纯基准）未绘制` : '') + '</div>';
 }
 
 init();

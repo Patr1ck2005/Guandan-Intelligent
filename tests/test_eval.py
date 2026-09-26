@@ -250,3 +250,144 @@ class TestISMCTSBackprop:
 
         assert child.visits == 1 and child.wins == 1
         assert root.visits == 1 and root.wins == 1
+
+
+# ==================================================================
+# Benchmark charts API — GET /api/eval/benchmark/summary
+# ==================================================================
+
+class TestBenchmarkChartsAPI:
+    """Read-only chart aggregation over the persisted history.
+
+    Exercised through the Flask test client with the store pointed at a temp
+    DB (same isolation as tests/test_eval_history_api.py).
+    """
+
+    @pytest.fixture()
+    def chart_env(self, tmp_path):
+        from guandan.eval import store
+        from guandan.ui.web.app import app
+        db_path = str(tmp_path / "bench_charts.db")
+        store.reset_for_tests(db_path)
+        app.config["TESTING"] = True
+        with app.test_client() as c:
+            yield c, db_path
+        store.reset_for_tests()
+
+    def test_empty_db_returns_empty_series(self, chart_env):
+        client, _ = chart_env
+        r = client.get("/api/eval/benchmark/summary")
+        assert r.status_code == 200
+        d = r.get_json()
+        assert d["ladder"] == [] and d["matchups"] == [] and d["timeline"] == []
+        assert d["runs_scanned"] == 0 and d["empty"] is True
+        assert d["unknown"]["total"] == 0
+        # garbage limit must not 500 (clamped to the default scan window)
+        assert client.get("/api/eval/benchmark/summary?limit=abc").status_code == 200
+
+    def test_seeded_match_run_ladder_and_matchup(self, chart_env):
+        client, _ = chart_env
+        from guandan.eval import store
+        match = {"a": {"id": "blind", "label": "Blind"},
+                 "b": {"id": "mc", "label": "MC"},
+                 "n_games": 20, "a_wins": 15, "b_wins": 5, "errors": 0,
+                 "elapsed_s": 1.5}
+        run_id = store.store_run(
+            "match", {"a": match["a"], "b": match["b"], "n_games": 20, "seed": 4242},
+            match, seed=4242)
+        assert run_id
+
+        d = client.get("/api/eval/benchmark/summary").get_json()
+        ladder = {m["label"]: m for m in d["ladder"]}
+        assert ladder["Blind"]["wins"] == 15 and ladder["Blind"]["losses"] == 5
+        assert ladder["Blind"]["total"] == 20
+        assert ladder["Blind"]["win_rate"] == pytest.approx(0.75)
+        lo, hi = wilson_interval(15, 20)
+        assert ladder["Blind"]["ci_low"] == pytest.approx(round(lo, 4))
+        assert ladder["Blind"]["ci_high"] == pytest.approx(round(hi, 4))
+        assert ladder["MC"]["wins"] == 5 and ladder["MC"]["losses"] == 15
+        assert ladder["MC"]["win_rate"] == pytest.approx(0.25)
+        assert d["ladder"][0]["label"] == "Blind"   # ordered by win rate
+
+        assert len(d["matchups"]) == 1
+        mu = d["matchups"][0]
+        assert (mu["a"], mu["b"]) == ("Blind", "MC")   # canonical order
+        assert (mu["a_wins"], mu["b_wins"], mu["games"]) == (15, 5, 20)
+        assert mu["a_win_rate"] == pytest.approx(0.75)
+        assert mu["ci_low"] == pytest.approx(round(lo, 4))
+        assert mu["ci_high"] == pytest.approx(round(hi, 4))
+        assert mu["seeds"] == [4242]
+        assert mu["n_runs"] == 1 and mu["reoriented"] == 0
+        assert mu["last_ts_utc"]
+
+        assert [t["id"] for t in d["timeline"]] == [run_id]
+        assert d["timeline"][0]["kind"] == "match"
+        assert d["timeline"][0]["best_win_rate"] == pytest.approx(0.75)
+        assert d["unknown"]["total"] == 0
+
+    def test_matchup_orientation_is_canonical(self, chart_env):
+        client, _ = chart_env
+        from guandan.eval import store
+        first = {"a": {"id": "blind", "label": "Blind"},
+                 "b": {"id": "mc", "label": "MC"},
+                 "n_games": 20, "a_wins": 15, "b_wins": 5, "errors": 0}
+        # Second run stores the same pair with the sides swapped.
+        second = {"a": {"id": "mc", "label": "MC"},
+                  "b": {"id": "blind", "label": "Blind"},
+                  "n_games": 4, "a_wins": 3, "b_wins": 1, "errors": 0}
+        store.store_run("match", {"a": first["a"], "b": first["b"], "seed": 1},
+                        first, seed=1)
+        store.store_run("match", {"a": second["a"], "b": second["b"], "seed": 2},
+                        second, seed=2)
+
+        d = client.get("/api/eval/benchmark/summary").get_json()
+        assert len(d["matchups"]) == 1
+        mu = d["matchups"][0]
+        assert (mu["a"], mu["b"]) == ("Blind", "MC")
+        assert (mu["a_wins"], mu["b_wins"], mu["games"]) == (16, 8, 24)
+        assert mu["seeds"] == [1, 2] and mu["n_runs"] == 2 and mu["reoriented"] == 1
+        ladder = {m["label"]: m for m in d["ladder"]}
+        assert ladder["Blind"]["wins"] == 16 and ladder["Blind"]["losses"] == 8
+        assert ladder["MC"]["wins"] == 8 and ladder["MC"]["losses"] == 16
+
+    def test_malformed_rows_counted_as_unknown(self, chart_env):
+        client, db_path = chart_env
+        # Bootstrap the schema with one (empty) request, then write broken rows
+        # straight into SQLite — store_run only ever writes valid JSON.
+        assert client.get("/api/eval/benchmark/summary").status_code == 200
+        import sqlite3
+        conn = sqlite3.connect(db_path)
+        conn.executemany(
+            "INSERT INTO runs(ts_utc, epoch_s, kind, params_json, seed,"
+            " result_summary_json, git_commit, notes) VALUES (?,?,?,?,?,?,?,?)",
+            [
+                # 1) params_json is not JSON at all
+                ("2025-01-01 00:00:00", 1.0, "match", "{not json", None,
+                 '{"a": {"label": "Blind"}, "b": {"label": "MC"},'
+                 ' "a_wins": 1, "b_wins": 0}', None, None),
+                # 2) summary parses but is not an object
+                ("2025-01-01 00:01:00", 2.0, "match",
+                 '{"a": {"label": "Blind"}, "b": {"label": "MC"}, "seed": 3}',
+                 None, "[]", None, None),
+                # 3) labels fine, win counts are garbage
+                ("2025-01-01 00:02:00", 3.0, "match",
+                 '{"a": {"label": "Blind"}, "b": {"label": "MC"}}', None,
+                 '{"a": {"label": "Blind"}, "b": {"label": "MC"},'
+                 ' "a_wins": "many", "b_wins": 0}', None, None),
+            ])
+        conn.commit()
+        conn.close()
+
+        d = client.get("/api/eval/benchmark/summary").get_json()
+        assert d["runs_scanned"] == 3
+        assert d["ladder"] == [] and d["matchups"] == []
+        # The two structurally-broken rows are skipped; the parseable-but-
+        # unusable one stays visible as a null point instead of vanishing.
+        assert len(d["timeline"]) == 1
+        assert d["timeline"][0]["kind"] == "match"
+        assert d["timeline"][0]["best_win_rate"] is None
+        assert d["unknown"]["runs"] == 2    # broken params / broken summary
+        assert d["unknown"]["match_rows"] == 1
+        assert d["unknown"]["total"] == 3
+        assert len(d["unknown"]["samples"]) == 3
+        assert all(s["run_id"] and s["reason"] for s in d["unknown"]["samples"])

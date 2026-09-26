@@ -427,6 +427,22 @@ def history_detail(run_id):
 
 
 # ------------------------------------------------------------------
+# Benchmark charts (read-only aggregation for the chart panel)
+# ------------------------------------------------------------------
+
+@eval_bp.route("/api/eval/benchmark/summary")
+def benchmark_charts():
+    """Chart series derived from the persisted history (ladder / matchups /
+    timeline). Read-only; tolerates malformed rows and an empty DB."""
+    from .store import benchmark_summary
+    try:
+        limit = min(int(request.args.get("limit", 200)), 2000)
+    except (TypeError, ValueError):
+        limit = 200
+    return jsonify(benchmark_summary(limit=max(1, limit)))
+
+
+# ------------------------------------------------------------------
 # Report export (stage 3.3)
 # ------------------------------------------------------------------
 

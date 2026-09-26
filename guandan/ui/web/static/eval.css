@@ -125,3 +125,13 @@ table.ev th { color:#888; font-weight:normal; }
 .badge-green { background:#27ae60; }
 .badge-red { background:#c0392b; }
 .badge-gray { background:#555; }
+
+/* ---- Benchmark charts (ladder / matchups / timeline) ---- */
+.chart-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; }
+.chart-head h3 { margin:0; }
+.chart-head .btn { margin-left:auto; }
+.chart-meta { color:#888; font-size:0.85em; }
+.chart-svg { width:100%; background:#181a1f; border:1px solid #2a2d33; border-radius:8px; }
+.chart-warn { margin:8px 0; padding:6px 9px; border-radius:5px; font-size:0.75em;
+  background:#3a3018; color:#f7dc6f; border:1px solid #5a4a20; }
+.chart-note { font-size:0.72em; color:#888; margin-top:4px; }

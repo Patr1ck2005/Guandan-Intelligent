@@ -295,6 +295,344 @@ def get_baseline(kind: str = "regression",
         return None
 
 
+# ------------------------------------------------------------------
+# Benchmark charts — read-only aggregation over the persisted history
+# ------------------------------------------------------------------
+
+_BENCH_SCAN_MAX = 2000      # hard cap on rows scanned per request
+_UNKNOWN_SAMPLES = 5        # malformed rows echoed back (rest only counted)
+
+
+def _load_json_obj(raw) -> Optional[dict]:
+    """Tolerant JSON-object load; None when the row is not a usable object."""
+    if raw is None or raw == "":
+        return {}
+    try:
+        val = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if isinstance(val, dict) else None
+
+
+def _as_int(v) -> Optional[int]:
+    """Numeric coercion that never raises (garbage/bools -> None)."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return int(v) if v.is_integer() else None
+    if isinstance(v, str):
+        try:
+            return int(v.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _as_float(v) -> Optional[float]:
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, str):
+        try:
+            v = float(v.strip())
+        except ValueError:
+            return None
+    if isinstance(v, (int, float)):
+        f = float(v)
+        return f if f == f and abs(f) != float("inf") else None
+    return None
+
+
+def _model_label(profile) -> Optional[str]:
+    """Display label for a model profile dict (or a bare id string)."""
+    if isinstance(profile, str):
+        return profile.strip() or None
+    if not isinstance(profile, dict):
+        return None
+    for key in ("label", "model_name", "name", "id", "model"):
+        v = profile.get(key)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return str(v)
+    return None
+
+
+def _stage_tag(params: dict) -> Optional[str]:
+    """Optional stage/tag recorded in a run's params (chart x-axis label)."""
+    for key in ("stage", "tag", "phase", "milestone"):
+        v = params.get(key)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+
+def _warn(event: str, error) -> None:
+    try:
+        game_logger.warning(event, error=str(error))
+    except Exception:
+        pass
+
+
+def benchmark_summary(limit: int = 200,
+                      db_path: Optional[str] = None) -> dict:
+    """Chart-ready aggregation of the persisted history (READ-ONLY).
+
+    Buckets the stored runs into three series:
+
+      - ``ladder``   — per model label: wins / losses / total games, win rate
+                       with a Wilson 95% CI (**fractions**, not percent), plus
+                       the scenario accuracy when the model was benchmarked;
+      - ``matchups`` — per (A, B) label pair: games, wins per side, A's win
+                       rate + Wilson CI, the stored base seeds and newest ts;
+      - ``timeline`` — chronological one-entry-per-run progress (best win rate
+                       of that run; best accuracy percent for benchmark runs).
+
+    Malformed rows are *counted* in ``unknown`` (broken JSON, unusable match /
+    model rows) instead of being silently dropped. Never writes and never
+    raises: an absent or empty DB yields empty arrays.
+
+    Judgement notes: labels prefer an explicit ``label`` and fall back to the
+    model id; matchups are canonicalised per pair (alphabetical) so the same
+    two models always land in one row; ``seeds`` are the base seeds stored in
+    params (per-game seeds are not persisted by the store).
+    """
+    summary = {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        "runs_scanned": 0,
+        "empty": True,
+        "ladder": [],
+        "matchups": [],
+        "timeline": [],
+        "unknown": {"total": 0, "runs": 0, "match_rows": 0, "model_rows": 0,
+                    "samples": []},
+    }
+    try:
+        scan = max(1, min(int(limit), _BENCH_SCAN_MAX))
+    except (TypeError, ValueError):
+        scan = 200
+    try:
+        conn = _get_conn(db_path)
+        with _lock:
+            rows = conn.execute(
+                "SELECT id, ts_utc, kind, params_json, seed, result_summary_json"
+                " FROM runs ORDER BY id DESC LIMIT ?", (scan,)).fetchall()
+    except Exception as e:
+        _warn("eval_store_read_failed", e)
+        return summary
+
+    # Imported lazily: the store module stays free of eval-layer imports at
+    # module load (evaluation code imports the store, not the other way round).
+    from .metrics import wilson_interval
+
+    summary["runs_scanned"] = len(rows)
+    summary["empty"] = not rows
+    unknown = summary["unknown"]
+    ladder: dict = {}
+    matchups: dict = {}
+    timeline: List[dict] = []
+
+    def bump(bucket: str, run_id, reason: str):
+        unknown[bucket] = unknown.get(bucket, 0) + 1
+        unknown["total"] += 1
+        if len(unknown["samples"]) < _UNKNOWN_SAMPLES:
+            unknown["samples"].append({"run_id": run_id, "reason": reason})
+
+    def acc(label: str) -> dict:
+        ent = ladder.get(label)
+        if ent is None:
+            ent = ladder[label] = {"wins": 0, "losses": 0, "matches": 0,
+                                   "benchmarks": 0, "correct": 0, "scenarios": 0,
+                                   "acc_vals": []}
+        return ent
+
+    def apply_match(result: dict, params: dict, run_id, ts_utc,
+                    base_seed) -> Optional[float]:
+        """Fold one match result into ladder + matchups -> best win rate."""
+        la = _model_label(result.get("a")) or _model_label(params.get("a"))
+        lb = _model_label(result.get("b")) or _model_label(params.get("b"))
+        aw = _as_int(result.get("a_wins"))
+        bw = _as_int(result.get("b_wins"))
+        if not la or not lb or aw is None or bw is None or \
+                aw < 0 or bw < 0 or (aw + bw) <= 0:
+            bump("match_rows", run_id, "对阵行缺少可用标签或胜负局数")
+            return None
+        games = aw + bw
+        ea = acc(la)
+        ea["wins"] += aw
+        ea["losses"] += bw
+        ea["matches"] += 1
+        eb = acc(lb)
+        eb["wins"] += bw
+        eb["losses"] += aw
+        eb["matches"] += 1
+        # Canonical pair order (alphabetical) keeps one row per matchup.
+        first, second = min(la, lb), max(la, lb)
+        flipped = (la, lb) != (first, second)
+        key = (first, second)
+        mu = matchups.get(key)
+        if mu is None:
+            mu = matchups[key] = {"a": first, "b": second, "a_wins": 0,
+                                  "b_wins": 0, "games": 0, "seeds": [],
+                                  "n_runs": 0, "reoriented": 0,
+                                  "last_ts_utc": None}
+        mu["a_wins"] += bw if flipped else aw
+        mu["b_wins"] += aw if flipped else bw
+        mu["games"] += games
+        mu["n_runs"] += 1
+        if flipped:
+            mu["reoriented"] += 1
+        if base_seed is not None and base_seed not in mu["seeds"]:
+            mu["seeds"].append(base_seed)
+        if ts_utc and (mu["last_ts_utc"] is None or ts_utc > mu["last_ts_utc"]):
+            mu["last_ts_utc"] = ts_utc
+        return max(aw, bw) / games
+
+    def apply_benchmark(entries, run_id) -> Optional[float]:
+        """Fold a benchmark summary list into ladder accuracy -> best accuracy."""
+        if not isinstance(entries, list):
+            bump("runs", run_id, "基准摘要不是列表")
+            return None
+        best = None
+        for row in entries:
+            if not isinstance(row, dict):
+                bump("model_rows", run_id, "基准行不是对象")
+                continue
+            label = _model_label(row)
+            correct = _as_int(row.get("correct"))
+            total = _as_int(row.get("total"))
+            accuracy = _as_float(row.get("accuracy"))
+            if not label or (correct is None and accuracy is None):
+                bump("model_rows", run_id, "基准行缺少模型标签或准确率")
+                continue
+            ent = acc(label)
+            ent["benchmarks"] += 1
+            if correct is not None and total:
+                ent["correct"] += correct
+                ent["scenarios"] += total
+                if accuracy is None:
+                    accuracy = 100.0 * correct / total
+            elif accuracy is not None:
+                ent["acc_vals"].append(accuracy)
+            if accuracy is not None:
+                best = accuracy if best is None else max(best, accuracy)
+        return best
+
+    for run_id, ts_utc, kind, params_raw, seed_col, result_raw in rows:
+        params = _load_json_obj(params_raw)
+        result = _load_json_obj(result_raw)
+        if params is None or result is None:
+            bump("runs", run_id, "params_json / result_summary_json 不是合法 JSON 对象")
+            continue
+        base_seed = _as_int(params.get("seed"))
+        if base_seed is None:
+            base_seed = _as_int(seed_col)
+        best_wr = None
+        best_acc = None
+
+        if kind == "match":
+            best_wr = apply_match(result, params, run_id, ts_utc, base_seed)
+        elif kind == "round_robin":
+            ranking = result.get("ranking")
+            if ranking is not None and not isinstance(ranking, list):
+                bump("runs", run_id, "循环赛摘要的 ranking 不是列表")
+            for ent in (ranking if isinstance(ranking, list) else []):
+                if not isinstance(ent, dict):
+                    bump("model_rows", run_id, "排名行不是对象")
+                    continue
+                label = _model_label(ent.get("model")) or _model_label(ent)
+                wins = _as_int(ent.get("wins"))
+                losses = _as_int(ent.get("losses"))
+                if not label or wins is None or losses is None or \
+                        wins < 0 or losses < 0:
+                    bump("model_rows", run_id, "排名行缺少模型标签或胜负")
+                    continue
+                ent_acc = acc(label)
+                ent_acc["wins"] += wins
+                ent_acc["losses"] += losses
+                ent_acc["matches"] += 1
+                if wins + losses:
+                    wr = wins / (wins + losses)
+                    best_wr = wr if best_wr is None else max(best_wr, wr)
+        elif kind == "benchmark":
+            entries = result.get("summary")
+            if entries is not None:
+                best_acc = apply_benchmark(entries, run_id)
+        elif kind == "regression":
+            # The regression suite persists its nested suite results; fold them
+            # in so regression history also feeds the charts.
+            bench = result.get("benchmark")
+            if isinstance(bench, dict) and bench.get("summary") is not None:
+                best_acc = apply_benchmark(bench.get("summary"), run_id)
+            match = result.get("match")
+            if isinstance(match, dict):
+                best_wr = apply_match(match, params, run_id, ts_utc, base_seed)
+        elif kind == "tuner":
+            # Tuner games are candidate-vs-reference (the candidate is not a
+            # named model), so only the timeline uses them.
+            best = result.get("best")
+            if isinstance(best, dict):
+                best_wr = _as_float(best.get("win_rate"))
+
+        timeline.append({
+            "id": run_id,
+            "ts_utc": ts_utc,
+            "kind": kind,
+            "stage": _stage_tag(params),
+            "best_win_rate": round(best_wr, 4) if best_wr is not None else None,
+            "best_accuracy": round(best_acc, 1) if best_acc is not None else None,
+        })
+
+    for label, ent in ladder.items():
+        games = ent["wins"] + ent["losses"]
+        if games:
+            win_rate = round(ent["wins"] / games, 4)
+            lo, hi = wilson_interval(ent["wins"], games)
+            ci_low, ci_high = round(lo, 4), round(hi, 4)
+        else:
+            win_rate = ci_low = ci_high = None
+        if ent["scenarios"]:
+            accuracy = round(100.0 * ent["correct"] / ent["scenarios"], 1)
+        elif ent["acc_vals"]:
+            accuracy = round(sum(ent["acc_vals"]) / len(ent["acc_vals"]), 1)
+        else:
+            accuracy = None
+        summary["ladder"].append({
+            "label": label,
+            "wins": ent["wins"], "losses": ent["losses"], "total": games,
+            "win_rate": win_rate, "ci_low": ci_low, "ci_high": ci_high,
+            "accuracy": accuracy,
+            "accuracy_samples": ent["scenarios"] or len(ent["acc_vals"]) or None,
+            "matches": ent["matches"], "benchmarks": ent["benchmarks"],
+        })
+    # Win-rate bearing models first (descending), accuracy-only models last.
+    summary["ladder"].sort(key=lambda m: (m["win_rate"] is None,
+                                         -(m["win_rate"] or 0.0),
+                                         -m["total"], m["label"]))
+
+    for mu in matchups.values():
+        games = mu["games"]
+        if games:
+            lo, hi = wilson_interval(mu["a_wins"], games)
+            a_win_rate = round(mu["a_wins"] / games, 4)
+            ci_low, ci_high = round(lo, 4), round(hi, 4)
+        else:
+            a_win_rate = ci_low = ci_high = None
+        summary["matchups"].append({
+            "a": mu["a"], "b": mu["b"],
+            "a_wins": mu["a_wins"], "b_wins": mu["b_wins"], "games": games,
+            "a_win_rate": a_win_rate, "ci_low": ci_low, "ci_high": ci_high,
+            "seeds": sorted(mu["seeds"]),
+            "n_runs": mu["n_runs"], "reoriented": mu["reoriented"],
+            "last_ts_utc": mu["last_ts_utc"],
+        })
+    summary["matchups"].sort(key=lambda m: (m["a"], m["b"]))
+    timeline.reverse()   # rows arrive newest-first; charts need chronological
+    summary["timeline"] = timeline
+    return summary
+
+
 def save_baseline(run_id: int, kind: str = "regression",
                   db_path: Optional[str] = None) -> bool:
     """Mark an existing run as the baseline (notes prefix 'baseline:')."""
