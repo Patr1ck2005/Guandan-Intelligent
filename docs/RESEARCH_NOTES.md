@@ -165,3 +165,31 @@ mc-128 最强）。这为 EPIMC 的"推迟完美信息叶评估"提供了本项�
 **结论**：真正的"抄/部署"路径指向 **DanLM**（有许可证 + 有权重 + 有外部 bot
 接口 + 有 baseline bot 群体），而不是 OpenGuanDan（只有环境）。OpenGuanDan 的
 价值在于**规则一致性校验**。
+
+### 6.1 定稿（一手核实，见 `docs/OPEN_GUANDAN_STUDY.md`）
+
+| 发现 | 证据强度 |
+|---|---|
+| **OpenGuanDan 声称的"7 个内置 agent"在仓库里不存在** | **三重独立**：两个 jar 解包后 `com/guandan` 合计仅 9 个 class（全为规则引擎/协议桥，无 agent/model 类）；`guandan.exe` 全量字节扫描后确认是 **Node.js SEA**（非 Java 二进制）；维护者在 issue #1 书面确认 "no built-in agents are included"。**论文 §5.2 与仓库直接矛盾** |
+| 无权重、**无 license**、class 版本 61（需 JDK 17，本机 11）→ 实测 `UnsupportedClassVersionError` | 直接实测 |
+| **DanLM** 有 license（Apache-2.0 + §10 非商业）+ 公开权重（.pt/.onnx）+ **16 个已修 bug 的竞赛 bot 源码**；但引擎只有 **macOS ARM64** 的 `.cpython-312-darwin.so`，Windows/py3.11 无法 import | 直接核实 |
+| **FableDan**（Apache-2.0 + 非商业）：**全套纯 Python**（规则引擎/配子枚举/NumPy 推理/DMC），CPU 可推理 ~20–40ms/决策，**但不含权重** | 直接核实 |
+| Danzero_plus 有权重但**无 license**；DouZero 是斗地主且权重不在仓库 | 直接核实 |
+
+**刻度校准（论文数据，n≈106）**：公开最强 GS2 对人类总胜率 **42.5%**，SDMC 39.6%，
+DanZero 34.3%——**无人超过 50%**；DanZero 对中级/高级人类仅 36.4%/21.9%。
+Botzone 掼蛋天梯 Elo：miai 1300.44、DanLM 1178.45、FableDan 1143.46。
+→ **"超过 DanZero"是很低的门槛，不可作为里程碑**。
+
+**推荐路径**（同时满足纯 Python + 无 GPU + 无 JDK + 明确 license + 本机可跑）：
+1. 接入 **DanLM 的 16 个纯 Python 竞赛 bot** 作为外部对手，让 Eval Lab 摆脱
+   纯内部评测（~2–3 人日）；风险是它们自带 `state.py` 的语义可能与我们的引擎
+   不一致 → 必须把**非法返回率**作为独立指标报出，避免"假分歧"。
+2. 用 **FableDan 的纯 Python 规则引擎**做规则差分校验（~1 人日）。
+   **方法论警告**：差分只能暴露分歧，裁定必须回到规则文本——第三方实现不是
+   ground truth。
+3. OpenGuanDan 需额外装 JDK、无许可、且给不了 agent → **不作为主线**。
+
+**战略定位**（子代理推理，我认同）：CPU-only、不训 GPU 的前提下，最合理的定位
+不是复现 DanLM 的训练规模，而是**在推理/搜索侧做增强**——恰是现有 MC
+（determinized sampling + CRN）与残局精确解的强项。

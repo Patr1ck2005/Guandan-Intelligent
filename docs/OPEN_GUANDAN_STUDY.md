@@ -10,11 +10,11 @@
 ## 一、结论先行
 
 1. **OpenGuanDan 仓库真实存在，但"7 个内置智能体"在仓库里不存在。**
-   论文第 5.2 节白纸黑字写 *"This repository includes both learning-based and rule-based agents"*，并逐个介绍 GS2 / DanZero / SDMC 与 Rule One–Four 共 7 个 agent。但我**实际解包了它发布的两个 jar**：`com/guandan` 下合计只有 **9 个 class 文件**，全部是规则引擎与协议桥，**没有任何 agent 类、没有任何模型类**。维护者 z-zch（COLLABORATOR）在 issue #1 中书面确认：*"At present, this repository solely provides the training platform and environment for Guandan; **no built-in agents are included**."*
+   论文第 5.2 节白纸黑字写 *"This repository includes both learning-based and rule-based agents"*，并逐个介绍 GS2 / DanZero / SDMC 与 Rule One–Four 共 7 个 agent。但我**实际解包了它发布的两个 jar**：`com/guandan` 下合计只有 **9 个 class 文件**，全部是规则引擎与协议桥，**没有任何 agent 类、没有任何模型类**；**另外 40.7 MB 的 `guandan.exe` 经全量字节扫描，确认是 Node.js 打包的 WebSocket 服务器（不是 Java 二进制），同样 0 命中 agent/权重标记**。维护者 z-zch（COLLABORATOR）在 issue #1 中书面确认：*"At present, this repository solely provides the training platform and environment for Guandan; **no built-in agents are included**."*
    → **场景 a（跑他们的内部锦标赛取强度锚点）与场景 c（把他们的 agent 部署为对手）在 OpenGuanDan 上不可行，可做工作量为 0，因为根本没有 agent 可跑。**
 
 2. **OpenGuanDan 不含任何预训练权重，且没有任何 license。**
-   两个 jar 内"权重类文件"（`.pt/.pth/.ckpt/.onnx/.pb/.h5/.pkl/.npz/.params/.bin`）计数 **= 0**；仓库 tree 仅 13 个条目、`truncated: false`，无权重文件；`releases` 返回 `[]`；GitHub API 返回 `"license": null`，且仓库内不存在 LICENSE 文件。
+   两个 jar 内"权重类文件"（`.pt/.pth/.ckpt/.onnx/.pb/.h5/.pkl/.npz/.params/.bin`）计数 **= 0**，`guandan.exe` 全量扫描对 `q_network`/`.onnx`/`.ckpt` 也 **0 命中**；仓库 tree 仅 13 个条目、`truncated: false`，无权重文件；`releases` 返回 `[]`；GitHub API 返回 `"license": null`，且仓库内不存在 LICENSE 文件。
    → **无 license = 默认"保留所有权利"**。即使 jar 可用，也不宜把其代码或产物并入本仓库分发。这一条请你们按自己的法务判断定性，我只陈述事实。
 
 3. **OpenGuanDan 唯一真正可复用的东西是"规则裁决能力"，且它需要 JDK 17+，本机跑不起来。**
@@ -54,6 +54,7 @@
 | E9 | 社区在追问 GS2/SDMC 权重，**至今 open、0 条回复** | `.../issues?state=all` | **【一手】** HTTP 200 | issue #2 标题：*"Any plans to release the GS2 / SDMC checkpoints evaluated in the paper?"*，`"state":"open"`，`"comments":0`，`"created_at":"2026-08-26"`；正文：*"are there any plans to release the evaluated checkpoints for the learning-based agents reported in the paper — specifically GS2 and SDMC? Inference-only weights would be entirely sufficient"*，并复述 *"I read the answer in #1 that this repo intentionally ships the platform only and includes no built-in agents"* |
 | E10 | 我**下载并解包** `guandan-java-1.0.0.jar`：38 条目 / 21 个 class，是 Netty WebSocket **对局服务器（裁判）**，无 agent、无权重 | 本地解包（raw 下载 81,294 B） | **【一手】** | `MANIFEST`: `Created-By: Maven JAR Plugin 3.4.1`, `Build-Jdk-Spec: 21`；class 清单全部属于 `com.guandan.{config, game.Class, game.cluster, game.game, utils, socket}`（AppConfig, ActionJudgment, CardInfo, Player, MessageQueue, WorkerManager, GameServer, Room, Constants, GameStatistics, SpecialCards, Utils, GuandanServer, Commands, NettyWebSocket*）；**权重类文件计数 = 0** |
 | E11 | 我**下载并解包** `guandan-java/guandan-java-action.jar`：1147 条目，`com/guandan` 下**只有 9 个 class**，其余 1044 个是 Jackson/FastDoubleParser | 本地解包（raw 下载 2,268,631 B） | **【一手】** | `MANIFEST`: `Main-Class: com.guandan.engine.ActionBridgeMain`；`com/guandan` 全部内容：`ActionBridgeMain`(+`$Request`,`$WorkerResponse`)、`engine/ActionEngine`、`game/Class/ActionJudgment`、`game/Class/CardInfo`、`game/utils/{Constants,SpecialCards,Utils}`；**无 agent / 无 model / 无 policy / 无 mcts / 无 neural 类；权重类文件计数 = 0** |
+| E11b | **我下载并扫描了 40.7 MB 的 `guandan.exe`**：它不是 Java 原生镜像，而是 **Node.js 单文件可执行（SEA）打包的 WebSocket 服务器**；且**同样不含任何 agent/权重标记** → 独立第三次确认"无 agent、无权重" | 本地下载 40,758,127 B 后做全量字节扫描 | **【一手】** | PE 头 `MZ`；内嵌源码路径全部形如 `C:\snapshot\GuanDan-sever\...`（注意官方目录名把 server 拼成了 `sever`），含 `app.jsa`、`socket/websocket.js`、`socket/msgHandler.js`、`socket/commands.js`、`game/game/gameSever.jsa`、`socket/messageQueue.jsa`、`node_modules/{express,ws,body-parser,serve-static,...}`；**0 命中**：`DanZero`/`danzero`、`SDMC`/`sdmc`、`q_network`、`.onnx`、`.ckpt`、`Rule One`、`rule_based`、`org.graalvm`、`com.guandan`、`NettyWebSocket`。`GS2` 命中 1 次 —— 二进制数据中的单次字节序列巧合，**不构成证据**。→ 该文件与 `guandan-java-1.0.0.jar` 是**两套不同的服务器实现**（Node vs Java） |
 | E12 | 该 jar 是**规则裁决桥**（legal move 枚举 + 组合合法性），由 Python 侧通过 stdin/stdout JSON 驱动 | `raw.../guandan-java/engine/moves.py`、`engine/table.py`、`guandan-java/README.md` | **【一手】** HTTP 200 | `guandan-java/README.md`: *"This directory provides a **Python bridge to the Java rule engine**: `guandan-java-action.jar` computes legal Guandan moves"*；请求格式 `{"mode":"first","cards":[15 ints],"heartsNum":..,"currentRank":..}`；环境变量 `GUANDAN_JAVA_JAR` / `GUANDAN_JAVA_ACTION_CMD` / `GUANDAN_JAVA_MODE`(worker\|oneshot) / `GUANDAN_JAVA_CACHE_SIZE`(默认 20000) |
 | E13 | **服务器与 action jar 里的 `ActionJudgment` 不是同一份构建**（两份已漂移的规则实现） | 本地 CRC 对比 | **【一手】** | `ActionJudgment.class`：server=36,231 B / action=34,713 B，**CRC 不同**；`Utils.class`：15,694 vs 8,822，CRC 不同；仅 `Constants.class`、`SpecialCards.class` CRC 相同 |
 | E14 | **本机跑不了该 jar**：需 Java 17，本机是 Java 11 | 本机实测 | **【一手】** | class 头 `major=61`（=Java 17）for 全部 9 个 `com/guandan` 类；本机 `openjdk version "11.0.32"`；运行 `java -jar guandan-java-action.jar` 返回 rc=1，stderr：`java.lang.UnsupportedClassVersionError: com/guandan/engine/ActionBridgeMain has been compiled by a more recent version of the Java Runtime (class file version 61.0), this version of the Java Runtime only recognizes class file versions up to 55.0` |
@@ -147,6 +148,8 @@
 #### B2：OpenGuanDan action jar 做第二/第三参考（需先装 JDK 17）
 步骤：装 JDK 17（Temurin，约 180 MB）→ 设 `GUANDAN_JAVA_JAR` 指向 `guandan-java-action.jar` → 复用其 `engine/moves.py` 的 `_hand_int()` 编码（我已读到源码，E12）把我们的手牌编码成 15 槽 suit-bitmask → 调 `parse_first_action` / `parse_second_action` 拿 `action_list` → 与我们的 `candidate_enum` 做 diff。
 **注意一个坑（我实测发现）：** 服务器 jar 与 action jar 里的 `ActionJudgment.class` **CRC 不同**（E13），即官方自己存在两份漂移的规则实现；不要假设"它们内部一致"。
+**顺带发现（影响 B2 的价值判断）：** OpenGuanDan 实际附带**三套互不相同的裁判实现**——Java Netty 服务器（`guandan-java-1.0.0.jar`）、Node.js SEA 服务器（`guandan.exe` / `guandan-linux`）、Java action bridge（`guandan-java-action.jar`）。听起来像"三个独立参考"，但：① 我已实测两个 Java jar 里的 `ActionJudgment.class` **CRC 不同**（E13），说明官方自己就在漂移；② Node 版只有 V8 字节码（`app.jsa`），**既读不到源码也无法比对**。所以真正可用的只有 action bridge 这一套（外加 Python 侧 `Table`）——**不要把它当成"三份独立证据"来用。**
+
 **工作量：** **1–2 人日**（含装 JDK、写编码映射、处理 `indexRange`/action 三元组格式）。
 **最大风险：** ① 无 license，不宜把 jar 或其产物纳入仓库分发，只能本机私有验证；② 出分歧时读不到 Java 源码，只能靠反编译或猜测；③ 额外引入 JDK 依赖与一个 2.2 MB 不透明二进制。
 
@@ -186,7 +189,7 @@
 | OpenGuanDan 的 7 个内置 agent（源码或二进制） | 同上两个 jar 的完整 class 清单；`guandan.exe`(40.7 MB) / `guandan-linux`(49.4 MB) 的存在性由 API 确认 | **未能取到——jar 内确认无 agent 类**；维护者书面确认无 agent（E8） |
 | 官方竞赛规则型 bot 原始发布页 | `https://gameai.njupt.edu.cn/gameaicompetition/guandan_machine_code/index.html` | **未能取到**：HTTP **403**，`禁止访问 / 您的访问请求已被拦截`（E16）。**替代：** 同一批 bot 的**已修 bug 版本**在 DanLM `baselines/` 中可取得（E25） |
 | 在**本机实际运行** OpenGuanDan 的 jar | `java -jar guandan-java-action.jar`（stdin 喂 JSON 请求） | **未能运行**：`UnsupportedClassVersionError`，需 JDK 17+，本机仅 Java 11（E14）。**我未安装 JDK 17**（属于系统级改动，超出本次授权范围） |
-| `guandan.exe` 内部是否隐藏 agent/权重（怀疑性核查） | raw 下载 40,758,127 B 后做标记扫描 | 已发起后台扫描（见附注），用于交叉验证 E8/E10/E11；**即使扫描失败也不影响主结论**（维护者书面确认 + 两个 jar 全量 class 清单已足够） |
+| `guandan.exe` 内部是否隐藏 agent/权重（怀疑性核查） | raw 下载 40,758,127 B 后做全量字节标记扫描 | **已完成，结果是否定的**：该文件是 **Node.js SEA**（`C:\snapshot\GuanDan-sever\*.jsa` + express/ws），`DanZero`/`SDMC`/`q_network`/`.onnx`/`.ckpt`/`Rule One`/`rule_based` **全部 0 命中** → 独立第三次确认"无 agent、无权重"（E11b）。**但**它也揭示：OpenGuanDan 实际附带**三套互不相同的裁判实现**（Java Netty 服务器、Node.js SEA 服务器、Java action bridge），而三者规则是否一致**未知**——我已实测其中两份 `ActionJudgment` 已漂移（E13），Node 版是 V8 字节码（`app.jsa`）**无法比对源码** |
 | OpenGuanDan 论文 PDF 原文 | 未单独取（HTML 版与 ar5iv 镜像均已取到全文并本地提取，E15/E17/E18/E19/E20 全部来自一手全文） | 不需要 |
 | miai（Botzone #1）的源码/权重 | `https://guandan.miai.moe`（返回页面标题 `Guan Dan · Miai`，为 JS 应用，未见开源仓库或权重下载） | **未能取到**：无公开代码/权重证据。其 Botzone 描述指向 `arXiv 2605.19235`，但我实际取到该论文后发现它是 **VRPO / GAE 方法论文（DouDizhu + HUNL）**，**不是掼蛋 agent 论文**——**不要把 miai 与该论文划等号** |
 
@@ -248,7 +251,7 @@ GET https://raw.githubusercontent.com/GameAI-NJUPT/OpenGuanDan/main/guandan-java
 # 二进制（下载到 %TEMP%\ogd_study\ 后本地解包，未写入项目目录）
 guandan-java-1.0.0.jar          81,294 B      -> zipfile: 38 条目 / 21 class / 0 权重
 guandan-java-action.jar      2,268,631 B      -> zipfile: 1147 条目 / com.guandan 9 class / 0 权重
-guandan.exe                 40,758,127 B      -> 后台标记扫描（进行中）
+guandan.exe                 40,758,127 B      -> 全量字节扫描完成：Node.js SEA（C:\snapshot\GuanDan-sever\*.jsa + express/ws），agent/权重标记 0 命中
 
 # 本机运行测试
 java -version                                -> openjdk 11.0.32
