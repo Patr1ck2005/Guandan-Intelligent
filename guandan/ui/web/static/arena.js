@@ -136,6 +136,8 @@ score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
       {key:'crn_enabled', label:'公共随机数CRN', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
       {key:'two_stage', label:'两阶段评审', type:'select', dflt:'False', opts:{'True':'开','False':'关'}},
       {key:'refine_top_k', label:'精评候选数', type:'int', dflt:8, step:1},
+      {key:'selector', label:'候选分配', type:'select', dflt:'uniform', opts:{uniform:'均匀(每候选等样本)',sequential_halving:'Sequential Halving(淘汰半区)'}},
+      {key:'reward', label:'模拟收益', type:'select', dflt:'binary', opts:{binary:'本轮胜负(0/1)',graded:'升级数差(真实收益)'}},
     ]
   },
   ismcts: {

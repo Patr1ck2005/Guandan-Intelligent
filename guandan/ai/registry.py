@@ -45,6 +45,12 @@ _builder.param(_mc, "crn_enabled", "select", "True", label="公共随机数CRN",
 _builder.param(_mc, "two_stage", "select", "False", label="两阶段评审",
                options={"True": "开", "False": "关"})
 _builder.param(_mc, "refine_top_k", "int", 8, label="精评候选数")
+_builder.param(_mc, "selector", "select", "uniform", label="候选分配",
+               options={"uniform": "均匀(每候选等样本)",
+                        "sequential_halving": "Sequential Halving(淘汰半区)"})
+_builder.param(_mc, "reward", "select", "binary", label="模拟收益",
+               options={"binary": "本轮胜负(0/1)",
+                        "graded": "升级数差(真实收益)"})
 
 # IS-MCTS — baseline 1-level implementation + stage-4 rollout cutoff slot
 # (multi-level rewrite measured 0-20 vs blind; see ismcts.py post-mortem).
@@ -276,6 +282,8 @@ def create_agent_for_player(config: dict, player_id: int):
             crn_enabled=_to_bool(params.get("crn_enabled"), True),
             two_stage=_to_bool(params.get("two_stage"), False),
             refine_top_k=_to_int(params, "refine_top_k", 8),
+            selector=str(params.get("selector") or "uniform"),
+            reward=str(params.get("reward") or "binary"),
             config=config)
     elif decider_id == "llm":
         from .llm import LLMAgent, LLMConfig

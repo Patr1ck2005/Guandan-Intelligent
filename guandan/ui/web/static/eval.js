@@ -16,6 +16,8 @@ const MODEL_PARAMS = {
     { key: 'crn_enabled', label: 'CRN', dflt: 'True', opts: ['True', 'False'] },
     { key: 'two_stage', label: '两阶段', dflt: 'False', opts: ['True', 'False'] },
     { key: 'refine_top_k', label: '精评数', dflt: 8 },
+    { key: 'selector', label: '分配', dflt: 'uniform', opts: ['uniform', 'sequential_halving'] },
+    { key: 'reward', label: '收益', dflt: 'binary', opts: ['binary', 'graded'] },
   ],
   ismcts: [
     { key: 'max_iterations', label: '迭代', dflt: 80 },

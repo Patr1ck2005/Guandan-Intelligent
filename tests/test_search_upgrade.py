@@ -91,17 +91,23 @@ def test_did_team_win_truncates_overlong_finish_list():
 
 
 def test_ismcts_baseline_plays_full_game():
-    """End-to-end guard: the restored 1-level ISMCTS must play a full seeded
-    game without exceptions (regression for the acceptance-run crashes)."""
+    """End-to-end guard: the 1-level ISMCTS must play a full seeded game
+    without exceptions (regression for the acceptance-run crashes).
+
+    The ISMCTS seats run a deliberately tiny budget (5 iterations, 300ms):
+    this test guards the full-game code path, not decision quality, and the
+    default 500-iteration/10s budget made it take >20 minutes of the suite.
+    """
     from guandan.game import Game
     from guandan.eval.selfplay import build_player_agent
 
+    small = {"id": "ismcts", "max_iterations": 5, "time_limit_ms": 300}
     seed = 4282
     rng = random.Random(seed)
     random.seed(seed)
     agents = [
-        build_player_agent({"id": "blind"}), build_player_agent({"id": "ismcts"}),
-        build_player_agent({"id": "blind"}), build_player_agent({"id": "ismcts"}),
+        build_player_agent({"id": "blind"}), build_player_agent(small),
+        build_player_agent({"id": "blind"}), build_player_agent(small),
     ]
     game = Game(agents, level=2, agent_timeout_ms=75000, rng=rng)
     result = game.play_game()

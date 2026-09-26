@@ -85,22 +85,31 @@ class EndgameExactSolver(TestableModel):
 
             # Evaluate outcome
             outcome = self._evaluate(sim_state, (pid + 1) % 4, my_team, 0)
-            # Normalize to 0-1 scale
+            # ``outcome`` is an ORDINAL exact value on a +/-10 scale
+            # (sign = who wins the round, magnitude = how fast), NOT a
+            # probability. Keeping it in ``win_rate`` made the Arena draw a
+            # percentage bar for a number that can be negative, so the two
+            # fields are now separate: score = ordinal value, win_rate =
+            # the binary outcome the sign encodes.
             score = outcome / 10.0 if outcome else 0.0
+            win_rate = 1.0 if outcome > 0 else 0.0
 
             results.append(CandidateResult(
                 combo_type=c.combo_type.name,
                 cards=[x.display for x in c.cards],
                 card_ids=[x.id for x in c.cards],
                 score=score,
-                win_rate=score,
-                reasoning=f"精确推演值: {outcome}",
+                win_rate=win_rate,
+                reasoning=(f"精确推演值 {outcome:+d}（"
+                           f"{'我方获胜' if outcome > 0 else '对方获胜'}；"
+                           f"绝对值越大表示结束越早）"),
                 detail={
                     "nodes_searched": self._nodes_searched,
                     "max_depth_reached": self._max_depth_reached,
                     "terminal_evals": self._terminal_evals,
                     "timed_out": self._search_timed_out,
                     "exact_value": outcome,
+                    "value_kind": "exact_ordinal",
                 },
             ))
 
@@ -115,8 +124,12 @@ class EndgameExactSolver(TestableModel):
 
             results.append(CandidateResult(
                 combo_type="PASS", cards=[], card_ids=[],
-                score=score, win_rate=score,
-                reasoning=f"过牌推演值: {outcome}",
+                score=score,
+                win_rate=1.0 if outcome > 0 else 0.0,
+                reasoning=(f"过牌推演值 {outcome:+d}（"
+                           f"{'我方获胜' if outcome > 0 else '对方获胜'}）"),
+                detail={"exact_value": outcome,
+                        "value_kind": "exact_ordinal"},
             ))
 
         best = results[0] if results else None

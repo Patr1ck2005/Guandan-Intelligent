@@ -232,6 +232,7 @@ def _deciders():
         ("informed", _informed),
         ("mc-topn", lambda: _mc(64)),
         ("mc-full-enum", lambda: _mc(48, FullEnumerator())),
+        ("mc-512", lambda: _mc(512)),
         ("ismcts-depth2", lambda: _ismcts(2)),
     ]
 

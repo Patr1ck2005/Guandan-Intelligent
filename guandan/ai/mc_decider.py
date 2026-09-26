@@ -16,7 +16,7 @@ from ..score import calculate_result
 from .player_view import PlayerView
 from ..state_utils import clone_state, apply_play, did_team_win
 from .sampler import Sampler, create_sampler
-from .sim_core import deal_unseen, playout
+from .sim_core import deal_unseen, playout, graded_reward, round_reward
 from ..logging import ai_log
 
 
@@ -35,7 +35,9 @@ class MCDecider:
                  enumerator=None,
                  num_samples: int = 128, time_limit_ms: int = 10000,
                  crn_enabled: bool = True, two_stage: bool = False,
-                 refine_top_k: int = 8, config: dict = None):
+                 refine_top_k: int = 8, selector: str = "uniform",
+                 reward: str = "binary",
+                 config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
         self.enumerator = enumerator
@@ -49,6 +51,21 @@ class MCDecider:
         self.crn_enabled = bool(crn_enabled)
         self.two_stage = bool(two_stage)
         self.refine_top_k = max(1, int(refine_top_k))
+        # Candidate-selection policy on the shared pool:
+        #   "uniform"            — equal samples per candidate (historic
+        #                          behavior, kept as the default)
+        #   "sequential_halving" — BAI allocation: eliminate the worse half
+        #                          each round, spend the rest on contenders
+        #                          (same total compute; see ai/selectors.py)
+        self.selector = str(selector or "uniform")
+        # Reward the simulations optimize:
+        #   "binary" — P(win the round) (historic behavior, default)
+        #   "graded" — expected level swing (+/-level_change/3), i.e. the
+        #              game's actual payoff; a round pays 1, 2 or 3 levels,
+        #              so binary throws away a 3x spread. Both modes still
+        #              report win_rate as a probability (see _eval).
+        self.reward = str(reward or "binary")
+        self._reward_fn = graded_reward if self.reward == "graded" else None
         self._config = config
         # Level-keyed RulesEngine cache: the rollout validates one play per
         # step and a game's level never changes mid-simulation (profiling:
@@ -107,30 +124,46 @@ class MCDecider:
         def _eval(candidate, samples_pool, phase: str):
             """Evaluate one candidate against a (shared) sample pool.
 
+            Returns (rank_metric, win_rate, sims, wins, phase). The two
+            metrics are separated on purpose:
+              * ``win_rate`` is ALWAYS P(win the round) — a probability;
+              * ``rank_metric`` is what the decider ranks by: the same
+                probability in "binary" mode (historic behavior), or the
+                expected level swing in "graded" mode.
+
             With ``samples_pool=None`` (legacy path) each simulation draws a
             fresh determinization, matching the pre-CRN behavior.
             """
+            total = 0.0
             wins = 0
             sims = 0
             if samples_pool is not None:
                 for sampled in samples_pool:
                     if time.time() > deadline:
                         break
-                    if self._run_one_simulation(view, candidate, deadline,
-                                                sampled=sampled):
-                        wins += 1
+                    r = self._run_one_simulation(view, candidate, deadline,
+                                                 sampled=sampled)
+                    total += r
+                    wins += 1 if r > 0 else 0
                     sims += 1
             else:
                 for _ in range(self.num_samples):
                     if time.time() > deadline:
                         break
-                    if self._run_one_simulation(view, candidate, deadline):
-                        wins += 1
+                    r = self._run_one_simulation(view, candidate, deadline)
+                    total += r
+                    wins += 1 if r > 0 else 0
                     sims += 1
-            wr = wins / sims if sims > 0 else 0.0
-            return wr, sims, wins, phase
+            win_rate = wins / sims if sims > 0 else 0.0
+            if self.reward == "graded":
+                return (total / sims if sims > 0 else 0.0), win_rate, sims, wins, phase
+            return win_rate, win_rate, sims, wins, phase
 
-        if self.two_stage and pool is not None:
+        if self.selector == "sequential_halving" and pool is not None:
+            results = self._eval_sequential_halving(view, all_candidates,
+                                                    pool, deadline)
+            timed_out = bool(getattr(self, "_last_sh_exhausted", False))
+        elif self.two_stage and pool is not None:
             # Screen every candidate on a coarse pool, refine only top-k.
             coarse_n = max(1, self.num_samples // 4)
             coarse_pool = pool[:coarse_n]
@@ -139,45 +172,47 @@ class MCDecider:
                 if time.time() > deadline:
                     timed_out = True
                     break
-                wr, sims, wins, _ = _eval(candidate, coarse_pool, "screen")
-                screened.append((wr, candidate, sims, wins))
+                rank, wr, sims, wins, _ = _eval(candidate, coarse_pool, "screen")
+                screened.append((rank, candidate, wr, sims, wins))
             order = sorted(screened, key=lambda t: t[0], reverse=True)
-            shortlist = {id(c) for _, c, _, _ in order[:self.refine_top_k]}
-            for wr, candidate, sims, wins in screened:
+            shortlist = {id(c) for _, c, _, _, _ in order[:self.refine_top_k]}
+            for rank, candidate, wr, sims, wins in screened:
                 if id(candidate) in shortlist:
-                    wr, sims, wins, phase = _eval(candidate, pool, "refine")
+                    rank, wr, sims, wins, phase = _eval(candidate, pool, "refine")
                 else:
                     phase = "screen"
-                results.append((candidate, wr, sims, wins, phase))
+                results.append((candidate, rank, wr, sims, wins, phase))
         else:
             for candidate in all_candidates:
                 if time.time() > deadline:
                     timed_out = True
                     break
-                wr, sims, wins, phase = _eval(candidate, pool, "full")
-                results.append((candidate, wr, sims, wins, phase))
+                rank, wr, sims, wins, phase = _eval(candidate, pool, "full")
+                results.append((candidate, rank, wr, sims, wins, phase))
 
         best = max(results, key=lambda r: r[1]) if results else (None, 0.0)
-        best_wr = best[1]
+        best_wr = best[2]
         elapsed = (time.time() - t_start) * 1000
 
         # Build AnalyzeResult
         from .models.interface import AnalyzeResult, CandidateResult
         crs = []
         sim_agent_name = getattr(self.inner, 'name', 'Blind') if self.inner else 'Blind'
-        for c, wr, sims, wins, phase in results:
+        for c, rank, wr, sims, wins, phase in results:
             detail = {"samples": sims, "wins": wins, "sim_agent": sim_agent_name,
-                      "phase": phase, "crn": self.crn_enabled}
+                      "phase": phase, "crn": self.crn_enabled,
+                      "reward": self.reward,
+                      "rank_metric": rank}
             if c is None:
                 crs.append(CandidateResult(
                     combo_type="PASS", cards=[], card_ids=[],
-                    win_rate=wr, score=wr, detail=detail))
+                    win_rate=wr, score=rank, detail=detail))
             else:
                 crs.append(CandidateResult(
                     combo_type=c.combo_type.name,
                     cards=[x.display for x in c.cards],
                     card_ids=[x.id for x in c.cards],
-                    win_rate=wr, score=wr, detail=detail))
+                    win_rate=wr, score=rank, detail=detail))
 
         crs.sort(key=lambda r: r.win_rate or 0, reverse=True)
         best_cr = crs[0] if crs else None
@@ -201,6 +236,45 @@ class MCDecider:
                      "crn": self.crn_enabled, "two_stage": self.two_stage},
             model_name="MCDecider")
 
+    def _eval_sequential_halving(self, view: PlayerView, candidates: list,
+                                 pool: list, deadline: float) -> list:
+        """Allocate the shared determinization pool by Sequential Halving.
+
+        Equal total compute to the uniform path (pool x candidates sims):
+        the difference is that the clearly losing half is eliminated each
+        round and the remaining budget goes to the contenders. Because the
+        first round samples EVERY candidate at least once, a deadline hit
+        mid-run still leaves every candidate scored (unlike the uniform
+        path, which simply stops and drops the unevaluated tail).
+
+        Returns the same (candidate, win_rate, sims, wins, phase) tuples
+        the uniform path produces, so the rest of analyze() is unchanged.
+        """
+        from .selectors import sequential_halving
+        n_pool = max(1, len(pool))
+        state = {"exhausted": False}
+
+        def _score(cand, idx):
+            if time.time() > deadline:
+                state["exhausted"] = True
+                return 0.0
+            return self._run_one_simulation(view, cand, deadline,
+                                            sampled=pool[idx % n_pool])
+
+        budget = n_pool * max(1, len(candidates))
+        _best, stats = sequential_halving(candidates, _score, budget)
+        self._last_sh_stats = stats
+        self._last_sh_exhausted = state["exhausted"]
+
+        results = []
+        for c in candidates:
+            rank = stats["means"].get(c)
+            n = stats["counts"].get(c, 0)
+            if rank is None or n == 0:
+                continue
+            results.append((c, float(rank), float(rank), n, 0, "sh"))
+        return results
+
     def _build_determinization_pool(self, view: PlayerView,
                                     n: int = None) -> list:
         """Sample the CRN pool once per decision: n determinization sets,
@@ -210,8 +284,13 @@ class MCDecider:
 
     def _run_one_simulation(self, view: PlayerView, my_play: Combo,
                             deadline: float | None = None,
-                            sampled: dict = None) -> bool:
-        """Run one simulation. Returns True if my team wins.
+                            sampled: dict = None,
+                            reward_fn=None) -> float:
+        """Run one simulation. Returns the reward for my team.
+
+        With the default binary reward that is 1.0/0.0 (so truthiness is
+        preserved for every existing caller); in "graded" mode it is the
+        level swing in [-1, 1]. ``reward_fn`` overrides the instance mode.
 
         ``deadline`` is a monotonic wall-clock cap (from the decision start);
         if exceeded mid-simulation the sim stops early and reports the current
@@ -225,6 +304,7 @@ class MCDecider:
         """
         pid = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[pid]
+        rf = reward_fn or self._reward_fn
 
         # Clone state
         sim_state = clone_state(view._state)
@@ -238,7 +318,7 @@ class MCDecider:
             apply_play(sim_state, pid, my_play)
 
         if len(sim_state.finished_positions) >= 3:
-            return did_team_win(sim_state, my_team)
+            return (rf or round_reward)(sim_state, my_team)
 
         # Deal unseen cards — precomputed (CRN) or fresh per simulation.
         if sampled is None:
@@ -252,7 +332,7 @@ class MCDecider:
             return BlindAgent().choose_play(PlayerView(st, actor))
 
         return playout(sim_state, _policy, my_team, deadline=deadline,
-                       rules_for=self._rules_for) > 0.5
+                       rules_for=self._rules_for, reward_fn=rf)
 
     def _rules_for(self, level: int) -> RulesEngine:
         """Per-level RulesEngine cache (rules are stateless validators)."""

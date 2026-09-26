@@ -53,6 +53,27 @@ def round_reward(state: GameState, team: int) -> float:
     return 1.0 if did_team_win(state, team) else 0.0
 
 
+def graded_reward(state: GameState, team: int) -> float:
+    """Level-differential reward — the game's actual payoff, not just a win.
+
+    A round pays the winning team ``level_change`` levels (双上 +3 / 一三 +2
+    / 一末 +1), so maximizing P(win) throws away a 3x payoff spread: two
+    plays can win with equal probability and be worth very different
+    amounts. This returns ``+level_change/3`` when ``team`` wins and
+    ``-level_change/3`` when it loses, i.e. the expected level swing.
+
+    It is a strict refinement of :func:`round_reward`: the sign always
+    encodes the same winner (so ``mean(graded) > 0`` iff the round win
+    rate exceeds 1/2), and non-terminal states keep the binary fallback.
+    """
+    if not is_terminal(state):
+        return round_reward(state, team)
+    from ..score import calculate_result
+    result = calculate_result(list(state.finished_positions[:3]))
+    magnitude = result.level_change / 3.0
+    return magnitude if result.winning_team == team else -magnitude
+
+
 def trick_complete(state: GameState) -> bool:
     """True when everyone active except the last player has passed."""
     table = state.table
@@ -103,11 +124,14 @@ def apply_action(state: GameState, player_id: int, play_cards: list,
 def playout(state: GameState, policy: Policy, team: int, *,
             deadline: Optional[float] = None, max_steps: int = 200,
             leaf_fn: Optional[LeafFn] = None,
-            rules_for: Optional[RulesFor] = None) -> float:
+            rules_for: Optional[RulesFor] = None,
+            reward_fn: Optional[Callable[[GameState, int], float]] = None) -> float:
     """Run the canonical rollout from ``state`` (mutated in place).
 
     Stops at terminal, deadline, ``leaf_fn`` cutoff, or ``max_steps``.
-    Returns a reward in [0, 1] from ``team``'s perspective.
+    Returns a reward from ``team``'s perspective: [0, 1] with the default
+    binary :func:`round_reward`, or whatever ``reward_fn`` returns (e.g.
+    the graded level differential from :func:`graded_reward`).
     """
     for step in range(max_steps):
         if deadline is not None and time.time() > deadline:
@@ -130,4 +154,4 @@ def playout(state: GameState, policy: Policy, team: int, *,
         play_cards = policy(state, current)
         apply_action(state, current, play_cards, state.level,
                      rules_for=rules_for)
-    return round_reward(state, team)
+    return (reward_fn or round_reward)(state, team)
