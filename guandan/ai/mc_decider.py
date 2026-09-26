@@ -36,7 +36,7 @@ class MCDecider:
                  num_samples: int = 128, time_limit_ms: int = 10000,
                  crn_enabled: bool = True, two_stage: bool = False,
                  refine_top_k: int = 8, selector: str = "uniform",
-                 reward: str = "binary",
+                 reward: str = "binary", fusion_depth: int = 0,
                  config: dict = None):
         self.sampler = sampler or create_sampler("random")
         self.inner = inner
@@ -66,6 +66,10 @@ class MCDecider:
         #              report win_rate as a probability (see _eval).
         self.reward = str(reward or "binary")
         self._reward_fn = graded_reward if self.reward == "graded" else None
+        # EPIMC-lite: plies of the rollout that must use the public-info
+        # (blind) policy before the informed policy takes over. 0 = the
+        # historic behavior. See _run_one_simulation for the rationale.
+        self.fusion_depth = max(0, int(fusion_depth or 0))
         self._config = config
         # Level-keyed RulesEngine cache: the rollout validates one play per
         # step and a game's level never changes mid-simulation (profiling:
@@ -325,11 +329,33 @@ class MCDecider:
             sampled = self.sampler.sample(view)
         deal_unseen(sim_state, pid, sampled)
 
-        def _policy(st, actor):
-            if self.inner:
-                return self.inner.choose_play(PlayerView(st, actor))
+        # EPIMC-lite (arXiv 2408.02380): the rollout policy is the source of
+        # strategy fusion — an informed policy plays as if it knew every
+        # hand, so the determinized value drifts from the information-set
+        # value. With fusion_depth=k>0 the first k plies of the rollout use
+        # the PUBLIC-INFORMATION (blind) policy and only then switch to the
+        # informed one, which delays the perfect-information evaluation.
+        # k=0 keeps the historic behavior exactly.
+        fusion_depth = max(0, int(getattr(self, "fusion_depth", 0)))
+
+        if fusion_depth > 0:
             from .agent import BlindAgent
-            return BlindAgent().choose_play(PlayerView(st, actor))
+            blind_policy = BlindAgent()
+            counter = {"n": 0}
+
+            def _policy(st, actor):
+                counter["n"] += 1
+                if counter["n"] <= fusion_depth:
+                    return blind_policy.choose_play(PlayerView(st, actor))
+                if self.inner:
+                    return self.inner.choose_play(PlayerView(st, actor))
+                return blind_policy.choose_play(PlayerView(st, actor))
+        else:
+            def _policy(st, actor):
+                if self.inner:
+                    return self.inner.choose_play(PlayerView(st, actor))
+                from .agent import BlindAgent
+                return BlindAgent().choose_play(PlayerView(st, actor))
 
         return playout(sim_state, _policy, my_team, deadline=deadline,
                        rules_for=self._rules_for, reward_fn=rf)

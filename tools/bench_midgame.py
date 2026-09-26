@@ -154,10 +154,10 @@ def _deciders():
 
     return [
         ("blind", lambda: BlindAgent()),
-        ("informed", lambda: InformedAgent()),
         ("mc-binary", lambda: _mc(64)),
-        ("mc-graded", lambda: _mc(64, reward="graded")),
-        ("mc-sh", lambda: _mc(64, selector="sequential_halving")),
+        ("mc-fusion1", lambda: _mc(64, fusion_depth=1)),
+        ("mc-fusion2", lambda: _mc(64, fusion_depth=2)),
+        ("mc-fusion4", lambda: _mc(64, fusion_depth=4)),
         ("ismcts-depth2", lambda: ISMCTSDecider(
             inner=InformedScorer(), enumerator=FullEnumerator(),
             max_iterations=200, time_limit_ms=120000, rollout_depth=2)),
