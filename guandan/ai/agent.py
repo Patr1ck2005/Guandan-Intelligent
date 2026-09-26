@@ -452,8 +452,15 @@ class HeuristicAgent(BaseAgent):
             combo = finder.pick_response(table.current_combo)
             if combo:
                 candidates.append(combo)
+            # The bomb MUST be checked against the table combo. Without the
+            # can_beat test this fast path offered any bomb in hand, so the
+            # agent regularly played a bomb that could not beat the table's
+            # (e.g. four 5s into five Ks) — the engine rejected it as
+            # TOO_WEAK and coerced the move. Measured: 194 such warnings in
+            # a 20-game match, all from this path. It also poisoned every
+            # rollout that used the same policy as its inner agent.
             bomb = finder._find_any_bomb()
-            if bomb and bomb not in candidates:
+            if bomb and bomb not in candidates and can_beat(bomb, table.current_combo):
                 candidates.append(bomb)
             table_combo = table.current_combo
 

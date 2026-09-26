@@ -200,7 +200,19 @@ class MCDecider:
                 rank, wr, sims, wins, phase = _eval(candidate, pool, "full")
                 results.append((candidate, rank, wr, sims, wins, phase))
 
-        best = max(results, key=lambda r: r[1]) if results else (None, 0.0)
+        if not results:
+            # The budget can be exhausted before a single candidate is
+            # evaluated (a 50 ms cap, or one slow first simulation). This
+            # used to crash with IndexError on a 2-tuple placeholder, i.e.
+            # the decider failed exactly when it was most time-pressured.
+            # Degrade instead: ask the inner policy, accept its answer only
+            # if it is one of the legal candidates, else take the first
+            # enumerated candidate (all are legal by construction; PASS is
+            # only in the list when passing is allowed).
+            timed_out = True
+            fallback = self._fallback_play(view, all_candidates)
+            results.append((fallback, 0.0, 0.0, 0, 0, "fallback"))
+        best = max(results, key=lambda r: r[1])
         best_wr = best[2]
         elapsed = (time.time() - t_start) * 1000
 
@@ -389,3 +401,34 @@ class MCDecider:
             rules = RulesEngine(level)
             self._rules_cache[level] = rules
         return rules
+
+    def _fallback_play(self, view: PlayerView, all_candidates: list):
+        """A legal choice of last resort, used only when the budget ran out
+        before any candidate could be scored.
+
+        Asking the inner policy first keeps the move sane (it is the same
+        policy the rollouts use); its answer is accepted only when it maps to
+        one of the candidates the enumerator already produced, so this can
+        never introduce an engine-illegal play. Returning None means PASS,
+        which is only in ``all_candidates`` when passing is legal — if the
+        list is empty entirely, None is still the best available answer and
+        the engine will coerce it (it cannot be a legal lead, but that state
+        means the enumerator found no move at all).
+        """
+        if self.inner is not None:
+            try:
+                cards = self.inner.choose_play(view) or []
+                want = {c.id for c in cards}
+                if not cards:
+                    if None in all_candidates:
+                        return None
+                else:
+                    for c in all_candidates:
+                        if c is not None and {x.id for x in c.cards} == want:
+                            return c
+            except Exception:       # a fallback must never raise
+                pass
+        for c in all_candidates:
+            if c is not None:
+                return c
+        return None

@@ -83,9 +83,22 @@ class GameLogger:
             "[%(asctime)s] %(levelname)-7s %(message)s", datefmt="%H:%M:%S"
         ))
 
-        # File handler with rotation
+        # File handler with rotation. Rotation is BEST EFFORT: with several
+        # processes sharing logs/guandan.log (eval matches use a process
+        # pool) a rollover rename can fail with PermissionError on Windows,
+        # and the default handler then dumps a full traceback per log record
+        # — thousands of lines of noise that can bury the real log. Swallow
+        # the failure and keep appending to the existing file instead.
         os.makedirs("logs", exist_ok=True)
-        self._file = RotatingFileHandler(
+
+        class _BestEffortRotatingFileHandler(RotatingFileHandler):
+            def doRollover(self):       # pragma: no cover - IO race
+                try:
+                    super().doRollover()
+                except OSError:
+                    self.stream = None  # re-open the current file on next emit
+
+        self._file = _BestEffortRotatingFileHandler(
             "logs/guandan.log", maxBytes=5 * 1024 * 1024, backupCount=3,
             encoding="utf-8", delay=True,
         )

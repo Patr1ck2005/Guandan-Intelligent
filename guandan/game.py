@@ -259,14 +259,34 @@ class Game:
             )
 
             if not result.is_legal:
-                game_logger.warning("illegal_play", player=current,
-                                    reason=getattr(result.reason, 'name', str(result.reason)))
+                # Log enough to reproduce: the old warning recorded only the
+                # reason, which made an illegal flagship move undiagnosable
+                # after the fact (we hit one in an external match and could
+                # not tell whose decision it was or what the table held).
+                illegal_cards = [c.display for c in (play_cards or [])]
+                table_combo = self.state.table.current_combo
+                game_logger.warning(
+                    "illegal_play", player=current,
+                    agent=type(agent).__name__,
+                    reason=getattr(result.reason, 'name', str(result.reason)),
+                    cards=illegal_cards,
+                    combo_type=(table_combo.combo_type.name
+                                if table_combo else None),
+                    table_last_player=self.state.table.last_played_player,
+                    trick_number=self.state.trick_number,
+                    hand_size=len(hand),
+                    is_leader=(table_combo is None),
+                )
                 # Coerce to a safe legal move rather than aborting the game.
                 play_cards = self._force_play(current, hand)
                 result = self.rules.validate_play(
                     cards=play_cards, hand=hand, table_state=self.state.table,
                     player_id=current, finished_positions=self.state.finished_positions)
                 if not result.is_legal:
+                    game_logger.warning(
+                        "illegal_play_fallback_failed", player=current,
+                        agent=type(agent).__name__,
+                        cards=[c.display for c in (play_cards or [])])
                     play_cards = []
                     result = None
 
