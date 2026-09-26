@@ -48,10 +48,20 @@ _builder.param(_mc, "two_stage", "select", "False", label="两阶段评审",
 _builder.param(_mc, "refine_top_k", "int", 8, label="精评候选数")
 _builder.param(_mc, "selector", "select", "uniform", label="候选分配",
                options={"uniform": "均匀(每候选等样本)",
-                        "sequential_halving": "Sequential Halving(淘汰半区)"})
+                        "sequential_halving": "Sequential Halving(淘汰半区)"},
+               hint="SH 在两个基准上都略优但不显著（残局 regret −0.11 [-0.32,+0.04]），保持可选")
 _builder.param(_mc, "reward", "select", "binary", label="模拟收益",
                options={"binary": "本轮胜负(0/1)",
-                        "graded": "升级数差(真实收益)"})
+                        "graded": "升级数差(真实收益)"},
+               hint="实测：graded 在残局200点与中局48点上逐点与 binary 完全相同（近乎排序等价），无实际差异")
+# Measured knobs that were previously unreachable from a saved config: the
+# factory did not forward them, so setting them was a silent no-op (a whole
+# external A/B run measured two identical arms before this was caught).
+_builder.param(_mc, "fusion_depth", "int", 0, label="公共信息rollout层数",
+               hint="实测中性偏负（中局 −0.003~−0.015），默认关闭")
+_builder.param(_mc, "exact_below_cards", "int", 0, label="精确叶阈值(张)",
+               hint="实测残局 regret 0.645→0.345（仅8样本即胜64样本），外部对局验证中")
+_builder.param(_mc, "exact_time_limit_ms", "int", 2000, label="精确叶时限(ms)")
 
 # IS-MCTS — baseline 1-level implementation + stage-4 rollout cutoff slot
 # (multi-level rewrite measured 0-20 vs blind; see ismcts.py post-mortem).
@@ -302,6 +312,9 @@ def create_agent_for_player(config: dict, player_id: int):
             refine_top_k=_to_int(params, "refine_top_k", 8),
             selector=str(params.get("selector") or "uniform"),
             reward=str(params.get("reward") or "binary"),
+            fusion_depth=_to_int(params, "fusion_depth", 0),
+            exact_below_cards=_to_int(params, "exact_below_cards", 0),
+            exact_time_limit_ms=_to_int(params, "exact_time_limit_ms", 2000),
             config=config)
     elif decider_id == "llm":
         from .llm import LLMAgent, LLMConfig

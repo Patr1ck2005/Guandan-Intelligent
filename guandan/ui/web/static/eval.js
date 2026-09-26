@@ -16,8 +16,16 @@ const MODEL_PARAMS = {
     { key: 'crn_enabled', label: 'CRN', dflt: 'True', opts: ['True', 'False'] },
     { key: 'two_stage', label: '两阶段', dflt: 'False', opts: ['True', 'False'] },
     { key: 'refine_top_k', label: '精评数', dflt: 8 },
-    { key: 'selector', label: '分配', dflt: 'uniform', opts: ['uniform', 'sequential_halving'] },
-    { key: 'reward', label: '收益', dflt: 'binary', opts: ['binary', 'graded'] },
+    { key: 'selector', label: '分配', dflt: 'uniform', opts: ['uniform', 'sequential_halving'],
+      hint: 'SH 两个基准都略优但不显著（残局 regret −0.11 [-0.32,+0.04]）' },
+    { key: 'reward', label: '收益', dflt: 'binary', opts: ['binary', 'graded'],
+      hint: '实测 graded 与 binary 在残局200点/中局48点上逐点相同（近乎排序等价）' },
+    { key: 'fusion_depth', label: '融合层', dflt: 0,
+      hint: 'rollout 前 k 层改用公共信息策略；实测中性偏负，默认 0' },
+    { key: 'exact_below_cards', label: '精确叶', dflt: 0,
+      hint: '剩余总牌数≤此值时用精确极小化极大代替 rollout；残局 regret 0.645→0.345（默认0=关）' },
+    { key: 'exact_time_limit_ms', label: '叶时限', dflt: 2000,
+      hint: '单个精确叶搜索的墙钟上限' },
   ],
   ismcts: [
     { key: 'max_iterations', label: '迭代', dflt: 80 },
@@ -123,11 +131,14 @@ function renderModelPicker() {
     let ph = '';
     if (params.length) {
       ph = '<div class="mparams">' + params.map(f => {
+        // hint = the measured verdict for this knob (teaching text), shown on
+        // hover; a knob whose measurements are negative says so here.
+        const tip = f.hint ? ` title="${escapeHtml(f.hint)}"` : '';
         if (f.opts) {
           const o = f.opts.map(v => `<option value="${v}"${String(m.params[f.key]) === v ? ' selected' : ''}>${v}</option>`).join('');
-          return `<label>${f.label}<select onchange="upModelParam(${i},'${f.key}',this.value)">${o}</select></label>`;
+          return `<label${tip}>${f.label}<select onchange="upModelParam(${i},'${f.key}',this.value)">${o}</select></label>`;
         }
-        return `<label>${f.label}<input type="number" step="${f.key === 'temperature' ? 0.1 : 1}" value="${m.params[f.key]}" onchange="upModelParam(${i},'${f.key}',parseFloat(this.value))"></label>`;
+        return `<label${tip}>${f.label}<input type="number" step="${f.key === 'temperature' ? 0.1 : 1}" value="${m.params[f.key]}" onchange="upModelParam(${i},'${f.key}',parseFloat(this.value))"></label>`;
       }).join('') + '</div>';
     }
     return `<div class="mrow">

@@ -44,6 +44,7 @@ from guandan.game_state import GameState
 from guandan.ai.player_view import PlayerView
 from guandan.eval.scenario_bank import _random_small_hands
 from guandan.ai.models.endgame_solver import EndgameExactSolver
+from guandan.ai.models.blind_scorer import BlindScorer
 from guandan.ai.candidate_enum import FullEnumerator, TopNEnumerator
 from guandan.ai.mc_decider import MCDecider
 from guandan.ai.ismcts import ISMCTSDecider
@@ -215,9 +216,9 @@ def _deciders():
         from guandan.ai.agent import InformedAgent
         return InformedAgent()
 
-    def _mc(samples=64, enumerator=None, **kw):
+    def _mc(samples=64, enumerator=None, inner=None, **kw):
         return MCDecider(sampler=create_sampler("random"),
-                         inner=InformedScorer(),
+                         inner=inner if inner is not None else InformedScorer(),
                          enumerator=enumerator or TopNEnumerator(top_n=5, pre_scorer="blind"),
                          num_samples=samples, time_limit_ms=60000, **kw)
 
@@ -229,8 +230,11 @@ def _deciders():
 
     return [
         ("blind", _blind),
-        ("informed", _informed),
         ("mc-topn", lambda: _mc(64)),
+        ("mc-blind-rollout", lambda: _mc(64, inner=BlindAgent())),
+        ("mc-fusion1", lambda: _mc(64, fusion_depth=1)),
+        ("mc-exact8", lambda: _mc(8, exact_below_cards=8,
+                                  exact_time_limit_ms=300)),
         ("mc-full-enum", lambda: _mc(48, FullEnumerator())),
         ("mc-512", lambda: _mc(512)),
         ("mc-graded", lambda: _mc(64, reward="graded")),
@@ -270,13 +274,18 @@ def evaluate(points, only=None):
             continue
         t0 = time.time()
         regrets, hits, unmatched = [], [], 0
+        first_error = None
         for pos in points:
             state = _position_state(pos)
             try:
                 agent = factory()
                 key, _ = _chosen_key(agent, state, pos["index"])
-            except Exception:
+            except Exception as e:
+                # Record WHY: silently counting these hid a plain TypeError
+                # (a duplicated kwarg in an arm) behind "n=0" for a whole run.
                 unmatched += 1
+                if first_error is None:
+                    first_error = f"{type(e).__name__}: {e}"
                 continue
             v = pos["values"].get(key)
             if v is None:
@@ -292,10 +301,20 @@ def evaluate(points, only=None):
             "regrets": regrets, "hits": hits,
             "elapsed_s": time.time() - t0,
         }
+        if first_error:
+            results[label]["first_error"] = first_error
         r = results[label]
-        print(f"{label:16s} n={n:3d} unmatched={unmatched:2d} "
-              f"mean_regret={r['mean_regret']:.3f} top1={r['top1_rate']:.3f} "
-              f"({r['elapsed_s']:.0f}s)", flush=True)
+        # An arm that failed on every position has n=0 and None metrics; the
+        # old print crashed on that (formatting None with .3f), which hid
+        # WHICH arm was broken and why. Report it plainly instead.
+        if not n:
+            print(f"{label:16s} n=  0 unmatched={unmatched:3d} "
+                  f"!! every position failed: {first_error} "
+                  f"({r['elapsed_s']:.0f}s)", flush=True)
+        else:
+            print(f"{label:16s} n={n:3d} unmatched={unmatched:2d} "
+                  f"mean_regret={r['mean_regret']:.3f} top1={r['top1_rate']:.3f} "
+                  f"({r['elapsed_s']:.0f}s)", flush=True)
     return results
 
 

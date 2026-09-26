@@ -136,8 +136,11 @@ score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
       {key:'crn_enabled', label:'公共随机数CRN', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
       {key:'two_stage', label:'两阶段评审', type:'select', dflt:'False', opts:{'True':'开','False':'关'}},
       {key:'refine_top_k', label:'精评候选数', type:'int', dflt:8, step:1},
-      {key:'selector', label:'候选分配', type:'select', dflt:'uniform', opts:{uniform:'均匀(每候选等样本)',sequential_halving:'Sequential Halving(淘汰半区)'}},
-      {key:'reward', label:'模拟收益', type:'select', dflt:'binary', opts:{binary:'本轮胜负(0/1)',graded:'升级数差(真实收益)'}},
+      {key:'selector', label:'候选分配', type:'select', dflt:'uniform', opts:{uniform:'均匀(每候选等样本)',sequential_halving:'Sequential Halving(淘汰半区)'}, hint:'SH 两个基准都略优但不显著（残局 regret −0.11 [-0.32,+0.04]）'},
+      {key:'reward', label:'模拟收益', type:'select', dflt:'binary', opts:{binary:'本轮胜负(0/1)',graded:'升级数差(真实收益)'}, hint:'实测 graded 与 binary 在残局200点/中局48点上逐点相同（近乎排序等价）'},
+      {key:'fusion_depth', label:'公共信息rollout层数', type:'int', dflt:0, step:1, hint:'rollout 前 k 层改用公共信息策略；实测中性偏负，默认 0'},
+      {key:'exact_below_cards', label:'精确叶阈值(张)', type:'int', dflt:0, step:4, hint:'剩余总牌数≤此值时用精确极小化极大代替 rollout；残局 regret 0.645→0.345（0=关）'},
+      {key:'exact_time_limit_ms', label:'精确叶时限(ms)', type:'int', dflt:2000, step:500, hint:'单个精确叶搜索的墙钟上限'},
     ]
   },
   ismcts: {
@@ -229,9 +232,12 @@ function _renderParamGrid(params, prof, prefix) {
   for (const p of params) {
     const pkey = prefix ? prefix+'.'+p.key : p.key;
     const val = prof[pkey] !== undefined ? prof[pkey] : (prof[p.key] !== undefined ? prof[p.key] : p.dflt);
+    // hint carries this knob's MEASURED verdict (including documented
+    // negative results) so the panel teaches instead of just exposing knobs.
+    const tip = p.hint ? ` title="${String(p.hint).replace(/"/g,'&quot;')}"` : '';
     if (p.type === 'select') {
       const opts = p.opts || {};
-      html += `<div class="param-row"><span class="pk">${p.label}</span><select onchange="updatePanelParam('${pkey}',this.value)">`;
+      html += `<div class="param-row"${tip}><span class="pk">${p.label}</span><select onchange="updatePanelParam('${pkey}',this.value)">`;
       for (const [v,label] of Object.entries(opts)) {
         html += `<option value="${v}"${String(val)===v?' selected':''}>${label}</option>`;
       }
@@ -239,14 +245,14 @@ function _renderParamGrid(params, prof, prefix) {
     } else if (p.type === 'ref') {
       const refs = p.refs || [];
       const refLabels = {blind:'Blind',informed:'Informed',round:'Round',exact:'Exact',full:'全面枚举',top_n:'预筛TopN',memory:'记忆感知'};
-      html += `<div class="param-row"><span class="pk">${p.label}</span><select onchange="updatePanelParam('${pkey}',this.value)">`;
+      html += `<div class="param-row"${tip}><span class="pk">${p.label}</span><select onchange="updatePanelParam('${pkey}',this.value)">`;
       for (const r of refs) {
         html += `<option value="${r}"${String(val)===r?' selected':''}>${refLabels[r]||r}</option>`;
       }
       html += `</select></div>`;
     } else {
       const step = p.step || (p.type==='int'?1:0.5);
-      html += `<div class="param-row"><span class="pk">${p.label}</span>`;
+      html += `<div class="param-row"${tip}><span class="pk">${p.label}</span>`;
       html += `<button class="step" onclick="stepPanelParam('${pkey}',${-step})">−</button>`;
       html += `<input type="number" value="${val}" step="${step}" onchange="updatePanelParam('${pkey}',parseFloat(this.value))" id="pp-${pkey.replace('.','-')}">`;
       html += `<button class="step" onclick="stepPanelParam('${pkey}',${step})">+</button>`;

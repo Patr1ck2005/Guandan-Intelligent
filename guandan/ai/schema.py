@@ -19,6 +19,9 @@ class Param:
     step: float = 0.5            # for float params
     options: Dict[str, str] = None  # for "select": {value: label}
     ref_category: str = ""       # for "ref": which category to look up
+    hint: str = ""               # one-line explanation shown next to the input
+                                 # (teaching: what the knob does, and whether
+                                 # it measured well or is a documented no-op)
 
 
 @dataclass
@@ -78,6 +81,8 @@ class SchemaBuilder:
                         pdef["options"] = p.options
                     if p.ref_category:
                         pdef["ref_category"] = p.ref_category
+                    if p.hint:
+                        pdef["hint"] = p.hint
                     params[pkey] = pdef
                 models[mid] = {
                     "name": m.name,
