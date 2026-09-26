@@ -215,11 +215,11 @@ def _deciders():
         from guandan.ai.agent import InformedAgent
         return InformedAgent()
 
-    def _mc(samples=64, enumerator=None):
+    def _mc(samples=64, enumerator=None, **kw):
         return MCDecider(sampler=create_sampler("random"),
                          inner=InformedScorer(),
                          enumerator=enumerator or TopNEnumerator(top_n=5, pre_scorer="blind"),
-                         num_samples=samples, time_limit_ms=60000)
+                         num_samples=samples, time_limit_ms=60000, **kw)
 
     def _ismcts(depth=0):
         return ISMCTSDecider(inner=InformedScorer(),
@@ -233,6 +233,8 @@ def _deciders():
         ("mc-topn", lambda: _mc(64)),
         ("mc-full-enum", lambda: _mc(48, FullEnumerator())),
         ("mc-512", lambda: _mc(512)),
+        ("mc-graded", lambda: _mc(64, reward="graded")),
+        ("mc-sh", lambda: _mc(64, selector="sequential_halving")),
         ("ismcts-depth2", lambda: _ismcts(2)),
     ]
 
