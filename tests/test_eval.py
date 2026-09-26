@@ -285,6 +285,50 @@ class TestBenchmarkChartsAPI:
         # garbage limit must not 500 (clamped to the default scan window)
         assert client.get("/api/eval/benchmark/summary?limit=abc").status_code == 200
 
+    def test_decision_bench_runs_get_their_own_series(self, chart_env):
+        """Decision-level benchmarks have no wins/losses, so they must not
+        enter the game ladder - but they must be visible in the chart."""
+        client, _ = chart_env
+        from guandan.eval import store
+        store.store_run(
+            "decision_bench",
+            {"benchmark": "endgame_exact", "baseline": "blind",
+             "stage": "decision-level"},
+            {"benchmark": "endgame_exact", "baseline": "blind",
+             "n_points": 200,
+             "configs": {
+                 "blind": {"n": 200, "mean_regret": 1.065, "top1_rate": 0.745},
+                 "mc-topn": {"n": 200, "mean_regret": 1.255,
+                             "top1_rate": 0.695, "mean_win_rate": 0.58},
+             }},
+            notes="test decision bench")
+        store.store_run(
+            "decision_bench",
+            {"benchmark": "midgame_shared_pool", "baseline": "mc-binary"},
+            {"benchmark": "midgame_shared_pool", "baseline": "mc-binary",
+             "n_points": 48,
+             "configs": {"mc-binary": {"n": 48, "mean_value": 0.1201,
+                                       "mean_value_regret": 0.0237,
+                                       "mean_win_rate": 0.5791}}},
+            notes="test midgame bench")
+        d = client.get("/api/eval/benchmark/summary").get_json()
+        assert len(d["decision"]) == 3, d["decision"]
+        by_bench = {}
+        for row in d["decision"]:
+            by_bench.setdefault(row["benchmark"], {})[row["config"]] = row
+        assert by_bench["endgame_exact"]["blind"]["mean_regret"] == 1.065
+        assert by_bench["endgame_exact"]["blind"]["top1_rate"] == 0.745
+        assert by_bench["endgame_exact"]["mc-topn"]["mean_win_rate"] == 0.58
+        # midgame rows report mean_value_regret under the same key
+        mg = by_bench["midgame_shared_pool"]["mc-binary"]
+        assert mg["mean_regret"] == 0.0237 and mg["mean_value"] == 0.1201
+        # no ladder pollution, but the timeline carries the runs
+        assert all(e["label"] not in ("blind", "mc-topn", "mc-binary")
+                   for e in d["ladder"])
+        assert sum(1 for t in d["timeline"]
+                   if t["kind"] == "decision_bench") == 2
+        assert d["unknown"]["total"] == 0
+
     def test_seeded_match_run_ladder_and_matchup(self, chart_env):
         client, _ = chart_env
         from guandan.eval import store

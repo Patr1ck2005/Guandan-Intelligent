@@ -31,6 +31,13 @@ const MODEL_PARAMS = {
     { key: 'mode', label: '模式', dflt: 'candidate', opts: ['candidate', 'free'] },
     { key: 'temperature', label: '温度', dflt: 0.3 },
   ],
+  'danlm-bot': [
+    { key: 'bot', label: '上游bot', dflt: 'fin-njupt-guandan-ai', opts: [
+      'fin-njupt-guandan-ai', 'fin-xishang-tech', 'fin-caiji', 'fin-go-go-go',
+      'part-youre-right', '2nd-egg-pancake', 'fin-egg-expert', 'fin-guanglan-iot',
+    ] },
+    { key: 'fallback', label: '回退', dflt: 'safe', opts: ['safe', 'pass'] },
+  ],
 };
 
 let E = {

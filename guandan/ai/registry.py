@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from .agent import BlindAgent
+from .external.danlm_bot import BOT_PROFILES, DEFAULT_BOT, SUPPORTED_BOTS
 from .params import AIParams, DEFAULT_PARAMS as DEFA
 from .schema import SchemaBuilder, ModelDef, Param
 from .sampler import create_sampler
@@ -81,6 +82,20 @@ _builder.param(_llm, "timeout_s", "float", 45.0, label="超时(秒)", step=1.0)
 _builder.param(_llm, "max_retries", "int", 2, label="最大重试")
 _builder.param(_llm, "fallback_agent", "select", "heuristic", label="降级策略",
                options={"heuristic": "HeuristicAgent", "mc": "MonteCarloAgent", "pass": "直接过牌"})
+
+# DanLM external bots — vendored pure-Python competition bots driven through
+# a process-internal protocol adapter. They are OPPONENTS, not members of our
+# decider family: they see public information only, and every answer is
+# re-validated by our own rules. See guandan/ai/external/danlm_bot.py.
+_danlm = _builder.model("decider", "danlm-bot", "DanLM 外部规则 Bot",
+    description="第三方规则型对手：DanLM 仓库 vendored 的竞赛 bot 纯 Python 源码，"
+                "经进程内协议适配器接入。只喂公开信息（自己手牌 + 手牌数 + 桌面），"
+                "返回值经本项目规则引擎复核，异常/越界/非法一律计数并安全回退。")
+_builder.param(_danlm, "bot", "select", DEFAULT_BOT, label="上游 bot",
+               options={bid: bid for bid in SUPPORTED_BOTS})
+_builder.param(_danlm, "fallback", "select", "safe", label="回退策略",
+               options={"safe": "非法则过牌/最小单张",
+                        "pass": "非法则总是过牌"})
 
 # --- Category: inner_model (MC simulation internal) ---
 _inn = _builder.category("inner_model", "内层模型", "MC模拟内部使用，需完全信息")
@@ -248,9 +263,12 @@ def create_agent_for_player(config: dict, player_id: int):
         if enumerator_id not in list_enumerators():
             # A stale/typo'd enumerator id used to silently mean "full";
             # log it loudly and fall back so live games stay playable.
+            # NOTE: the field must not be called ``message`` — GameLogger._emit
+            # already takes a positional ``message``, so passing one raised
+            # TypeError and the fallback itself crashed the agent build.
             from ..logging import ai_log
             ai_log(player_id, "config_warning",
-                   message=f"unknown enumerator {enumerator_id!r}, using full")
+                   detail=f"unknown enumerator {enumerator_id!r}, using full")
             enumerator_id = "full"
         enumerator = create_enumerator(enumerator_id, **enum_kw)
 
@@ -291,6 +309,24 @@ def create_agent_for_player(config: dict, player_id: int):
         llm_params = {k: v for k, v in params.items()
                       if k in llm_fields and v is not None}
         return LLMAgent(config=LLMConfig(**llm_params))
+    elif decider_id == "danlm-bot":
+        from .external.danlm_bot import DanLMBotAgent
+        bot_id = str(params.get("bot") or DEFAULT_BOT)
+        profile = BOT_PROFILES.get(bot_id)
+        if profile is None or not profile.supported:
+            # Same policy as a stale enumerator id: log loudly, keep the
+            # game playable rather than 500-ing on a saved config.
+            # NOTE: the log kwarg must not be named `message` — that name is
+            # already taken by GameLogger._emit's 4th parameter (see the
+            # identical pre-existing collision in the enumerator fallback).
+            from ..logging import ai_log
+            ai_log(player_id, "config_warning",
+                   detail=f"danlm bot {bot_id!r} unavailable "
+                          f"({getattr(profile, 'note', 'unknown id')}), "
+                          f"using {DEFAULT_BOT}")
+            bot_id = DEFAULT_BOT
+        return DanLMBotAgent(bot=bot_id,
+                             fallback=str(params.get("fallback") or "safe"))
     else:
         return _make_inner_agent("blind", params)
 

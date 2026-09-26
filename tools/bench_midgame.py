@@ -335,7 +335,36 @@ def run(n_workers=8, limit=None):
                    "aggregate": {k: {kk: vv for kk, vv in v.items()}
                                  for k, v in out.items()}}, f)
     print(f"results saved -> {path}")
+    _persist(out)
     return out
+
+
+def _persist(aggregate_out):
+    """Record the run in the eval store under 'decision_bench' so the
+    benchmark chart carries decision-level history (see
+    store.benchmark_summary)."""
+    try:
+        from guandan.eval import store as eval_store
+        result = {
+            "benchmark": "midgame_shared_pool",
+            "baseline": "mc-binary",
+            "n_points": aggregate_out.get("mc-binary", {}).get("n"),
+            "configs": {
+                label: {k: v for k, v in ent.items()
+                        if k not in ("values", "regrets", "wins",
+                                     "win_regrets")}
+                for label, ent in aggregate_out.items()
+            },
+        }
+        rid = eval_store.store_run(
+            "decision_bench",
+            params={"benchmark": "midgame_shared_pool", "pool": POOL,
+                    "baseline": "mc-binary", "stage": "decision-level"},
+            result=result,
+            notes="mid-game decision benchmark (shared-pool values)")
+        print(f"eval store run id -> {rid}")
+    except Exception as e:      # never fail the benchmark on a store issue
+        print(f"store persist skipped: {e}")
 
 
 def main() -> None:

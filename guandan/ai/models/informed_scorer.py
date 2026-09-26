@@ -16,7 +16,8 @@ import time
 from ...combo_finder import ComboFinder
 from ...combo_compare import can_beat
 from ..player_view import PlayerView
-from ..unified_scorer import TEAMS, Weights, score_candidate, score_pass
+from ..unified_scorer import (TEAMS, Weights, score_candidate, score_pass,
+                              score_terms)
 from .interface import TestableModel, AnalyzeResult, CandidateResult
 
 
@@ -118,11 +119,12 @@ class InformedScorer(TestableModel):
             resp = finder.pick_response(table_combo)
             has_resp = bool(resp and not resp.is_bomb)
 
-        s = score_candidate(
+        terms = score_terms(
             combo, pid=pid, hand_before=hand_before, hand_after=hand_after,
             level=state.level, weights=self._w, perspective="informed",
             table_combo=table_combo, who_can_beat=who,
             has_non_bomb_response=has_resp)
+        s = sum(terms.values())
 
         if who is None:
             counter_label = "无人能压"
@@ -134,6 +136,8 @@ class InformedScorer(TestableModel):
         return s, {
             "counter_who": who, "counter_label": counter_label,
             "total_score": round(s, 1),
+            "terms": {k: round(v, 2) for k, v in terms.items()},
+            "value_kind": "heuristic_score",
         }
 
     def _score_pass(self, state, pid):

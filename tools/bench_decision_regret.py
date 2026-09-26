@@ -356,7 +356,40 @@ def save_results(results, points_file, baseline="blind"):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f)
     print(f"results saved -> {path}")
+    _persist(payload)
     return path
+
+
+def _persist(payload):
+    """Also record the run in the eval store so the benchmark chart shows
+    decision-level history (the store is read by /api/eval/benchmark/summary
+    under the 'decision_bench' kind)."""
+    try:
+        from guandan.eval import store as eval_store
+        result = {
+            "benchmark": "endgame_exact",
+            "points_file": payload.get("points_file"),
+            "baseline": payload.get("baseline"),
+            "n_points": payload.get("configs", {}).get(
+                payload.get("baseline", ""), {}).get("n"),
+            "configs": {
+                label: {k: v for k, v in ent.items()
+                        if k not in ("regrets", "hits")}
+                for label, ent in payload.get("configs", {}).items()
+            },
+            "paired_vs_baseline": payload.get("paired_vs_baseline", {}),
+        }
+        rid = eval_store.store_run(
+            "decision_bench",
+            params={"benchmark": "endgame_exact",
+                    "points_file": payload.get("points_file"),
+                    "baseline": payload.get("baseline"),
+                    "stage": "decision-level"},
+            result=result,
+            notes="decision-level regret benchmark (exact-solver labels)")
+        print(f"eval store run id -> {rid}")
+    except Exception as e:      # never fail the benchmark on a store issue
+        print(f"store persist skipped: {e}")
 
 
 def main() -> None:

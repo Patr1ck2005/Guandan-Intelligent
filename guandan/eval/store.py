@@ -405,6 +405,7 @@ def benchmark_summary(limit: int = 200,
         "ladder": [],
         "matchups": [],
         "timeline": [],
+        "decision": [],
         "unknown": {"total": 0, "runs": 0, "match_rows": 0, "model_rows": 0,
                     "samples": []},
     }
@@ -432,6 +433,8 @@ def benchmark_summary(limit: int = 200,
     ladder: dict = {}
     matchups: dict = {}
     timeline: List[dict] = []
+    decision: List[dict] = []
+    summary["decision"] = decision
 
     def bump(bucket: str, run_id, reason: str):
         unknown[bucket] = unknown.get(bucket, 0) + 1
@@ -574,6 +577,40 @@ def benchmark_summary(limit: int = 200,
             best = result.get("best")
             if isinstance(best, dict):
                 best_wr = _as_float(best.get("win_rate"))
+        elif kind == "decision_bench":
+            # Decision-level benchmarks (tools/bench_decision_regret.py,
+            # tools/bench_midgame.py) score DECISIONS, not games: their
+            # metrics are regret / top-1 / level-swing. They must not enter
+            # the game ladder (they have no wins or losses), so they get
+            # their own series; the timeline still gets their best win rate
+            # when the benchmark reports one.
+            bench = result.get("benchmark")
+            configs = result.get("configs")
+            if isinstance(configs, dict):
+                for label, ent in configs.items():
+                    if not isinstance(ent, dict):
+                        continue
+                    n = _as_int(ent.get("n"))
+                    if not n:
+                        continue
+                    wr = _as_float(ent.get("mean_win_rate"))
+                    decision.append({
+                        "ts_utc": ts_utc,
+                        "run_id": run_id,
+                        "benchmark": bench or "unknown",
+                        "stage": _stage_tag(params),
+                        "config": _model_label(label),
+                        "n": n,
+                        "mean_regret": _as_float(ent.get("mean_regret")
+                                                 if ent.get("mean_regret")
+                                                 is not None
+                                                 else ent.get("mean_value_regret")),
+                        "top1_rate": _as_float(ent.get("top1_rate")),
+                        "mean_win_rate": wr,
+                        "mean_value": _as_float(ent.get("mean_value")),
+                    })
+                    if wr is not None:
+                        best_wr = wr if best_wr is None else max(best_wr, wr)
 
         timeline.append({
             "id": run_id,

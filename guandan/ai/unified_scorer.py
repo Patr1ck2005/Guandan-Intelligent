@@ -183,6 +183,44 @@ def control_structure(candidate: Combo, table_combo: Optional[Combo],
     return score
 
 
+def score_terms(candidate: Combo, *, pid: int, hand_before: tuple,
+                hand_after: tuple, level: int, weights: Weights,
+                perspective: str, table_combo: Optional[Combo] = None,
+                last_played_player: int = -1, context: Optional[dict] = None,
+                who_can_beat: Optional[int] = None,
+                has_non_bomb_response: Optional[bool] = None,
+                rounds_before: Optional[float] = None) -> dict:
+    """Per-term contributions to :func:`score_candidate`'s total.
+
+    Keys: tempo, bomb, team, and (blind only) usage, control. The terms are
+    the SAME expressions in the SAME order as the total, so a UI that shows
+    this breakdown is explaining the actual computation rather than a
+    post-hoc narrative — and the two cannot drift, because
+    ``score_candidate`` is defined as the sum of this dict.
+    """
+    terms = {
+        "tempo": weights.tempo_weight * tempo_delta(
+            hand_before, hand_after, level, perspective,
+            rounds_before=rounds_before),
+    }
+    if perspective == "blind":
+        terms["usage"] = USAGE_RATIO * weights.tempo_weight * candidate.length
+        terms["bomb"] = weights.bomb_discipline * bomb_structure(
+            candidate, table_combo, hand_before, level, perspective,
+            has_non_bomb_response)
+        terms["team"] = weights.team_support * team_structure_blind(
+            candidate, table_combo, last_played_player, pid, level, context)
+        terms["control"] = weights.control_preservation * control_structure(
+            candidate, table_combo, level)
+    else:  # informed
+        terms["bomb"] = weights.bomb_discipline * bomb_structure(
+            candidate, table_combo, hand_before, level, perspective,
+            has_non_bomb_response)
+        terms["team"] = weights.team_support * team_structure_informed(
+            who_can_beat, pid)
+    return terms
+
+
 def score_candidate(candidate: Combo, *, pid: int, hand_before: tuple,
                     hand_after: tuple, level: int, weights: Weights,
                     perspective: str, table_combo: Optional[Combo] = None,
@@ -190,25 +228,18 @@ def score_candidate(candidate: Combo, *, pid: int, hand_before: tuple,
                     who_can_beat: Optional[int] = None,
                     has_non_bomb_response: Optional[bool] = None,
                     rounds_before: Optional[float] = None) -> float:
-    """Score one candidate play. Higher = better."""
-    s = weights.tempo_weight * tempo_delta(hand_before, hand_after, level,
-                                           perspective,
-                                           rounds_before=rounds_before)
-    if perspective == "blind":
-        s += USAGE_RATIO * weights.tempo_weight * candidate.length
-        s += weights.bomb_discipline * bomb_structure(
-            candidate, table_combo, hand_before, level, perspective,
-            has_non_bomb_response)
-        s += weights.team_support * team_structure_blind(
-            candidate, table_combo, last_played_player, pid, level, context)
-        s += weights.control_preservation * control_structure(
-            candidate, table_combo, level)
-    else:  # informed
-        s += weights.bomb_discipline * bomb_structure(
-            candidate, table_combo, hand_before, level, perspective,
-            has_non_bomb_response)
-        s += weights.team_support * team_structure_informed(who_can_beat, pid)
-    return s
+    """Score one candidate play. Higher = better.
+
+    Defined as the sum of :func:`score_terms`, so the term breakdown shown
+    to a user can never disagree with the score it explains.
+    """
+    return sum(score_terms(
+        candidate, pid=pid, hand_before=hand_before, hand_after=hand_after,
+        level=level, weights=weights, perspective=perspective,
+        table_combo=table_combo, last_played_player=last_played_player,
+        context=context, who_can_beat=who_can_beat,
+        has_non_bomb_response=has_non_bomb_response,
+        rounds_before=rounds_before).values())
 
 
 def score_pass(*, pid: int, table_combo: Optional[Combo],

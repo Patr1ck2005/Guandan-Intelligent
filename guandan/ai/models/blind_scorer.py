@@ -12,7 +12,8 @@ from ...combo_finder import ComboFinder
 from ..agent import _generate_lead_candidates, _enumerate_responses
 from ..hand_eval import estimate_rounds
 from ..player_view import PlayerView
-from ..unified_scorer import (TEAMS, Weights, score_candidate, score_pass)
+from ..unified_scorer import (TEAMS, Weights, score_candidate, score_pass,
+                              score_terms)
 from .interface import TestableModel, AnalyzeResult, CandidateResult
 
 
@@ -75,18 +76,24 @@ class BlindScorer(TestableModel):
         for c in candidates:
             used_ids = {x.id for x in c.cards}
             hand_after = tuple(x for x in hand if x.id not in used_ids)
-            s = score_candidate(
+            terms = score_terms(
                 c, pid=pid, hand_before=hand_t, hand_after=hand_after,
                 level=level, weights=self._w, perspective="blind",
                 table_combo=table_combo,
                 last_played_player=table.last_played_player,
                 context=context, rounds_before=rounds_before)
+            s = sum(terms.values())
             results.append(CandidateResult(
                 combo_type=c.combo_type.name,
                 cards=[x.display for x in c.cards],
                 card_ids=[x.id for x in c.cards],
                 score=s,
                 reasoning=f"tempo+炸弹纪律+团队+控制={s:.1f}",
+                detail={
+                    "terms": {k: round(v, 2) for k, v in terms.items()},
+                    "total_score": round(s, 1),
+                    "value_kind": "heuristic_score",
+                },
             ))
 
         results.sort(key=lambda r: r.score or 0, reverse=True)

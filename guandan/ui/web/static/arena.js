@@ -171,6 +171,36 @@ score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
       {key:'pre_scorer', label:'预评分器', type:'select', dflt:'blind', opts:{blind:'Blind'}},
     ]
   },
+  'danlm-bot': {
+    name: 'DanLM 外部规则 Bot',
+    desc: '第三方外部对手：DanLM 仓库 vendored 的 16 个竞赛规则型 bot 纯 Python 源码，进程内协议适配器接入。',
+    flow: `1. 用本项目的枚举器生成合法候选（只含自己手牌可打出的牌型）
+2. 编码成竞赛协议消息（actionList / indexRange / handCards /
+   curRank / greaterPos / greaterAction / publicInfo）
+   —— 只有自己手牌、手牌数、桌面与公开历史，无对手牌面
+3. 调用 vendored bot 的入口，取回 actionList 下标
+4. 下标映射回本项目 Card 并过一遍 RulesEngine 复核
+5. 异常 / 非整数 / 越界 / 条目被改写 / 复核非法 → 计数并安全回退
+   （可过牌则过牌，否则出最小单张）
+未接入：1st-lalala / 2nd-flush-bomb / 3rd-hulalala（需要竞赛 harness 的
+rule_parse 记账）、2nd-no-ai（本身即随机）、3rd-chick-squad（上游缺
+test.py）、3rd-ez / part-369（依赖 CWD 的 data1.txt）、fin-honest-seu（需
+torch）。源码已全部 vendored 在 third_party/danlm_bots/。`,
+    params: [
+      {key:'bot', label:'上游 bot', type:'select', dflt:'fin-njupt-guandan-ai', opts:{
+        'fin-njupt-guandan-ai':'fin-njupt-guandan-ai',
+        'fin-xishang-tech':'fin-xishang-tech',
+        'fin-caiji':'fin-caiji',
+        'fin-go-go-go':'fin-go-go-go',
+        'part-youre-right':'part-youre-right',
+        '2nd-egg-pancake':'2nd-egg-pancake',
+        'fin-egg-expert':'fin-egg-expert',
+        'fin-guanglan-iot':'fin-guanglan-iot',
+      }},
+      {key:'fallback', label:'回退策略', type:'select', dflt:'safe', opts:{
+        safe:'非法则过牌/最小单张', pass:'非法则总是过牌'}},
+    ]
+  },
   memory: {
     name: 'Memory 记忆感知枚举',
     desc: '根据过牌历史调整候选顺序，无额外参数。',
@@ -704,6 +734,21 @@ function finishP() { P.running=false; const btn=document.getElementById('btn-ap'
 function _renderDetail(detail, modelId) {
   if (!detail) return '';
   let h = '';
+  // Decomposed score terms (unified scorer). The backend defines the score as
+  // the SUM of these terms, so this breakdown cannot drift from the number it
+  // explains — it is the actual computation, not a post-hoc narration.
+  if (detail.terms && typeof detail.terms === 'object') {
+    const LBL = {tempo:'轮次', usage:'用量', bomb:'炸弹', team:'团队', control:'控制'};
+    const parts = Object.keys(detail.terms).map(k=>{
+      const v = detail.terms[k];
+      const col = v > 0 ? '#27ae60' : (v < 0 ? '#e74c3c' : '#888');
+      return `${LBL[k]||k}:<b style="color:${col}">${v>0?'+':''}${v}</b>`;
+    });
+    const tot = detail.total_score!==undefined ? detail.total_score : '?';
+    h += `<div style="font-size:0.92em;color:#bbb;margin-top:3px;line-height:1.5">分解 ${parts.join(' &nbsp;')} &nbsp;→ 合计:<b style="color:#27ae60">${tot}</b>`
+       + (detail.value_kind==='heuristic_score' ? ` <span style="color:#777">(启发式评分，非概率)</span>` : '')
+       + `</div>`;
+  }
   // Score breakdown (Informed/Round/Blind)
   if (detail.round_score !== undefined || detail.total_score !== undefined) {
     h += '<div style="font-size:0.95em;color:#ddd;margin-top:4px;margin-bottom:2px;border-top:1px solid rgba(255,255,255,0.08);padding-top:4px;line-height:1.5">';
