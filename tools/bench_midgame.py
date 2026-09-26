@@ -147,16 +147,17 @@ def _cand_key(combo):
 # ----------------------------------------------------------------------
 
 def _deciders():
-    def _mc(samples, enumerator=None):
+    def _mc(samples, enumerator=None, **kw):
         return MCDecider(sampler=RandomSampler(), inner=InformedScorer(),
                          enumerator=enumerator or TopNEnumerator(top_n=5, pre_scorer="blind"),
-                         num_samples=samples, time_limit_ms=120000)
+                         num_samples=samples, time_limit_ms=120000, **kw)
 
     return [
         ("blind", lambda: BlindAgent()),
         ("informed", lambda: InformedAgent()),
-        ("mc-24", lambda: _mc(24)),
-        ("mc-128", lambda: _mc(128)),
+        ("mc-binary", lambda: _mc(64)),
+        ("mc-graded", lambda: _mc(64, reward="graded")),
+        ("mc-sh", lambda: _mc(64, selector="sequential_halving")),
         ("ismcts-depth2", lambda: ISMCTSDecider(
             inner=InformedScorer(), enumerator=FullEnumerator(),
             max_iterations=200, time_limit_ms=120000, rollout_depth=2)),
@@ -207,24 +208,33 @@ def eval_point(pos):
             by_key[k] = all_by_key[k]
 
     dec = MCDecider(sampler=RandomSampler(), inner=InformedScorer(),
-                    enumerator=enum_top, num_samples=POOL, time_limit_ms=600000)
+                    enumerator=enum_top, num_samples=POOL, time_limit_ms=600000,
+                    reward="graded")
     _r.seed(POINT_SEED_BASE + 50000 + pos["index"])
     pool = dec._build_determinization_pool(view, POOL)
 
     t0 = time.time()
-    vals = {}
+    vals, wrs = {}, {}
     for k, play in by_key.items():
+        total = 0.0
         wins = 0
         for s in pool:
-            if dec._run_one_simulation(view, play, None, sampled=s):
-                wins += 1
-        vals[k] = wins / len(pool)
+            # ONE graded rollout yields both metrics: the graded reward is
+            # the level swing, and its sign is the round outcome.
+            r = dec._run_one_simulation(view, play, None, sampled=s)
+            total += r
+            wins += 1 if r > 0 else 0
+        vals[k] = total / len(pool)          # expected level swing in [-1, 1]
+        wrs[k] = wins / len(pool)            # P(win the round)
     best = max(vals.values()) if vals else None
+    best_wr = max(wrs.values()) if wrs else None
     return {
         "index": pos["index"],
         "choices": choices,
         "values": vals,
+        "win_rates": wrs,
         "best_value": best,
+        "best_win_rate": best_wr,
         "n_plays_evaluated": len(vals),
         "elapsed_s": time.time() - t0,
     }
@@ -251,41 +261,53 @@ def _paired_bootstrap(a, b, reps=4000, seed=11):
             means[int(0.975 * reps) - 1])
 
 
-def aggregate(per_point, baseline="blind"):
+def aggregate(per_point, baseline="mc-binary"):
+    """Dual metrics: expected level swing (what graded optimizes) and
+    P(win the round) (what binary optimizes). Both come from the same
+    shared-pool rollouts, so they stay paired."""
     labels = [l for l, _ in _deciders()]
     out = {}
     for label in labels:
-        vals, regs = [], []
+        vals, regs, wrs, wregs = [], [], [], []
         for pp in per_point:
             k = pp["choices"].get(label)
             v = pp["values"].get(k)
-            if v is None:
+            w = pp["win_rates"].get(k)
+            if v is None or w is None:
                 continue
             vals.append(v)
+            wrs.append(w)
             if pp["best_value"] is not None:
                 regs.append(pp["best_value"] - v)
+            if pp["best_win_rate"] is not None:
+                wregs.append(pp["best_win_rate"] - w)
         n = len(vals)
         out[label] = {
             "n": n,
             "mean_value": sum(vals) / n if n else None,
-            "mean_regret": sum(regs) / len(regs) if regs else None,
-            "values": vals, "regrets": regs,
+            "mean_value_regret": sum(regs) / len(regs) if regs else None,
+            "mean_win_rate": sum(wrs) / n if n else None,
+            "mean_win_regret": sum(wregs) / len(wregs) if wregs else None,
+            "values": vals, "regrets": regs, "wins": wrs, "win_regrets": wregs,
         }
-        print(f"{label:14s} n={n:3d} mean_value={out[label]['mean_value']:.3f} "
-              f"mean_regret={out[label]['mean_regret']:.3f}", flush=True)
+        o = out[label]
+        print(f"{label:14s} n={n:3d} level_swing={o['mean_value']:+.4f} "
+              f"(regret {o['mean_value_regret']:.4f}) | win_rate="
+              f"{o['mean_win_rate']:.4f} (regret {o['mean_win_regret']:.4f})",
+              flush=True)
 
     base = out.get(baseline)
-    print(f"\n=== paired vs {baseline} (positive = better than baseline) ===")
+    print(f"\n=== paired vs {baseline} (positive = better) ===")
     if base and base["n"]:
         for label, r in out.items():
             if label == baseline or not r["n"] or r["n"] != base["n"]:
                 continue
             dv = _paired_bootstrap(r["values"], base["values"])
-            dr = _paired_bootstrap(r["regrets"], base["regrets"])
+            dw = _paired_bootstrap(r["wins"], base["wins"])
             if dv:
-                print(f"{label:14s} value delta {dv[0]:+.4f} "
-                      f"[{dv[1]:+.4f}, {dv[2]:+.4f}]  |  regret delta "
-                      f"{dr[0]:+.4f} [{dr[1]:+.4f}, {dr[2]:+.4f}]")
+                print(f"{label:14s} level_swing {dv[0]:+.4f} "
+                      f"[{dv[1]:+.4f}, {dv[2]:+.4f}]  |  win_rate "
+                      f"{dw[0]:+.4f} [{dw[1]:+.4f}, {dw[2]:+.4f}]")
     return out
 
 
