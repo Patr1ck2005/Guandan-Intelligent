@@ -51,6 +51,53 @@ class Weights:
     control_preservation: float = 1.0
     pass_threshold: float = 0.0
     sim_pass_prob: float = 0.15   # rollout diversity knob (mechanism)
+    # Cooperative exit (0 = off, the historic behaviour). The round is decided
+    # by who gets a player out FIRST, and pays 3 levels for 双上 - neither of
+    # which the win/loss objective can see (measured: we convert 1.4% of
+    # rounds into 双上 against the bot's 30.4%). This term adds two rules that
+    # use only PUBLIC hand sizes: do not overcall a partner who is nearly out,
+    # and when leading with such a partner, lead low so they can take over.
+    partner_exit: float = 0.0
+
+
+# "Nearly out" hand size for the cooperative-exit term.
+COOP_SHORT = 3
+
+
+def _coop_delta(candidate: Combo, context: dict, pid: int) -> float:
+    """Dimensionless cooperative-exit delta, scaled by ``partner_exit``.
+
+    Public information only: hand SIZES, who leads the trick, whose turn it
+    is. Nothing here reads an opponent's or the partner's actual cards.
+    """
+    partner = (pid + 2) % 4
+    p_size = context.get("partner_size")
+    partner_winning = context.get("last_played_player") == partner
+    delta = 0.0
+    if p_size is not None:
+        urgency = COOP_SHORT + 1 - p_size      # 1..4 as the partner empties
+        if urgency > 0:
+            if partner_winning:
+                # Playing now over-calls the partner: the shorter they are,
+                # the more it costs (they were about to lead and dump).
+                delta -= float(urgency)
+            elif context.get("is_lead"):
+                # Feed them: a low, small lead is the one they can most
+                # likely beat, so prefer it over burning high cards or a
+                # bomb on our own lead.
+                if not candidate.is_bomb and candidate.length <= 2:
+                    rank = float(getattr(candidate.main_rank, "value", 0))
+                    delta += urgency * (1.0 - min(1.0, rank / 14.0))
+                else:
+                    delta -= 0.5 * float(urgency)
+    # Independent of the partner: an opponent who is nearly out must not be
+    # handed the lead, so prefer any play over a pass. (This must sit outside
+    # the partner gate - nesting it there made the rule dead whenever the
+    # partner was not also short, which a test caught.)
+    opp = context.get("opp_min_size")
+    if opp is not None and opp <= COOP_SHORT and not partner_winning:
+        delta += 0.5 * float(COOP_SHORT + 1 - opp)
+    return delta
 
 
 DEFAULT_WEIGHTS = Weights()
@@ -212,6 +259,9 @@ def score_terms(candidate: Combo, *, pid: int, hand_before: tuple,
             candidate, table_combo, last_played_player, pid, level, context)
         terms["control"] = weights.control_preservation * control_structure(
             candidate, table_combo, level)
+        if weights.partner_exit and context:
+            terms["coop"] = weights.partner_exit * _coop_delta(candidate,
+                                                              context, pid)
     else:  # informed
         terms["bomb"] = weights.bomb_discipline * bomb_structure(
             candidate, table_combo, hand_before, level, perspective,

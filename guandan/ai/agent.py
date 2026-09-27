@@ -430,6 +430,7 @@ class HeuristicAgent(BaseAgent):
             control_preservation=params.control_preservation,
             pass_threshold=params.pass_threshold,
             sim_pass_prob=params.sim_pass_prob,
+            partner_exit=getattr(params, "partner_exit", 0.0),
         )
 
     def _weights(self) -> Weights:
@@ -476,6 +477,13 @@ class HeuristicAgent(BaseAgent):
             "last_played_player": table.last_played_player,
             "teammate_passed": teammate_passed,
             "finished_positions": view.finished_positions,
+            # Public sizes for the cooperative-exit term (no hidden info).
+            "my_size": len(hand),
+            "partner_size": view.opponent_hand_size(teammate),
+            "opp_min_size": min((view.opponent_hand_size(p)
+                                 for p in view.active_players
+                                 if p != pid and p != teammate), default=None),
+            "is_lead": bool(table.is_empty or table.last_played_player == pid),
         }
         # Tracker-driven covering: when NO active opponent plausibly holds
         # a bomb, covering the trick is low-risk (public-info opponent

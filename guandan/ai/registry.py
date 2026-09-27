@@ -32,6 +32,12 @@ for k, v in DEFA.to_dict().items():
     if k.startswith("log_"):
         continue
     _builder.param(_blind, k, "float", v, label=k, step=0.5)
+# Teaching hint for the cooperative-exit knob (the only AIParams field that
+# is a MECHANISM rather than a weight on an existing term).
+_builder.param(_blind, "partner_exit", "float", 0.0, label="协作出局(喂牌)",
+               step=0.5,
+               hint="只用公开手牌数：不压即将出完的队友、领出时喂低牌。"
+                    "0=关闭(历史行为)。实测动机：双上率 1.4% vs 对手 30.4%")
 
 _mc = _builder.model("decider", "mc", "MC 蒙特卡洛",
     description="CRN公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审", is_mc=True)

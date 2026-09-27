@@ -68,6 +68,14 @@ class BlindScorer(TestableModel):
             "teammate_passed": teammate_passed,
             "finished_positions": view.finished_positions,
             "level": level,
+            # Public sizes for the cooperative-exit term (no hidden info),
+            # kept identical to the agent's context so both paths agree.
+            "my_size": len(hand),
+            "partner_size": view.opponent_hand_size(teammate),
+            "opp_min_size": min((view.opponent_hand_size(p)
+                                 for p in view.active_players
+                                 if p != pid and p != teammate), default=None),
+            "is_lead": bool(table.is_empty or table.last_played_player == pid),
         }
 
         results = []

@@ -32,6 +32,12 @@ class AIParams:
     # effective pass probability below threshold is 1 - sim_pass_prob)
     sim_pass_prob: float = 0.15
 
+    # Cooperative exit (0 = off): weight of the public-information term that
+    # stops us overcalling a partner who is nearly out and prefers feeding
+    # them a low lead. The round pays 3 levels for 双上, which a win/loss
+    # objective cannot see (see docs/RESEARCH_NOTES.md section 13).
+    partner_exit: float = 0.0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True
