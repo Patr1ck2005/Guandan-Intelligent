@@ -12,10 +12,30 @@ Constraints:
 from __future__ import annotations
 
 from collections import Counter
+from functools import lru_cache
 from typing import List, Optional, Tuple
 
 from .card import Card, Rank, Suit, effective_rank
 from .combo import Combo, ComboType
+
+# parse() is a pure function of (level, the set of cards): the same card set
+# always resolves to the same combo. Profiling MCDecider's hot path found
+# 489k parse calls costing 13.9s per 20 decisions (RESEARCH_NOTES 26), so the
+# result is memoised. The cached Combo holds the Card objects of whichever
+# call filled the entry first; that is safe because Card and Combo are frozen
+# value objects and every consumer matches cards by id (see apply_play).
+_PARSE_CACHE_SIZE = 200_000
+
+
+@lru_cache(maxsize=_PARSE_CACHE_SIZE)
+def _parse_key(level: int, key: Tuple[int, ...]) -> Optional[Combo]:
+    parser = _parser_for(level)
+    return parser._parse_uncached([Card.from_id(i) for i in key])
+
+
+@lru_cache(maxsize=64)
+def _parser_for(level: int) -> "ComboParser":
+    return ComboParser(level)
 
 
 class ComboParser:
@@ -23,9 +43,25 @@ class ComboParser:
 
     def __init__(self, level: int):
         self.level = level
+        # Bound per instance as well, so the cache attribute is available even
+        # if a caller reaches for it.
+        self._cache = _parse_key
 
     def parse(self, cards: List[Card]) -> Optional[Combo]:
         """Return the resolved Combo, or None if cards don't form a valid combo."""
+        if not cards:
+            return None
+        import os
+        if os.environ.get("GD_NOCACHE_PARSE"):
+            return self._parse_uncached(cards)
+        # ORDER-PRESERVING key. An id-sorted key was tried first and the
+        # golden decision trace caught it immediately: parse() resolves wild
+        # cards against the order it is given, so a cache entry filled from
+        # sorted cards can return a different combo for the same card set.
+        return _parse_key(self.level, tuple(c.id for c in cards))
+
+    def _parse_uncached(self, cards: List[Card]) -> Optional[Combo]:
+        """The original implementation (see parse())."""
         if not cards:
             return None
 

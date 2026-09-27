@@ -7,6 +7,7 @@ and fast targeted methods (for agent play).
 from __future__ import annotations
 
 import random
+from functools import lru_cache
 from itertools import combinations
 from typing import Dict, List, Optional, Tuple
 
@@ -15,6 +16,13 @@ from .combo import Combo, ComboType
 from .combo_parser import ComboParser
 from .combo_compare import can_beat
 from .constants import STRAIGHT_LEN
+
+
+@lru_cache(maxsize=200_000)
+def _pick_response_cached(hand: Tuple[Card, ...], level: int,
+                          table_combo: Combo) -> Optional[Combo]:
+    """Pure-function cache behind ComboFinder.pick_response."""
+    return ComboFinder(hand, level)._pick_response_uncached(table_combo)
 
 
 class ComboFinder:
@@ -96,7 +104,21 @@ class ComboFinder:
 
     def pick_response(self, table_combo: Combo) -> Optional[Combo]:
         """Pick a response that beats the table combo.
-        Uses targeted search instead of full enumeration."""
+
+        Memoised on (hand, level, combo): profiling put 503k calls / 16.2s per
+        20 MC decisions on this function (RESEARCH_NOTES 26), and it is a pure
+        function of the finder's hand and the combo. Both arguments are
+        hashable value objects (frozen Card/Combo), so the key preserves the
+        hand's order and no object is rebuilt. The golden decision trace
+        (tools/golden_mc_trace.py) verifies behaviour is unchanged.
+        """
+        import os
+        if os.environ.get("GD_NOCACHE_PICK"):
+            return self._pick_response_uncached(table_combo)
+        return _pick_response_cached(self.hand, self.level, table_combo)
+
+    def _pick_response_uncached(self, table_combo: Combo) -> Optional[Combo]:
+        """The original targeted search (see pick_response)."""
         ct = table_combo.combo_type
 
         if ct == ComboType.SINGLE:

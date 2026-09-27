@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import random
 import time
+from functools import lru_cache
 from typing import List, Optional, Tuple
 
 from ..card import Card, Rank, effective_rank
@@ -279,8 +280,40 @@ def _find_straight_flush_leads(hand: Tuple[Card, ...], parser: ComboParser,
     return [best] if best else []
 
 
+@lru_cache(maxsize=50_000)
+def _leads_cached(level: int, key: Tuple[int, ...], lead_space: int):
+    """Order-preserving cache for _generate_lead_candidates_uncached.
+
+    The key keeps the hand's card ORDER: candidate selection depends on it
+    (ties among equal ranks are resolved in hand order), so an id-sorted key
+    could pick a different straight and silently change play. Profiling found
+    17k calls costing 14.5s per 20 MC decisions (RESEARCH_NOTES 26).
+    """
+    hand = tuple(Card.from_id(i) for i in key)
+    return tuple(_generate_lead_candidates_uncached(ComboFinder(hand, level),
+                                                    hand, lead_space))
+
+
 def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...],
                               lead_space: int = 0) -> List[Combo]:
+    """Cached wrapper; see _generate_lead_candidates_uncached for the rules.
+
+    A cached Combo may hold Card objects from an earlier, equal hand. That is
+    safe here: Card and Combo are frozen value objects and every consumer
+    matches cards by id (apply_play, choose_play, the validators). The golden
+    decision trace (tools/golden_mc_trace.py) is the evidence that behaviour
+    is unchanged.
+    """
+    import os
+    if os.environ.get("GD_NOCACHE_LEADS"):
+        return _generate_lead_candidates_uncached(finder, hand, lead_space)
+    return list(_leads_cached(finder.level, tuple(c.id for c in hand),
+                              int(lead_space or 0)))
+
+
+def _generate_lead_candidates_uncached(finder: ComboFinder,
+                                       hand: Tuple[Card, ...],
+                                       lead_space: int = 0) -> List[Combo]:
     """Generate a diverse set of lead candidates WITHOUT calling find_all().
 
     ``lead_space`` = 0 keeps the historic caps, which are narrow: only the

@@ -6,6 +6,7 @@ Used by the heuristic agent to pick the best play.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 from ..card import Card, Rank
@@ -98,13 +99,26 @@ def _estimate_completeness(hand: Tuple[Card, ...], level: int) -> float:
     return covered / total if total > 0 else 0.0
 
 
+@lru_cache(maxsize=100_000)
+def _estimate_rounds_cached(hand: Tuple[Card, ...], level: int) -> int:
+    return _estimate_rounds_uncached(hand, level)
+
+
 def estimate_rounds(hand: Tuple[Card, ...], level: int) -> int:
     """Estimate minimum rounds needed to empty this hand.
 
-    Bombs cost 0 rounds (playable over anything).
-    All other combos cost 1 round each.
-    Uses a FAST greedy approach without find_all().
+    Memoised: a pure function of (hand, level), and profiling MCDecider's hot
+    path found it costing 6.0s per 20 decisions (RESEARCH_NOTES 26). The
+    tuple() call makes list callers hashable without changing semantics.
     """
+    import os
+    if os.environ.get("GD_NOCACHE_ROUNDS"):
+        return _estimate_rounds_uncached(tuple(hand), level)
+    return _estimate_rounds_cached(tuple(hand), level)
+
+
+def _estimate_rounds_uncached(hand: Tuple[Card, ...], level: int) -> int:
+    """The original greedy implementation (see estimate_rounds)."""
     from ..combo_parser import ComboParser
     parser = ComboParser(level)
     remaining = list(hand)
