@@ -26,7 +26,9 @@ guandan/                     引擎（规则正确性基座，不随算法改动
 
 guandan/ai/
   sim_core.py        ★ 唯一 rollout：determinize / apply_action / playout
-  unified_scorer.py  ★ 唯一打分公式 + Weights(6) + 固定子结构
+  unified_scorer.py  ★ 唯一打分公式 + Weights(6+1) + 固定子结构
+                     （第 7 个旋钮 partner_exit 是**协作机制**开关，默认 0=关闭；
+                       实测不跨对手通用，见 RESEARCH_NOTES §15）
   params.py          AIParams = Weights 字段 + 机制/日志开关
   mc_decider.py      旗舰：CRN 配对比胜率（委托 sim_core）
   ismcts.py          变体：1 层 UCB（委托 sim_core；负结果见 module doc）

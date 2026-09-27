@@ -98,7 +98,7 @@ score = W.tempo × 轮次节省(精确计数)
   },
   blind: {
     name: 'Blind 盲评',
-    desc: '统一公式 blind 视野：estimate_rounds 节奏估计 + 公共信息团队/控制结构，6 旋钮。',
+    desc: '统一公式 blind 视野：estimate_rounds 节奏估计 + 公共信息团队/控制结构，6 旋钮（+1 协作机制旋钮）。',
     flow: `统一打分公式（ai/unified_scorer.py）：
 score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
       + W.bomb × 炸弹结构(首发-5 / 浪费-4 / 炸对炸+2)
@@ -112,6 +112,10 @@ score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
       {key:'control_preservation', label:'控制牌保护', type:'float', dflt:1.0, step:0.5},
       {key:'pass_threshold', label:'过牌阈值', type:'float', dflt:0.0, step:0.5},
       {key:'sim_pass_prob', label:'模拟过牌机制', type:'float', dflt:0.15, step:0.05},
+      {key:'partner_exit', label:'协作出局(喂牌)', type:'float', dflt:0.0, step:0.5,
+       hint:'只用公开手牌数：不压即将出完的队友、领出时喂低牌、对手将出完时保牌权。'
+           +'实测：对 fin-njupt 每局多赢 0.63 等级(显著)，但对 fin-caiji 双上率显著下降'
+           +'(0.82→0.55) —— 不通用，故默认 0=关闭'},
     ]
   },
   mc: {
