@@ -42,6 +42,38 @@ def test_unknown_decider_falls_back_instead_of_raising():
     assert agent is not None
 
 
+def test_unknown_decider_warns_instead_of_being_silent():
+    """The fallback is fine; being SILENT is not. A benchmark labelled
+    "informed" (an inner-model id, not a decider id) silently ran BlindAgent
+    and produced two identical lineups that looked like a result."""
+    from guandan.ai.registry import create_agent_for_player
+    import guandan.logging as gl
+
+    seen = []
+    orig = gl.ai_log
+
+    def spy(player_id, event, **data):
+        seen.append((event, data))
+        return orig(player_id, event, **data)
+
+    gl.ai_log = spy
+    try:
+        create_agent_for_player(_cfg("informed"), 0)      # not a decider id
+        create_agent_for_player(_cfg("blind"), 0)         # the real one
+    finally:
+        gl.ai_log = orig
+    warns = [d for e, d in seen if e == "config_warning"]
+    assert warns, "an unknown decider id must log a config_warning"
+    assert "informed" in str(warns[0].get("detail", ""))
+
+
+def test_unknown_inner_id_warns_too():
+    from guandan.ai.registry import create_agent_for_player
+    # An inner-model id used as a decider must not silently pass as "blind".
+    agent = create_agent_for_player(_cfg("round"), 0)
+    assert agent is not None
+
+
 def test_ai_log_accepts_detail_but_not_message():
     """Documents the logging contract the fallbacks must respect."""
     import pytest

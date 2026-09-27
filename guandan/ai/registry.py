@@ -341,6 +341,14 @@ def create_agent_for_player(config: dict, player_id: int):
         return DanLMBotAgent(bot=bot_id,
                              fallback=str(params.get("fallback") or "safe"))
     else:
+        # Unknown decider id: keep the game playable, but SAY SO. This silent
+        # fallback already cost real time — a benchmark labelled "informed"
+        # (which is an inner-model id, not a decider id) ran BlindAgent, so two
+        # lineups produced bit-identical results and it looked like a finding.
+        if decider_id not in ("blind",):
+            from ..logging import ai_log
+            ai_log(player_id, "config_warning",
+                   detail=f"unknown decider {decider_id!r}, using blind")
         return _make_inner_agent("blind", params)
 
 
