@@ -50,7 +50,8 @@ from guandan.game_state import GameState
 from guandan.rules import RulesEngine
 from guandan.state_utils import clone_state, apply_play
 from guandan.ai.agent import _generate_lead_candidates, _enumerate_responses
-from guandan.ai.sim_core import playout, round_reward
+from guandan.ai.sim_core import (playout, round_reward,
+                                 graded_reward)
 from guandan.ai.player_view import PlayerView
 from guandan.eval.selfplay import build_player_agent
 
@@ -63,16 +64,29 @@ def _bot_agent(seat):
     return build_player_agent({"id": "danlm-bot", "bot": BOT})
 
 
-def _harvest(seed, mode="response"):
+def _harvest(seed, mode="response", max_total=None, full=False):
     """Snapshot a mid-game decision for seat 0.
 
     mode="response": seat 1 leads, seats 2 and 3 pass, seat 0 must respond.
     mode="lead": a few plies are driven with the cheap blind policy until
     seat 0 leads an empty trick with a reduced hand (a realistic mid-game
     lead, unlike the trivial first lead of a round).
+
+    ``max_total`` overrides how far the lead-mode drive goes before the
+    snapshot: the default keeps ~10 cards per player, while a larger value
+    captures the EARLY game where the legal lead space is far bigger.
     """
     rng = random.Random(seed)
     hands = Deck.deal(Deck.shuffle(Deck.create(), rng=rng))
+    if full:
+        # A GENUINE round start (27 cards each). Every decision benchmark in
+        # this project truncated hands to KEEP=14 and marked the rest as
+        # already played, i.e. it measured a SHORT mid-game round - exactly
+        # the regime where an opening deficit cannot show up (section 21).
+        # This mode lets the instruments sample the full-hand opening too.
+        return GameState(level=2, round_number=1,
+                         hands=tuple(tuple(h) for h in hands),
+                         current_player=0, trick_number=1)
     kept = tuple(tuple(h[:KEEP]) for h in hands)
     st = GameState(level=2, round_number=1, hands=kept, current_player=1,
                    trick_number=1)
@@ -84,13 +98,14 @@ def _harvest(seed, mode="response"):
         from guandan.state_utils import next_active_player
         blind = BlindAgent()
         st.current_player = 0
+        limit = max_total if max_total is not None else 4 * (KEEP - 4)
         for _ in range(400):
             if is_terminal(st):
                 return None
             if trick_complete(st):
                 new_trick(st)
             if (st.table.is_empty and st.current_player == 0
-                    and sum(len(h) for h in st.hands) <= 4 * (KEEP - 4)):
+                    and sum(len(h) for h in st.hands) <= limit):
                 return st
             actor = next_active_player(st, st.current_player)
             play = blind.choose_play(PlayerView(st, actor)) or []
@@ -146,8 +161,17 @@ def _candidates(st):
     return uniq
 
 
-def _value_after(st, cand):
-    """External score: play the rest of the ROUND with the bot on all seats."""
+def _value_after(st, cand, metric="win"):
+    """External score: play the rest of the ROUND with the bot on all seats.
+
+    metric="win"   -> 1.0/0.0 (did our team win the round)
+    metric="level" -> the LEVEL PAYOFF (+-level_change/3): 双上 +1, 一三 +2/3,
+                      一末 +1/3. Lead positions were not discriminative under
+                      the binary metric (section 10: 38 of 43 positions gave
+                      every decider the same value), and the round payoff is
+                      the thing the game actually pays, so this adds the
+                      resolution the binary metric lacks.
+    """
     sim = clone_state(st)
     if cand is None:
         sim.table.record_pass(0)
@@ -159,11 +183,14 @@ def _value_after(st, cand):
     def policy(state, actor):
         return bots[actor].choose_play(PlayerView(state, actor))
 
+    if metric == "level":
+        return playout(sim, policy, 0, rules_for=RulesEngine,
+                       reward_fn=graded_reward)
     return playout(sim, policy, 0, rules_for=RulesEngine,
                    reward_fn=round_reward)
 
 
-def eval_point(seed, names, mode="response"):
+def eval_point(seed, names, mode="response", metric="win"):
     # Factories contain lambdas and cannot cross a process boundary, so the
     # worker rebuilds them from plain names (module-level function = picklable).
     deciders = [d for d in _deciders() if d[0] in names]
@@ -173,7 +200,7 @@ def eval_point(seed, names, mode="response"):
     cands = _candidates(st)
     if len(cands) < 2:
         return None
-    values = [_value_after(st, c) for c in cands]
+    values = [_value_after(st, c, metric) for c in cands]
     best = max(values)
     rows = {}
     for name, factory in deciders:
@@ -217,13 +244,15 @@ def main() -> None:
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 8
     base = int(sys.argv[3]) if len(sys.argv) > 3 else 5000
     mode = sys.argv[4] if len(sys.argv) > 4 else "response"
+    metric = sys.argv[5] if len(sys.argv) > 5 else "win"
 
     deciders = _deciders()
     names = [n for n, _ in deciders]
     import concurrent.futures as cf
     points = []
     with cf.ProcessPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(eval_point, base + i, names, mode) for i in range(n)]
+        futs = [ex.submit(eval_point, base + i, names, mode, metric)
+                for i in range(n)]
         for f in futs:
             r = f.result()
             if r:
