@@ -86,11 +86,25 @@ class Weights:
     # This protects the STRUCTURAL FRAME of the hand, which the control term
     # does not cover (it protects Jokers/level cards only).
     structure_guard: float = 0.0
+    # Opening small-lead preference (0 = off). Measured on 40 genuine
+    # full-hand opening leads (section 24): the candidate with the highest
+    # external value is a SINGLE in 62% of positions and a PAIR in 25%, while
+    # our policy and the bot both open with TRIPLE_PAIR / CONSECUTIVE_PAIRS /
+    # STRAIGHT. Section 18 tested a length penalty and it hurt, but that test
+    # ran on 14-card truncated states - the structural blind spot - so the
+    # opening regime is re-tested here, gated to hands of OPENING_MIN_CARDS+
+    # cards.
+    opening_small_lead: float = 0.0
 
 
 # A hand at least this large counts as "opening" for the structure guard.
 # 27 cards is the full hand; the guard stays on while the frame still matters.
 OPENING_MIN_CARDS = 18
+# The small-lead preference is narrowed to the ROUND'S FIRST LEAD or two.
+# The drift sweep showed the un-narrowed version repairing the first four
+# decisions (k=4: -0.262 -> -0.119) and then giving the gain back by k=32
+# (-0.286 -> -0.414), i.e. the bonus was over-applied deeper into the round.
+SMALL_LEAD_MIN_CARDS = 26
 
 
 # Scale of the lead-length penalty experiment (kept out of the class so the
@@ -303,6 +317,12 @@ def score_terms(candidate: Combo, *, pid: int, hand_before: tuple,
         if weights.lead_len_penalty and context.get("is_lead"):
             terms["lead_len"] = (-weights.lead_len_penalty * LEAD_LEN_UNIT
                                  * max(0, candidate.length - 1))
+        if (weights.opening_small_lead
+                and context.get("is_lead")
+                and len(hand_before) >= SMALL_LEAD_MIN_CARDS
+                and not candidate.is_bomb
+                and candidate.length <= 2):
+            terms["opening_lead"] = weights.opening_small_lead
         if (weights.structure_guard
                 and len(hand_before) >= OPENING_MIN_CARDS):
             from .hand_plan import broken_structures, plan_hand

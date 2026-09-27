@@ -1,0 +1,19 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "mc8-inf-2s": {
+  "id": "mc",
+  "num_samples": 8,
+  "time_limit_ms": 2000,
+  "inner": "informed",
+  "enumerator": "top_n"
+ },
+ "mc8-blind-2s": {
+  "id": "mc",
+  "num_samples": 8,
+  "time_limit_ms": 2000,
+  "inner": "blind",
+  "enumerator": "top_n"
+ }
+}

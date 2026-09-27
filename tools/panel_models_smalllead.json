@@ -1,0 +1,13 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "blind-sl2": {
+  "id": "blind",
+  "opening_small_lead": 2
+ },
+ "blind-sl5": {
+  "id": "blind",
+  "opening_small_lead": 5
+ }
+}

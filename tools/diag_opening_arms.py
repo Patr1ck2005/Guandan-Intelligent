@@ -48,7 +48,11 @@ SAMPLE_GRID = (8,)
 # externally-best opening lead inside the blind pre-score order is only 50% at
 # the default top-5 (section 23), 75% at top-12 - so ~24% of the opening
 # headroom is discarded before any rollout happens.
-TOP_N_GRID = (5, 12, 31)
+TOP_N_GRID = (5,)
+# Opening small-lead preference (section 24): the externally-best opening lead
+# is a SINGLE in 62% of positions and a PAIR in 25%, while our policy and the
+# bot both open with big structures.
+SMALL_LEAD_GRID = (0, 2, 5)
 
 
 def _legal_combo(st, cards):
@@ -101,6 +105,13 @@ def eval_point(args):
         arms[f"mc-i8-tn{tn}"] = build_player_agent({
             "id": "mc", "num_samples": 8, "time_limit_ms": 10000,
             "top_n": tn, "inner": "informed", "enumerator": "top_n"})
+    # Opening small-lead preference (section 24): the externally-best opening
+    # lead is a single/pair in 87% of sampled positions while our policy opens
+    # with big structures. Section 18's length penalty was tested on 14-card
+    # states, so the full-hand opening regime is new ground.
+    for w in SMALL_LEAD_GRID:
+        arms[f"blind-sl{w}"] = build_player_agent(
+            {"id": "blind", "opening_small_lead": w})
     row = {"seed": seed, "n": len(cands), "median": med, "max": vals[0],
            "mean": sum(vals) / len(vals)}
     for name, agent in arms.items():
@@ -151,6 +162,8 @@ def main() -> None:
         ordered += [f"mc-inf-{s}", f"mc-blind-{s}"]
     for tn in TOP_N_GRID:
         ordered.append(f"mc-i8-tn{tn}")
+    for w in SMALL_LEAD_GRID:
+        ordered.append(f"blind-sl{w}")
     for arm in ordered:
         vs = [r[arm] for r in rows if r.get(arm) is not None]
         rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]

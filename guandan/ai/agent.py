@@ -453,6 +453,7 @@ class HeuristicAgent(BaseAgent):
             lead_len_penalty=getattr(params, "lead_len_penalty", 0.0),
             lead_space=getattr(params, "lead_space", 0),
             structure_guard=getattr(params, "structure_guard", 0.0),
+            opening_small_lead=getattr(params, "opening_small_lead", 0.0),
         )
 
     def _weights(self) -> Weights:

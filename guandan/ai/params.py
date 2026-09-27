@@ -66,6 +66,12 @@ class AIParams:
     # decisions); the tempo term cannot see it.
     structure_guard: float = 0.0
 
+    # Opening small-lead preference (0 = off): bonus for a single/pair lead
+    # while holding a full hand (>= OPENING_MIN_CARDS). Measured motivation in
+    # RESEARCH_NOTES 24: the externally-best opening lead is a single or a pair
+    # in 87% of sampled positions, while our policy opens with big structures.
+    opening_small_lead: float = 0.0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True
