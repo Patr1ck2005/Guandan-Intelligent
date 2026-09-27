@@ -78,6 +78,19 @@ class Weights:
     # positions had a strictly better lead we could not even propose
     # (section 19). Positive values raise those caps.
     lead_space: int = 0
+    # Structure guard (0 = off): penalty per planned structure PARTIALLY
+    # consumed while holding a full hand. Section 21 localised the entire
+    # match deficit to the opening (56% of the damage happens within our first
+    # four decisions of a round) and the tempo term cannot see it - it only
+    # compares hand counts, which barely differ between very different plays.
+    # This protects the STRUCTURAL FRAME of the hand, which the control term
+    # does not cover (it protects Jokers/level cards only).
+    structure_guard: float = 0.0
+
+
+# A hand at least this large counts as "opening" for the structure guard.
+# 27 cards is the full hand; the guard stays on while the frame still matters.
+OPENING_MIN_CARDS = 18
 
 
 # Scale of the lead-length penalty experiment (kept out of the class so the
@@ -290,6 +303,13 @@ def score_terms(candidate: Combo, *, pid: int, hand_before: tuple,
         if weights.lead_len_penalty and context.get("is_lead"):
             terms["lead_len"] = (-weights.lead_len_penalty * LEAD_LEN_UNIT
                                  * max(0, candidate.length - 1))
+        if (weights.structure_guard
+                and len(hand_before) >= OPENING_MIN_CARDS):
+            from .hand_plan import broken_structures, plan_hand
+            plan = plan_hand(tuple(hand_before), level)
+            breaks = broken_structures(candidate, plan)
+            if breaks:
+                terms["structure"] = -weights.structure_guard * breaks
     else:  # informed
         terms["bomb"] = weights.bomb_discipline * bomb_structure(
             candidate, table_combo, hand_before, level, perspective,

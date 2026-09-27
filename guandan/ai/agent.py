@@ -452,6 +452,7 @@ class HeuristicAgent(BaseAgent):
             coop_veto=getattr(params, "coop_veto", 0.0),
             lead_len_penalty=getattr(params, "lead_len_penalty", 0.0),
             lead_space=getattr(params, "lead_space", 0),
+            structure_guard=getattr(params, "structure_guard", 0.0),
         )
 
     def _weights(self) -> Weights:

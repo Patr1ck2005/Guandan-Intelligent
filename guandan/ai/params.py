@@ -60,6 +60,12 @@ class AIParams:
     # positions the better lead was outside it (RESEARCH_NOTES 19).
     lead_space: int = 0
 
+    # Structure guard (0 = off): penalty per planned structure partially
+    # consumed while opening a full hand. Targets the deficit localised in
+    # section 21 (56% of a round's damage happens in our first four
+    # decisions); the tempo term cannot see it.
+    structure_guard: float = 0.0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True

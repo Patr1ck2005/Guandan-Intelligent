@@ -50,7 +50,22 @@ from tools.bench_response_external import _harvest, _bot_agent
 KS = (0, 1, 2, 4, 8, 16, 32, 999)   # 999 = our policy plays every decision
 
 
-def _value(st, ours_kind, k, bot_id):
+def _ours_profile(spec):
+    """Our arm's policy: a name, or @file with a full profile JSON."""
+    if not spec:
+        return {"id": "blind"}
+    if spec.startswith("@"):
+        import json
+        with open(spec[1:], encoding="utf-8") as f:
+            return json.load(f)
+    if "=" in spec:
+        import json
+        name, _, js = spec.partition("=")
+        return {"id": name, **json.loads(js)}
+    return {"id": spec}
+
+
+def _value(st, ours_kind, k, bot_id, ours_profile=None):
     """Play the round: `ours_kind` for our first k decisions, bot elsewhere.
 
     NOTE: playout MUTATES the state it is given, so every call must start from
@@ -64,7 +79,8 @@ def _value(st, ours_kind, k, bot_id):
     bots = {p: _bot_agent(p) for p in range(4)}
     ours = {}
     if ours_kind == "ours":
-        ours = {p: build_player_agent({"id": "blind"}) for p in (0, 2)}
+        prof = ours_profile or {"id": "blind"}
+        ours = {p: build_player_agent(prof) for p in (0, 2)}
     elif ours_kind == "random":
         ours = {p: build_player_agent({"id": "random"}) for p in (0, 2)}
     counter = {"k": 0}
@@ -82,14 +98,14 @@ def _value(st, ours_kind, k, bot_id):
 
 
 def eval_point(args):
-    seed, mode, bot_id, full = args
+    seed, mode, bot_id, full, ours_profile = args
     st = _harvest(seed, mode, None, full)
     if st is None:
         return None
     row = {"seed": seed, "bot": bot_id}
     for kind in ("ours", "random"):
         for k in KS:
-            row[f"{kind}_{k}"] = _value(st, kind, k, bot_id)
+            row[f"{kind}_{k}"] = _value(st, kind, k, bot_id, ours_profile)
     return row
 
 
@@ -104,9 +120,12 @@ def main() -> None:
     # ignored the flag (a shell patch that never applied), and the resulting
     # "we are even in a single round" reading was an artifact of that.
     full = len(sys.argv) > 5 and sys.argv[5] == "full"
+    ours_profile = _ours_profile(sys.argv[6] if len(sys.argv) > 6 else "")
+    print(f"our arm: {ours_profile}")
     rows = []
     with cf.ProcessPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(eval_point, (8000 + i, mode, bot_id, full))
+        futs = [ex.submit(eval_point, (8000 + i, mode, bot_id, full,
+                                      ours_profile))
                 for i in range(n)]
         for f in futs:
             r = f.result()

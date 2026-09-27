@@ -1,0 +1,141 @@
+"""Which evaluator captures the opening-lead headroom?
+
+Measured (section 22): at opening leads the candidate set spreads over ~1
+level (mean -0.17, best +0.86), a random pick from the set scores -0.17, our
+scorer's pick only +0.084 above that, and the bot's +0.117. Both policies are
+close to random here while the available headroom is ~0.9 levels - so the
+opening lead is the highest-value decision in the game and almost nobody is
+capturing it.
+
+This runs several evaluators over the SAME opening positions and values each
+choice with the external yardstick, so the arms can be compared by rank inside
+their own candidate set. The candidate set is identical for every arm (the
+lead generator with a widened space), so the comparison is apples to apples.
+
+Arms: our heuristic (blind), the vendored bot, MCDecider with an INFORMED
+rollout, MCDecider with a PUBLIC-INFORMATION (blind) rollout, and a random
+pick as the floor.
+
+Usage:
+    python tools/diag_opening_arms.py [positions] [workers] [samples]
+"""
+
+from __future__ import annotations
+
+import concurrent.futures as cf
+import json
+import os
+import random
+import sys
+import time
+
+sys.path.insert(0, ".")
+
+import logging
+logging.disable(logging.CRITICAL)
+
+from tools.bench_response_external import _bot_agent, _harvest, _value_after
+from guandan.ai.player_view import PlayerView
+from guandan.eval.selfplay import build_player_agent
+from guandan.ai.agent import _generate_lead_candidates
+from guandan.combo_finder import ComboFinder
+from guandan.rules import RulesEngine
+
+
+def _legal_combo(st, cards):
+    if not cards:
+        return None
+    res = RulesEngine(st.level).validate_play(
+        cards=list(cards), hand=st.hands[0], table_state=st.table,
+        player_id=0, finished_positions=st.finished_positions)
+    return res.resolved_combo if res.is_legal else None
+
+
+def eval_point(args):
+    seed, samples = args
+    st = _harvest(seed, "lead", None, True)
+    if st is None:
+        return None
+    view = PlayerView(st, 0)
+    finder = ComboFinder(st.hands[0], st.level)
+    cands = list(_generate_lead_candidates(finder, st.hands[0], 13))
+    if len(cands) < 3:
+        return None
+    key_val = {}
+    for c in cands:
+        v = _value_after(st, c, "level")
+        key_val[tuple(sorted(x.id for x in c.cards))] = v
+    vals = sorted(key_val.values(), reverse=True)
+    med = vals[len(vals) // 2]
+
+    arms = {
+        "blind": build_player_agent({"id": "blind"}),
+        "bot": _bot_agent(0),
+        "mc-informed": build_player_agent({
+            "id": "mc", "num_samples": samples, "time_limit_ms": 1500,
+            "inner": "informed", "enumerator": "top_n"}),
+        "mc-blindroll": build_player_agent({
+            "id": "mc", "num_samples": samples, "time_limit_ms": 1500,
+            "inner": "blind", "enumerator": "top_n"}),
+    }
+    row = {"seed": seed, "n": len(cands), "median": med, "max": vals[0],
+           "mean": sum(vals) / len(vals)}
+    for name, agent in arms.items():
+        play = agent.choose_play(view) or []
+        key = tuple(sorted(x.id for x in play))
+        # the arm may pick a card set outside the sampled candidate list
+        if key in key_val:
+            row[name] = key_val[key]
+            row[f"{name}_rank"] = sorted(key_val.values(),
+                                        reverse=True).index(key_val[key]) + 1
+        else:
+            combo = _legal_combo(st, play)
+            row[name] = (_value_after(st, combo, "level")
+                         if combo is not None else None)
+            row[f"{name}_rank"] = None
+    return row
+
+
+def main() -> None:
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+    workers = int(sys.argv[2]) if len(sys.argv) > 2 else 8
+    samples = int(sys.argv[3]) if len(sys.argv) > 3 else 8
+    rows = []
+    with cf.ProcessPoolExecutor(max_workers=workers) as ex:
+        for f in [ex.submit(eval_point, (95000 + i, samples))
+                  for i in range(n)]:
+            r = f.result()
+            if r:
+                rows.append(r)
+    if not rows:
+        print("no usable positions")
+        return
+    N = len(rows)
+    print(f"opening-lead positions={N} samples={samples} "
+          f"mean candidates={sum(r['n'] for r in rows)/N:.1f}")
+    print(f"  {'arm':14s} {'mean value':>11s} {'vs set mean':>12s} "
+          f"{'mean rank':>10s} {'best-in-set':>12s}")
+    base_mean = sum(r["mean"] for r in rows) / N
+    for arm in ("blind", "bot", "mc-informed", "mc-blindroll"):
+        vs = [r[arm] for r in rows if r.get(arm) is not None]
+        rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]
+        if not vs:
+            print(f"  {arm:14s} no valued choices")
+            continue
+        best = sum(1 for r in rows
+                   if r.get(arm) is not None and r[arm] >= r["max"] - 1e-9) / N
+        print(f"  {arm:14s} {sum(vs)/len(vs):11.4f} "
+              f"{sum(vs)/len(vs) - base_mean:+12.4f} "
+              f"{(sum(rk)/len(rk) if rk else float('nan')):10.2f} "
+              f"{100*best:11.1f}%")
+    print(f"  {'set max':14s} {sum(r['max'] for r in rows)/N:11.4f} "
+          f"{sum(r['max'] for r in rows)/N - base_mean:+12.4f}  (oracle)")
+    path = os.path.join("data", "bench",
+                        f"opening_arms_{time.strftime('%Y%m%d_%H%M%S')}.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False)
+    print(f"saved -> {path}")
+
+
+if __name__ == "__main__":
+    main()
