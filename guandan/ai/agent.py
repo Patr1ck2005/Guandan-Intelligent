@@ -431,6 +431,7 @@ class HeuristicAgent(BaseAgent):
             pass_threshold=params.pass_threshold,
             sim_pass_prob=params.sim_pass_prob,
             partner_exit=getattr(params, "partner_exit", 0.0),
+            coop_veto=getattr(params, "coop_veto", 0.0),
         )
 
     def _weights(self) -> Weights:
@@ -512,6 +513,27 @@ class HeuristicAgent(BaseAgent):
 
         best, best_score = max(scored, key=lambda t: t[1]) if scored \
             else (None, float("-inf"))
+
+        # Cooperative veto (opt-in): when the partner is winning the trick and
+        # is nearly out, do NOT out-trump them - let them keep the lead and
+        # dump their hand. Two exceptions, both from the published rules:
+        #   (a) the play would empty our own hand (going out beats everything);
+        #   (b) an opponent is about to finish (<= 2 cards), so control matters
+        #       more than courtesy.
+        # This is a FILTER, not a score bonus: the soft version of the same
+        # idea was swamped by the tempo term and did not generalise across
+        # opponents (RESEARCH_NOTES 15).
+        if w.coop_veto and can_pass and table.last_played_player == teammate:
+            p_size = view.opponent_hand_size(teammate)
+            opp_min = min((view.opponent_hand_size(p)
+                           for p in view.active_players
+                           if p != pid and p != teammate), default=99)
+            if p_size <= w.coop_veto and opp_min > 2:
+                finisher = next((c for c in candidates
+                                 if len(c.cards) == len(hand)), None)
+                if finisher is None:
+                    return []
+                best, best_score = finisher, float("inf")
 
         if best is None:
             # no legal response — must pass, not play an illegal single;

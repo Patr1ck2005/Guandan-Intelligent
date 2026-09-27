@@ -47,13 +47,25 @@ class Stats:
         self.passes = 0
         self.bombs = 0
         self.cards = 0
+        # Initiative: how often this agent acts while HOLDING the lead. Who
+        # owns the lead decides who empties first, so this is the most direct
+        # read on the tempo gap (the round is won by the first player out).
+        self.leads = 0
+        self.lead_cards = 0
 
     def choose_play(self, view):
         self.decisions += 1
+        table = view.table
+        leading = bool(table.is_empty
+                       or table.last_played_player == view.player_id)
+        if leading:
+            self.leads += 1
         cards = self.inner.choose_play(view) or []
         if cards:
             self.plays += 1
             self.cards += len(cards)
+            if leading:
+                self.lead_cards += len(cards)
             # A bomb is any play whose resolved combo is a bomb type; the
             # engine's own resolution is the authority, so ask it.
             from guandan.rules import RulesEngine
@@ -98,6 +110,8 @@ def play_one(seed, prof_a, prof_b):
             "passes": sum(stats[s].passes for s in seats),
             "bombs": sum(stats[s].bombs for s in seats),
             "cards": sum(stats[s].cards for s in seats),
+            "leads": sum(stats[s].leads for s in seats),
+            "lead_cards": sum(stats[s].lead_cards for s in seats),
         }
     return {"winner": winner, "rounds": rounds, "a": agg["a"], "b": agg["b"]}
 
@@ -105,26 +119,23 @@ def play_one(seed, prof_a, prof_b):
 def main() -> None:
     games = int(sys.argv[1]) if len(sys.argv) > 1 else 6
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 4
-    lineups = [
-        ("bot-vs-bot", {"id": "danlm-bot", "bot": BOT},
-         {"id": "danlm-bot", "bot": BOT}),
-        ("blind-vs-bot", {"id": "blind"}, {"id": "danlm-bot", "bot": BOT}),
-        ("mc8-vs-bot", {"id": "mc", "num_samples": 8, "time_limit_ms": 2000,
-                        "inner": "informed", "enumerator": "top_n"},
-         {"id": "danlm-bot", "bot": BOT}),
-    ]
+    # Optional: a single lineup "our model vs ONE bot" for comparing bot
+    # behaviour (why we do far better against one competition bot than
+    # another is a question only a per-opponent profile can answer).
     import concurrent.futures as cf
-    for label, pa, pb in lineups:
+
+    def run(label, pa, pb, base):
         rows = []
         with cf.ProcessPoolExecutor(max_workers=workers) as ex:
-            futs = [ex.submit(play_one, 93000 + i, pa, pb) for i in range(games)]
+            futs = [ex.submit(play_one, base + i, pa, pb)
+                    for i in range(games)]
             for f in futs:
                 r = f.result()
                 if r and "error" not in r:
                     rows.append(r)
         if not rows:
             print(f"{label:14s} no completed games")
-            continue
+            return
         n = len(rows)
         a_wins = sum(1 for r in rows if r["winner"] == 0)
         a = {k: sum(r["a"][k] for r in rows) / n for k in rows[0]["a"]}
@@ -133,12 +144,34 @@ def main() -> None:
         print(f"\n{label}  games={n}  A wins={a_wins} ({100*a_wins/n:.0f}%)  "
               f"mean rounds={rounds:.2f}")
         print(f"  {'side':6s} {'decisions':>10s} {'plays':>7s} {'passes':>7s} "
-              f"{'pass%':>6s} {'bombs':>6s} {'cards':>7s}")
+              f"{'pass%':>6s} {'bombs':>6s} {'cards':>7s} {'leads':>7s} "
+              f"{'lead%':>6s} {'cards/lead':>10s}")
         for side, d in (("A", a), ("B", b)):
             dec = max(1.0, d["decisions"])
+            leads = max(1.0, d["leads"])
             print(f"  {side:6s} {d['decisions']:10.1f} {d['plays']:7.1f} "
                   f"{d['passes']:7.1f} {100*d['passes']/dec:6.1f} "
-                  f"{d['bombs']:6.1f} {d['cards']:7.1f}")
+                  f"{d['bombs']:6.1f} {d['cards']:7.1f} {d['leads']:7.1f} "
+                  f"{100*d['leads']/dec:6.1f} {d['lead_cards']/leads:10.2f}")
+        share = a["leads"] / max(1.0, a["leads"] + b["leads"])
+        print(f"  initiative share (A leads / all leads): {100*share:.1f}%")
+
+    if len(sys.argv) > 3:
+        opp = sys.argv[3]
+        ours = sys.argv[4] if len(sys.argv) > 4 else "blind"
+        pa = {"id": ours} if "=" not in ours else json.loads(ours)
+        run(f"{ours}-vs-{opp}", pa, {"id": "danlm-bot", "bot": opp}, 96000)
+        return
+    lineups = [
+        ("bot-vs-bot", {"id": "danlm-bot", "bot": BOT},
+         {"id": "danlm-bot", "bot": BOT}),
+        ("blind-vs-bot", {"id": "blind"}, {"id": "danlm-bot", "bot": BOT}),
+        ("mc8-vs-bot", {"id": "mc", "num_samples": 8, "time_limit_ms": 2000,
+                        "inner": "informed", "enumerator": "top_n"},
+         {"id": "danlm-bot", "bot": BOT}),
+    ]
+    for i, (label, pa, pb) in enumerate(lineups):
+        run(label, pa, pb, 93000 + i * 1000)
 
 
 if __name__ == "__main__":

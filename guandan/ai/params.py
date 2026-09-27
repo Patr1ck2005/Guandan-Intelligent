@@ -38,6 +38,16 @@ class AIParams:
     # objective cannot see (see docs/RESEARCH_NOTES.md section 13).
     partner_exit: float = 0.0
 
+    # Hard "do not overcall the partner" VETO, as a partner hand-size gate:
+    # 0 = off, N>0 = when the partner is winning the trick with <= N cards,
+    # prune every response that would out-trump them, unless the play would
+    # empty our own hand or an opponent is about to finish (<=2 cards).
+    # A veto is deliberately a candidate FILTER, not a score bonus: the soft
+    # version (partner_exit) lost to the tempo term and did not generalise
+    # across opponents (RESEARCH_NOTES 15). This mirrors the hand-defined
+    # cooperation flags of GuanZero (arXiv:2402.13582).
+    coop_veto: float = 0.0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True

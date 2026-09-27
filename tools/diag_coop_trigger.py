@@ -29,7 +29,10 @@ from guandan.ai.player_view import PlayerView
 
 BOT = "fin-njupt-guandan-ai"
 STATS = {"decisions": 0, "short_partner": 0, "trigger": 0, "flips": 0,
-         "partner_short_sizes": {}}
+         "partner_short_sizes": {},
+         # cooperative-veto eligibility (the hard filter added in round 12)
+         "resp": 0, "partner_winning": 0, "veto_eligible": 0,
+         "veto_blocked_by_finisher": 0, "veto_blocked_by_short_opp": 0}
 
 
 def _best(view, weights):
@@ -77,10 +80,33 @@ class Probe:
         pid = view.player_id
         teammate = (pid + 2) % 4
         p_size = view.opponent_hand_size(teammate)
+        table = view.table
         if p_size <= COOP_SHORT:
             STATS["short_partner"] += 1
             STATS["partner_short_sizes"][p_size] = \
                 STATS["partner_short_sizes"].get(p_size, 0) + 1
+
+        # --- cooperative-veto eligibility (gate = 4, the tested arm) -------
+        if not (table.is_empty or table.last_played_player == pid):
+            STATS["resp"] += 1
+            if table.last_played_player == teammate:
+                STATS["partner_winning"] += 1
+                opp_min = min((view.opponent_hand_size(p)
+                               for p in view.active_players
+                               if p != pid and p != teammate), default=99)
+                hand = view.my_hand
+                can_finish = any(len(c.cards) == len(hand)
+                                 for c in _enumerate_responses(
+                                     hand, table.current_combo,
+                                     ComboFinder(hand, view.level), view.level))
+                if p_size <= 4 and opp_min > 2:
+                    if can_finish:
+                        STATS["veto_blocked_by_finisher"] += 1
+                    else:
+                        STATS["veto_eligible"] += 1
+                elif p_size <= 4:
+                    STATS["veto_blocked_by_short_opp"] += 1
+
         w_on = Weights(partner_exit=self.weight)
         on, ctx = _best(view, w_on)
         if self.weight:
@@ -119,6 +145,16 @@ def main() -> None:
           f"({100*d['flips']/max(1,d['decisions']):.1f}% of decisions, "
           f"{100*d['flips']/max(1,d['short_partner']):.1f}% of short-partner "
           f"decisions)")
+    print("  --- cooperative veto (hard filter, gate=4) ---")
+    print(f"  response decisions         : {d['resp']}")
+    print(f"  partner winning the trick  : {d['partner_winning']} "
+          f"({100*d['partner_winning']/max(1,d['resp']):.1f}% of responses)")
+    print(f"  VETO FIRES (pass instead)  : {d['veto_eligible']} "
+          f"({100*d['veto_eligible']/max(1,d['decisions']):.1f}% of decisions, "
+          f"{100*d['veto_eligible']/max(1,d['partner_winning']):.1f}% of "
+          f"partner-winning situations)")
+    print(f"  ...skipped, hand would empty: {d['veto_blocked_by_finisher']}")
+    print(f"  ...skipped, opponent <=2    : {d['veto_blocked_by_short_opp']}")
 
 
 if __name__ == "__main__":

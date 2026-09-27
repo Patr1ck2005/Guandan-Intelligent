@@ -58,6 +58,12 @@ class Weights:
     # use only PUBLIC hand sizes: do not overcall a partner who is nearly out,
     # and when leading with such a partner, lead low so they can take over.
     partner_exit: float = 0.0
+    # Hard "do not overcall the partner" veto, expressed as a partner
+    # hand-size gate (0 = off). A FILTER, not a weight: the soft version lost
+    # to the tempo term and did not generalise (RESEARCH_NOTES 15), and a
+    # gating flag is what the published cooperation work uses (GuanZero,
+    # arXiv:2402.13582). Only public information is needed.
+    coop_veto: float = 0.0
 
 
 # "Nearly out" hand size for the cooperative-exit term.
