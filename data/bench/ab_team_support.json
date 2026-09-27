@@ -1,0 +1,26 @@
+{
+ "team=1(默认)": {
+  "n": 30,
+  "margin": -9.1,
+  "win_rate": 0.0,
+  "double_per_game": 0.3333333333333333,
+  "double_per_round": 0.04149377593360996,
+  "levels_won": 2.9
+ },
+ "team=4": {
+  "n": 30,
+  "margin": -9.466666666666667,
+  "win_rate": 0.0,
+  "double_per_game": 0.23333333333333334,
+  "double_per_round": 0.028455284552845527,
+  "levels_won": 2.533333333333333
+ },
+ "team=10": {
+  "n": 30,
+  "margin": -9.366666666666667,
+  "win_rate": 0.0,
+  "double_per_game": 0.26666666666666666,
+  "double_per_round": 0.03292181069958848,
+  "levels_won": 2.6333333333333333
+ }
+}
