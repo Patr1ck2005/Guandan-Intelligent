@@ -1,0 +1,13 @@
+{
+ "veto-off": {
+  "id": "blind"
+ },
+ "veto8": {
+  "id": "blind",
+  "coop_veto": 8
+ },
+ "veto16": {
+  "id": "blind",
+  "coop_veto": 16
+ }
+}

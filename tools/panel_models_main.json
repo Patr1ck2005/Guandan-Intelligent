@@ -1,0 +1,12 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "mc-300ms": {
+  "id": "mc",
+  "num_samples": 512,
+  "time_limit_ms": 300,
+  "inner": "informed",
+  "enumerator": "top_n"
+ }
+}
