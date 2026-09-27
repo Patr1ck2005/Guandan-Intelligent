@@ -1,0 +1,55 @@
+{
+ "tuned": {
+  "tempo_weight": 7.933,
+  "bomb_discipline": 0.257,
+  "team_support": 1.95,
+  "control_preservation": 0.959,
+  "pass_threshold": -0.848,
+  "sim_pass_prob": 0.119
+ },
+ "baseline": {
+  "tempo_weight": 5.0,
+  "bomb_discipline": 1.0,
+  "team_support": 1.0,
+  "control_preservation": 1.0,
+  "pass_threshold": 0.0,
+  "sim_pass_prob": 0.15
+ },
+ "games": 120,
+ "bots": {
+  "2nd-egg-pancake": {
+   "n": 120,
+   "margin_base": -8.708333333333334,
+   "margin_tuned": -6.825,
+   "margin_delta": 1.8833333333333333,
+   "margin_ci": [
+    1.0333333333333334,
+    2.75
+   ],
+   "win_base": 0.025,
+   "win_tuned": 0.075,
+   "win_delta": 0.05,
+   "win_ci": [
+    0.0,
+    0.1
+   ]
+  },
+  "fin-caiji": {
+   "n": 120,
+   "margin_base": -5.166666666666667,
+   "margin_tuned": -6.6,
+   "margin_delta": -1.4333333333333333,
+   "margin_ci": [
+    -2.4833333333333334,
+    -0.4083333333333333
+   ],
+   "win_base": 0.125,
+   "win_tuned": 0.008333333333333333,
+   "win_delta": -0.11666666666666667,
+   "win_ci": [
+    -0.175,
+    -0.058333333333333334
+   ]
+  }
+ }
+}
