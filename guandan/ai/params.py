@@ -54,6 +54,12 @@ class AIParams:
     # control-preservation term that currently drives the big leads.
     lead_len_penalty: float = 0.0
 
+    # Lead-space width (0 = the historic narrow candidate table). The lead
+    # generator offered only the five lowest singles/pairs and one straight
+    # family - 29% of the legal lead space in an early hand - and in 6.7% of
+    # positions the better lead was outside it (RESEARCH_NOTES 19).
+    lead_space: int = 0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True

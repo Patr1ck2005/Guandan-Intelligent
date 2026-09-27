@@ -50,7 +50,8 @@ class BlindScorer(TestableModel):
         finder = ComboFinder(hand, level)
 
         if table.is_empty or table.last_played_player == pid:
-            candidates = _generate_lead_candidates(finder, hand)
+            candidates = _generate_lead_candidates(
+                finder, hand, int(getattr(self._w, "lead_space", 0) or 0))
             table_combo = None
         else:
             candidates = _enumerate_responses(hand, table.current_combo, finder, level)

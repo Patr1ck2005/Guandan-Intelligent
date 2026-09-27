@@ -113,7 +113,14 @@ class MCDecider:
                 candidates = self.enumerator.enumerate(hand, None, is_lead, table_combo, level)
         elif is_lead:
             from .agent import _generate_lead_candidates
-            candidates = _generate_lead_candidates(finder, hand)
+            # The MC path takes the lead-space width from the inner policy's
+            # weights when it has them; otherwise the historic narrow table.
+            _ls = 0
+            for _obj in (getattr(self, "inner", None),):
+                _w = getattr(_obj, "_w", None) or getattr(_obj, "weights", None)
+                if _w is not None:
+                    _ls = int(getattr(_w, "lead_space", 0) or 0)
+            candidates = _generate_lead_candidates(finder, hand, _ls)
         else:
             from .agent import _enumerate_responses
             candidates = _enumerate_responses(hand, table_combo, finder, level)

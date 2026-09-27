@@ -1,0 +1,13 @@
+{
+ "base": {
+  "id": "blind"
+ },
+ "leadspace13": {
+  "id": "blind",
+  "lead_space": 13
+ },
+ "leadspace25": {
+  "id": "blind",
+  "lead_space": 25
+ }
+}

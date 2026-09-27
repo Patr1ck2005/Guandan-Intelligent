@@ -279,12 +279,27 @@ def _find_straight_flush_leads(hand: Tuple[Card, ...], parser: ComboParser,
     return [best] if best else []
 
 
-def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...]) -> List[Combo]:
-    """Generate a diverse set of lead candidates WITHOUT calling find_all()."""
+def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...],
+                              lead_space: int = 0) -> List[Combo]:
+    """Generate a diverse set of lead candidates WITHOUT calling find_all().
+
+    ``lead_space`` = 0 keeps the historic caps, which are narrow: only the
+    five LOWEST singles, five lowest pairs, three triples, and a single
+    straight/consecutive-pair/consecutive-triple. Measured (section 19): that
+    is 9.9 of 34.2 legal leads in an early-game hand (29% coverage), and in
+    6.7% of positions a lead we cannot generate is a full level better.
+    A positive value raises the caps (13 = every distinct rank playable as a
+    single) and allows more than one straight family.
+    """
     from ..combo_parser import ComboParser
     parser = ComboParser(finder.level)
     candidates: List[Combo] = []
     seen: set = set()
+    caps = {"singles": 5, "pairs": 5, "triples": 3, "multi": False}
+    if lead_space:
+        n = int(lead_space)
+        caps = {"singles": max(5, n), "pairs": max(5, n),
+                "triples": max(3, n // 2), "multi": n >= 13}
 
     def add(c: Combo):
         key = (c.combo_type, c.main_rank, c.length)
@@ -298,28 +313,28 @@ def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...]) -> Li
     for c in hand:
         by_rank.setdefault(c.rank, []).append(c)
 
-    # Singles: lowest ranks (up to 5)
+    # Singles: lowest ranks (up to caps["singles"])
     singles = sorted(hand, key=lambda c: (c.rank.value, c.suit.value))
-    for c in singles[:5]:
+    for c in singles[:caps["singles"]]:
         parsed = parser.parse([c])
         if parsed:
             add(parsed)
 
-    # Pairs: all possible pairs (sorted by rank, up to 5)
+    # Pairs: all possible pairs (sorted by rank, up to caps["pairs"])
     pair_count = 0
     for rank, cards in sorted(by_rank.items(), key=lambda x: x[0].value):
         if len(cards) >= 2:
             parsed = parser.parse(list(cards[:2]))
             if parsed: add(parsed); pair_count += 1
-            if pair_count >= 5: break
+            if pair_count >= caps["pairs"]: break
 
-    # Triples: all (up to 3)
+    # Triples: all (up to caps["triples"])
     triple_count = 0
     for rank, cards in sorted(by_rank.items(), key=lambda x: x[0].value):
         if len(cards) >= 3:
             parsed = parser.parse(list(cards[:3]))
             if parsed: add(parsed); triple_count += 1
-            if triple_count >= 3: break
+            if triple_count >= caps["triples"]: break
 
     # Triple+pair: 三带二
     for rank, cards in sorted(by_rank.items(), key=lambda x: x[0].value):
@@ -347,8 +362,11 @@ def _generate_lead_candidates(finder: ComboFinder, hand: Tuple[Card, ...]) -> Li
             if needed == len(wilds_list) and len(subset) + needed == length:
                 parsed = parser.parse(subset + wilds_list)
                 if parsed and parsed.combo_type.name in ('STRAIGHT', 'STRAIGHT_FLUSH'):
-                    add(parsed); found_straight = True; break
-        if found_straight: break
+                    add(parsed); found_straight = True
+                    if not caps["multi"]:
+                        break
+        if found_straight and not caps["multi"]:
+            break
 
     # Consecutive pairs (连对): 3+ consecutive ranks with ≥2 cards each
     for num_pairs in [3, 4, 5]:
@@ -433,6 +451,7 @@ class HeuristicAgent(BaseAgent):
             partner_exit=getattr(params, "partner_exit", 0.0),
             coop_veto=getattr(params, "coop_veto", 0.0),
             lead_len_penalty=getattr(params, "lead_len_penalty", 0.0),
+            lead_space=getattr(params, "lead_space", 0),
         )
 
     def _weights(self) -> Weights:
@@ -448,7 +467,8 @@ class HeuristicAgent(BaseAgent):
 
         # Generate candidates — use FAST methods only
         if table.is_empty or table.last_played_player == pid:
-            candidates = _generate_lead_candidates(finder, hand)
+            candidates = _generate_lead_candidates(finder, hand,
+                                                   int(w.lead_space or 0))
             table_combo = None
         else:
             candidates = []

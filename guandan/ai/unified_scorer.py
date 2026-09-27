@@ -72,6 +72,12 @@ class Weights:
     # to test the alternative hypothesis directly: LENGTH_LEAD_PENALTY per
     # extra card on our own lead, blind perspective only.
     lead_len_penalty: float = 0.0
+    # Lead-space width (0 = the historic narrow table). The generator only
+    # offered the five LOWEST singles/pairs and a single straight family,
+    # i.e. 29% of the legal lead space in an early-game hand, and 6.7% of
+    # positions had a strictly better lead we could not even propose
+    # (section 19). Positive values raise those caps.
+    lead_space: int = 0
 
 
 # Scale of the lead-length penalty experiment (kept out of the class so the
