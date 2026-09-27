@@ -41,6 +41,15 @@ from guandan.ai.agent import _generate_lead_candidates
 from guandan.combo_finder import ComboFinder
 from guandan.rules import RulesEngine
 
+SAMPLE_GRID = (8,)
+# The enumerator width is a DIFFERENT lever from the generator width tested in
+# section 19: the generator decides what blind may play, the enumerator
+# decides what the SEARCH is allowed to evaluate. Measured recall of the
+# externally-best opening lead inside the blind pre-score order is only 50% at
+# the default top-5 (section 23), 75% at top-12 - so ~24% of the opening
+# headroom is discarded before any rollout happens.
+TOP_N_GRID = (5, 12, 31)
+
 
 def _legal_combo(st, cards):
     if not cards:
@@ -71,16 +80,37 @@ def eval_point(args):
     arms = {
         "blind": build_player_agent({"id": "blind"}),
         "bot": _bot_agent(0),
-        "mc-informed": build_player_agent({
-            "id": "mc", "num_samples": samples, "time_limit_ms": 1500,
-            "inner": "informed", "enumerator": "top_n"}),
-        "mc-blindroll": build_player_agent({
-            "id": "mc", "num_samples": samples, "time_limit_ms": 1500,
-            "inner": "blind", "enumerator": "top_n"}),
     }
+    # Determinism matters more than arm count here. Two runs of this tool
+    # disagreed arm by arm (mc-inf-64: +0.158 vs +0.247) even after seeding
+    # the global RNG before every arm: the cause is NOT the RNG but the
+    # wall-clock budget - how many samples MC completes inside
+    # time_limit_ms depends on machine load, so a time-capped arm is only
+    # reproducible in distribution. These arms therefore use a LARGE deadline
+    # with a small fixed sample count, so the SAMPLE COUNT is the binding
+    # constraint and the run is exactly reproducible (verified by running the
+    # tool twice and diffing).
+    for s in SAMPLE_GRID:
+        arms[f"mc-inf-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 10000,
+            "inner": "informed", "enumerator": "top_n"})
+        arms[f"mc-blind-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 10000,
+            "inner": "blind", "enumerator": "top_n"})
+    for tn in TOP_N_GRID:
+        arms[f"mc-i8-tn{tn}"] = build_player_agent({
+            "id": "mc", "num_samples": 8, "time_limit_ms": 10000,
+            "top_n": tn, "inner": "informed", "enumerator": "top_n"})
     row = {"seed": seed, "n": len(cands), "median": med, "max": vals[0],
            "mean": sum(vals) / len(vals)}
     for name, agent in arms.items():
+        # CRITICAL: every arm must start from the SAME RNG state. MCDecider
+        # draws its determinization pool from the global `random` module, so
+        # without this the arms contaminate each other through the shared
+        # stream: the same configuration measured +0.158 and +0.247 in two
+        # runs (the second had a different arm ORDER), and the "sample-count
+        # sweet spot" it produced was an artifact of position in the loop.
+        random.seed(seed)
         play = agent.choose_play(view) or []
         key = tuple(sorted(x.id for x in play))
         # the arm may pick a card set outside the sampled candidate list
@@ -116,7 +146,12 @@ def main() -> None:
     print(f"  {'arm':14s} {'mean value':>11s} {'vs set mean':>12s} "
           f"{'mean rank':>10s} {'best-in-set':>12s}")
     base_mean = sum(r["mean"] for r in rows) / N
-    for arm in ("blind", "bot", "mc-informed", "mc-blindroll"):
+    ordered = ["blind", "bot"]
+    for s in SAMPLE_GRID:
+        ordered += [f"mc-inf-{s}", f"mc-blind-{s}"]
+    for tn in TOP_N_GRID:
+        ordered.append(f"mc-i8-tn{tn}")
+    for arm in ordered:
         vs = [r[arm] for r in rows if r.get(arm) is not None]
         rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]
         if not vs:
