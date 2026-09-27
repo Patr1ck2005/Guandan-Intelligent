@@ -1,0 +1,2 @@
+mc-8-plain     1-5 vs 2nd-egg-pancake      -> 17% CI[3%,56%] errors=0 elapsed=189s
+mc-8-exact8    0-6 vs 2nd-egg-pancake      -> 0% CI[0%,39%] errors=0 elapsed=262s

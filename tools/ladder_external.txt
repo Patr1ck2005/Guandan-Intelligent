@@ -1,0 +1,4 @@
+mc-crn-32 1-5 2nd-egg-pancake          -> 17% CI[3%,56%] errors=0 elapsed=845s
+mc-crn-32 1-5 fin-caiji                -> 17% CI[3%,56%] errors=0 elapsed=909s
+mc-crn-32 0-6 fin-njupt-guandan-ai     -> 0% CI[0%,39%] errors=0 elapsed=814s
+blind-clean 0-6 2nd-egg-pancake          -> 0% CI[0%,39%] errors=0

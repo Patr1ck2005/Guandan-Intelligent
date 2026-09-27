@@ -1,0 +1,4 @@
+fin-njupt-guandan-ai       8-0 2nd-egg-pancake        errors=0 elapsed=3s
+fin-njupt-guandan-ai       7-1 fin-caiji              errors=0 elapsed=2s
+fin-caiji                  5-3 2nd-egg-pancake        errors=0 elapsed=8s
+fin-njupt-guandan-ai       8-0 fin-guanglan-iot       errors=0 elapsed=3s
