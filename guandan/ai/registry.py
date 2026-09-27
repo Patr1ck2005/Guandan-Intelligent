@@ -39,6 +39,12 @@ _builder.param(_blind, "partner_exit", "float", 0.0, label="协作出局(喂牌)
                hint="只用公开手牌数：不压即将出完的队友、领出时喂低牌。"
                     "0=关闭(历史行为)。实测动机：双上率 1.4% vs 对手 30.4%")
 
+_random = _builder.model("decider", "random", "Random 随机基线",
+    description="从合法出牌中均匀随机选择（噪声下限）。任何模型若赢不过它，"
+                "说明其选择不携带信息——那就不是“弱”，而是“噪声”，修法完全不同")
+_builder.param(_random, "pass_prob", "float", 0.3, label="响应时随机过牌率",
+               hint="仅用于随机基线：以该概率直接过牌，其余情况随机出牌")
+
 _mc = _builder.model("decider", "mc", "MC 蒙特卡洛",
     description="CRN公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审", is_mc=True)
 _builder.param(_mc, "num_samples", "int", 128, label="采样次数")
@@ -322,6 +328,13 @@ def create_agent_for_player(config: dict, player_id: int):
             exact_below_cards=_to_int(params, "exact_below_cards", 0),
             exact_time_limit_ms=_to_int(params, "exact_time_limit_ms", 2000),
             config=config)
+    elif decider_id == "random":
+        # Noise floor. Without it there is no way to say whether a model's
+        # choices carry information at all: a model that cannot beat picking
+        # at random among its own candidates is not "weak", it is noise, and
+        # the two need completely different fixes (section 20).
+        from .agent import RandomAgent
+        return RandomAgent(pass_prob=float(params.get("pass_prob", 0.3) or 0.3))
     elif decider_id == "llm":
         from .llm import LLMAgent, LLMConfig
         llm_fields = {f.name for f in LLMConfig.__dataclass_fields__.values()}

@@ -1,0 +1,27 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "mc150-informed": {
+  "id": "mc",
+  "num_samples": 512,
+  "time_limit_ms": 150,
+  "inner": "informed",
+  "enumerator": "top_n"
+ },
+ "mc150-blindroll": {
+  "id": "mc",
+  "num_samples": 512,
+  "time_limit_ms": 150,
+  "inner": "blind",
+  "enumerator": "top_n"
+ },
+ "mc150-graded": {
+  "id": "mc",
+  "num_samples": 512,
+  "time_limit_ms": 150,
+  "inner": "informed",
+  "enumerator": "top_n",
+  "reward": "graded"
+ }
+}

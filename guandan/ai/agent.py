@@ -890,10 +890,17 @@ def _can_player_beat(state: GameState, player_id: int, combo: Combo,
 # ==================================================================
 
 class RandomAgent(BaseAgent):
-    """Random legal play — for testing."""
+    """Random legal play — the project's noise floor.
 
-    def __init__(self, params: AIParams = DEFAULT_PARAMS, **kw):
-        pass
+    Registered as a decider so the benchmark can answer a question no other
+    model can: does a model's choice carry information at all? A model that
+    cannot beat uniform-random selection among legal plays is not "weak" but
+    uninformative, and the two demand different fixes.
+    """
+
+    def __init__(self, params: AIParams = DEFAULT_PARAMS, pass_prob: float = 0.3,
+                 **kw):
+        self.pass_prob = float(pass_prob)
 
     def choose_play(self, view: PlayerView) -> List[Card]:
         hand = view.my_hand
@@ -907,7 +914,7 @@ class RandomAgent(BaseAgent):
             combo = finder.pick_response(table.current_combo)
             if combo is None:
                 return []
-            if random.random() < 0.3:
+            if random.random() < self.pass_prob:
                 return []
         if combo:
             return list(combo.cards)

@@ -8,6 +8,10 @@
 // The match result JSON records the exact params used; nothing is hidden.
 const MODEL_PARAMS = {
   blind: [],
+  random: [
+    { key: 'pass_prob', label: '过牌率', dflt: 0.3,
+      hint: '噪声下限：任何模型赢不过它，说明其选择不含信息（不是“弱”而是“噪声”）' },
+  ],
   mc: [
     { key: 'num_samples', label: '样本', dflt: 8 },
     { key: 'time_limit_ms', label: '时限ms', dflt: 500 },
