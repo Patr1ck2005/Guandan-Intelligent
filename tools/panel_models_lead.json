@@ -1,0 +1,21 @@
+{
+ "base": {
+  "id": "blind"
+ },
+ "leadlen1": {
+  "id": "blind",
+  "lead_len_penalty": 1
+ },
+ "leadlen3": {
+  "id": "blind",
+  "lead_len_penalty": 3
+ },
+ "control0": {
+  "id": "blind",
+  "control_preservation": 0
+ },
+ "control3": {
+  "id": "blind",
+  "control_preservation": 3
+ }
+}

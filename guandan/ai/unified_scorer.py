@@ -64,6 +64,19 @@ class Weights:
     # gating flag is what the published cooperation work uses (GuanZero,
     # arXiv:2402.13582). Only public information is needed.
     coop_veto: float = 0.0
+    # Lead-length penalty (0 = off, the historic behaviour). Section 17.3
+    # measured that we lead 3.24 cards per lead against the bot's 2.27, and a
+    # decision-level diagnostic showed the driver is NOT the hand-count term
+    # (our choice and the hand-count minimiser leave the same estimated number
+    # of leads, 3.59 vs 3.57) but `control` (+0.99 per lead). This knob exists
+    # to test the alternative hypothesis directly: LENGTH_LEAD_PENALTY per
+    # extra card on our own lead, blind perspective only.
+    lead_len_penalty: float = 0.0
+
+
+# Scale of the lead-length penalty experiment (kept out of the class so the
+# weight stays a clean multiplier that can be A/B'd).
+LEAD_LEN_UNIT = 1.0
 
 
 # "Nearly out" hand size for the cooperative-exit term.
@@ -268,6 +281,9 @@ def score_terms(candidate: Combo, *, pid: int, hand_before: tuple,
         if weights.partner_exit and context:
             terms["coop"] = weights.partner_exit * _coop_delta(candidate,
                                                               context, pid)
+        if weights.lead_len_penalty and context.get("is_lead"):
+            terms["lead_len"] = (-weights.lead_len_penalty * LEAD_LEN_UNIT
+                                 * max(0, candidate.length - 1))
     else:  # informed
         terms["bomb"] = weights.bomb_discipline * bomb_structure(
             candidate, table_combo, hand_before, level, perspective,

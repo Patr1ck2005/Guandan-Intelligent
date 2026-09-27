@@ -48,6 +48,12 @@ class AIParams:
     # cooperation flags of GuanZero (arXiv:2402.13582).
     coop_veto: float = 0.0
 
+    # Lead-length penalty (0 = off): deducts per card beyond the first on our
+    # own lead, blind perspective. Exists to test the measured lead-size
+    # asymmetry (we lead 3.24 cards/lead, the bot 2.27) against the
+    # control-preservation term that currently drives the big leads.
+    lead_len_penalty: float = 0.0
+
     # Logging
     log_level: str = "INFO"
     log_file_enabled: bool = True

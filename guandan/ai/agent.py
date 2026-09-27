@@ -432,6 +432,7 @@ class HeuristicAgent(BaseAgent):
             sim_pass_prob=params.sim_pass_prob,
             partner_exit=getattr(params, "partner_exit", 0.0),
             coop_veto=getattr(params, "coop_veto", 0.0),
+            lead_len_penalty=getattr(params, "lead_len_penalty", 0.0),
         )
 
     def _weights(self) -> Weights:
