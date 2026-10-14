@@ -43,6 +43,38 @@ from guandan.state_utils import apply_play
 
 SAMPLE_GRID = (8,)
 
+BOMB_TYPES = None
+
+
+def _harvest_bomb_response(seed):
+    """Like _harvest_response, but seat 1 leads a random BOMB.
+
+    Motivation (27.2 by-type): every arm answers an opening bomb badly
+    (we -0.14..-0.31, bot +0.528 at n=2). This mode samples that vein
+    directly: the legal answers are a bigger bomb, a rocket, or PASS.
+    """
+    global BOMB_TYPES
+    if BOMB_TYPES is None:
+        from guandan.combo import BOMB_TYPES as BT
+        BOMB_TYPES = BT
+    rng = random.Random(seed)
+    st = _harvest(seed, "response", None, True)
+    if st is None:
+        return None
+    finder = ComboFinder(st.hands[1], st.level)
+    leads = [c for c in _generate_lead_candidates(finder, st.hands[1])
+             if c.combo_type in BOMB_TYPES]
+    if not leads:
+        return None
+    lead = rng.choice(leads)
+    apply_play(st, 1, lead)
+    for seat in (2, 3):
+        st.table.record_pass(seat)
+        st.current_player = (seat + 1) % 4
+    if st.current_player != 0:
+        return None
+    return st
+
 
 def _harvest_response(seed):
     """A genuine 27-card round start where seat 0 must RESPOND to a lead."""
@@ -75,8 +107,10 @@ def _legal_combo(st, cards):
 
 
 def eval_point(args):
-    seed, samples = args
-    st = _harvest_response(seed)
+    seed, samples, mode = (args + ("normal",))[:3] \
+        if len(args) < 3 else args
+    st = (_harvest_bomb_response(seed) if mode == "bomb"
+          else _harvest_response(seed))
     if st is None:
         return None
     finder = ComboFinder(st.hands[0], st.level)
@@ -106,6 +140,14 @@ def eval_point(args):
         arms[f"mc-fast-{s}"] = build_player_agent({
             "id": "mc", "num_samples": s, "time_limit_ms": 120000,
             "inner": "fast", "enumerator": "top_n"})
+        # EPIMC-lite: ONE public-information (blind) ply at the top of the
+        # rollout, then the fast policy. The response disaster of the fully
+        # informed inner is fusion; check whether a single blind ply on the
+        # cheap policy recovers any of the bot's edge (costs ~one blind step
+        # per simulation, ~0.2ms).
+        arms[f"mc-fast-f1-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
+            "inner": "fast", "enumerator": "top_n", "fusion_depth": 1})
     row = {"seed": seed, "lead_type": st.table.current_combo.combo_type.name,
            "lead_size": st.table.current_combo.length, "n": len(cands),
            "median": med, "max": vals[0], "mean": sum(vals) / len(vals)}
@@ -130,9 +172,10 @@ def main() -> None:
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 8
     samples = int(sys.argv[3]) if len(sys.argv) > 3 else 8
+    mode = sys.argv[4] if len(sys.argv) > 4 else "normal"
     rows = []
     with cf.ProcessPoolExecutor(max_workers=workers) as ex:
-        for f in [ex.submit(eval_point, (96000 + i, samples))
+        for f in [ex.submit(eval_point, (96000 + i, samples, mode))
                   for i in range(n)]:
             r = f.result()
             if r:
@@ -141,14 +184,15 @@ def main() -> None:
         print("no usable positions")
         return
     N = len(rows)
-    print(f"opening-response positions={N} samples={samples} "
+    print(f"opening-response positions={N} samples={samples} mode={mode} "
           f"mean candidates={sum(r['n'] for r in rows)/N:.1f}")
     print(f"  {'arm':14s} {'mean value':>11s} {'vs set mean':>12s} "
           f"{'mean rank':>10s} {'best-in-set':>12s}")
     base_mean = sum(r["mean"] for r in rows) / N
     ordered = ["blind", "bot"]
     for s in SAMPLE_GRID:
-        ordered += [f"mc-inf-{s}", f"mc-blind-{s}", f"mc-fast-{s}"]
+        ordered += [f"mc-inf-{s}", f"mc-blind-{s}", f"mc-fast-{s}",
+                    f"mc-fast-f1-{s}"]
     for arm in ordered:
         vs = [r[arm] for r in rows if r.get(arm) is not None]
         rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]
