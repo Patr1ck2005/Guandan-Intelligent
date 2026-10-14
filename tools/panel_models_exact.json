@@ -1,0 +1,21 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "mc-fast-8": {
+  "id": "mc",
+  "num_samples": 8,
+  "time_limit_ms": 120000,
+  "inner": "fast",
+  "enumerator": "top_n"
+ },
+ "mc-fast-8-ex24": {
+  "id": "mc",
+  "num_samples": 8,
+  "time_limit_ms": 120000,
+  "inner": "fast",
+  "enumerator": "top_n",
+  "exact_below_cards": 24,
+  "exact_time_limit_ms": 2000
+ }
+}
