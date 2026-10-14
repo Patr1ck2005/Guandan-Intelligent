@@ -1642,6 +1642,8 @@ DanLM 81.9%——差距 ~76-80pp。即便口径有差异（单轮 vs 整局、�
 | **DanLM** (`dashidhy/DanLM`) | **Apache-2.0 + 第10条非商业附加条款**（明确允许学术/个人/评估用途，禁商用） | **公开** `ckpts/`（DanLM_v1 `.pt`、DanZero_v3_rep_v1t `.onnx`） | **权重可下载（2026-10-14 实测）**，但**运行时只支持 Python 3.12 + macOS ARM64**：核心代码（encoding/model/engine/eval）全部是 `*.cpython-312-darwin.so` 编译件，**Windows 无法运行**。已下载到 `data/external/DanLM/`（2 个 int8 ONNX Q 网 + LICENSE + README；`.pt` 因架构代码不可得而跳过）。**已采纳其价值**：16 个修复过 bug 的竞赛 baseline bot（`--model-b bot:<name>` 外部机器人接口）已在本项目中作为对局面板锚点使用 |
 | **Danzero_plus** (`submit-paper/Danzero_plus`) | **无 license** | 公开 `q_network.ckpt`（PyTorch, 5.4 MB） | 权重可取但**权属不明**，仅作研究参考，不进入产品路径 |
 | DouZero / PerfectDou / DanZero 原版 | — | 需多 GPU/数月训练 | 算法不可迁移；**评测方法论可迁移**（每副牌打两次换阵营） |
+| **DanZero+**（arXiv 2312.02561） | 论文（未查权重许可） | 无公开权重记录 | **SOTA 后继**（"Dominating the GuanDan Game through RL"）。搜索结果显示其对最强规则 bot 达 ~80% 胜率——**待一手核实具体表格**后入图 |
+| **OpenGuanDan benchmark**（arXiv 2602.00676） | 论文（仓库无 license，见上） | 无 | **大规模基准平台**：GuanDan 高效仿真 + 学习式/规则式 agent 综合评测；其对比表含 SDMC / DanZero / GS2 / Rule One-Four（GS2 = subgame solving，较 SDMC/DanZero +5-10%）。**可迁移的是评测协议与对照数字**，非权重 |
 
 **结论**：真正的"抄/部署"路径指向 **DanLM**（有许可证 + 有权重 + 有外部 bot
 接口 + 有 baseline bot 群体），而不是 OpenGuanDan（只有环境）。OpenGuanDan 的
