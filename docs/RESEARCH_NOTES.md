@@ -1511,15 +1511,21 @@ run 中（图表与回归基线自动继承）。
 （顺带修正：本轮面板 mc-fast 格远慢于历史格的原因未完全定位，机器 32 核有余量、
 worker 池正常起落，怀疑与并发外部负载有关；后续重型实验按 27.9 纪律 ≤4 workers。）
 
-### 28.2 队列（按优先级）
+### 28.3 队列状态（2026-10-14 更新）
 
-1. **pass_high 变体筛选**（代码就绪）：response-arms 30 位 ×4 workers，对照
-   mc-fast-8；价值提升才进面板。
-2. **exact-leaf njupt 面板**（`tools/panel_models_exact.json` 已备）：唯一"仪器已
-   验证、欠对局裁决"的机制（残局 regret 0.645→0.345），直指 L3 目标（njupt 2%）。
-   先切 njupt 单 bot；若胜再跑 4-bot 回归阵。
-3. **L4 教学界面**：registry/eval.js/arena.js 的旋钮 hint 已带实测结论；剩余是
-   把面板 verdict 徽章接到对局页（图表侧已自动继承 match runs）。
+1. ~~pass_high 变体筛选~~ **已否定**（27.10：−0.125 vs 基线，ns 但方向一致为负；
+   bot 差距走阔至 SIG）。旋钮保持 min，hint 带实测结论。
+2. **exact-leaf njupt 面板运行中**（3 臂 × 48 局，seed 基 190000）：完成后先做
+   mc-fast-8 臂的**复现性核对**（同种子应逐位重放首轮 1/48 vs njupt），再
+   `--pair mc-fast-8-ex24 mc-fast-8 fin-njupt-guandan-ai` 出因果裁决；
+   若显著增益 → 4-bot 回归阵 → 考虑并入默认。
+3. **L4 教学界面：运行时验证完成（2026-10-14）**——清单各项就位：
+   sparring ✓（8766 运行中）；候选/分数/胜率/理由可见性 ✓（/api/suggest 全量
+   AnalyzeResult）；**每旋钮实测结论可见 ✓**（schema 一直带 hint，game.js 渲染器
+   此前不显示，已修——静态文件刷新即生效，实测 46 字判定语已在线）；**图表与外部
+   锚点 ✓**（/api/eval/history 实测 50 runs、42 场 match，锚点=bot 对局自动入库）；
+   噪声下限 ✓（random 基线模型）；历史 ✓（/api/eval/regression/latest 端点正常，
+   baseline #91）。剩余可选项：面板 verdict 徽章上对局页（清单未强制）。
 
 ## 6. 外部锚点候选（"部署别人的模型"的可行性，一手核实）
 
