@@ -1599,12 +1599,47 @@ levels 2.58（4.48）——三个指标全部更差。配对 win delta −0.0208
    噪声下限 ✓（random 基线模型）；历史 ✓（/api/eval/regression/latest 端点正常，
    baseline #91）。剩余可选项：面板 verdict 徽章上对局页（清单未强制）。
 
+### 29. DanLM 实测结论与外部参照数据（2026-10-14，一手核实）
+
+**可下载性 / 可移植性**
+- **权重可下**（HTTPS 直连、无需鉴权）：`ckpts/` 四个文件全部公开（DanLM_v1 47MB
+  `.pt`、DanZero_v3_rep_v1t 31MB `.pt` + 2.6MB int8 ONNX、DanZero_v3 2.4MB int8 ONNX）。
+- **运行时只支持 Python 3.12 + macOS ARM64**（README 自述，目录实测印证）：
+  `danzero/{encoding,model,engine,eval}` 与 `danzero/encoding/{encoder,tokenizer}`
+  **全部是 `*.cpython-312-darwin.so` 编译件，无 .py 源码** → 本机（Windows）
+  **无法运行**。采用路线只有两条：(a) 在 macOS 机器上跑；(b) 按论文与 ONNX 图
+  重实现编码器（V1T 需 **964 维手工特征**；DanLM 需 ~90 词表 tokenizer + TinyLM
+  + Q 头）。这是独立工程，不是"部署"。
+- 已落盘 `data/external/DanLM/`（gitignored）：2 个 int8 ONNX + LICENSE + README
+  （`.pt` 因架构代码不可得而**有意跳过**）。ONNX 图自描述：`input` → 5 层 Gemm 的
+  Q 网 → `output`（DouZero 血统）；输入维度需 onnxruntime 才能读出（本机仅 numpy）。
+- **许可证**：Apache-2.0 + 第 10 条非商业附加条款——明确允许学术研究、个人使用、
+  教育、评估；商用需书面许可。本项目属允许范围；**不得进入商业产品**。
+
+**外部参照数据（DanLM README 发布值，非本项目测量；单轮胜率，1000 局 seed=42）**
+
+| 模型 | njupt-guandan-ai | chick-squad | guanglan-iot | egg-expert | egg-pancake |
+|---|---|---|---|---|---|
+| DanZero | 71.4% | 74.6% | 77.3% | 78.8% | 79.1% |
+| DanZero V1T | 77.8% | 80.8% | 81.8% | 83.2% | 85.9% |
+| DanLM V1 | **81.9%** | 82.1% | 80.9% | 82.3% | 85.9% |
+
+全对局：V1T vs njupt 99.1%，DanLM vs njupt 100.0%。README 另指出**竞赛名次不等于
+真实强度**：njupt 因 None-check bug 约 49% 对局崩溃而只拿安慰奖，修好后是最强竞赛
+bot（与我们把它当硬墙锚点的观测一致）。
+
+**对本项目的意义**：这是与我们面板**同一批 bot** 的外部权威标尺，应作为 benchmark
+图表的外部参照线。我们的旗舰 mc-fast-8 vs njupt 单轮 2.1%，对照 V1T 77.8% /
+DanLM 81.9%——差距 ~76-80pp。即便口径有差异（单轮 vs 整局、进贡细节），也说明
+**L3 的墙是代际差距**（RL 自博弈 MLP/Transformer vs 启发式 rollout），不是参数
+调优问题。与 27.x"廉价机制全部否定"的结论一致。
+
 ## 6. 外部锚点候选（"部署别人的模型"的可行性，一手核实）
 
 | 候选 | 许可证 | 权重 | 可用性结论 |
 |---|---|---|---|
 | **OpenGuanDan** (`GameAI-NJUPT/OpenGuanDan`) | **无 license**（GitHub API `"license": null`）→ 默认 all rights reserved | **无任何权重** | **不能作为强度锚点**。维护者在 issue #1（2026-06-17）明确答复"仅提供训练平台与环境，**不含内置 agent**"。仓库只有预编译 `guandan.exe`/`guandan-linux` 与 Netty 对局服务器 jar；真正掼蛋逻辑仅 6 个 class。**唯一可复用物**：`guandan-java/engine/table.py` 的 in-process `Table(deck_data=..., first_player=...)`，可注入固定 108 张牌并从 Python 逐步驱动 → **规则一致性 diff** 的最小接口（需 JDK 17+，本机为 Java 11） |
-| **DanLM** (`dashidhy/DanLM`) | **Apache-2.0 + 第10条非商业附加条款** | **公开** `ckpts/`（DanLM_v1 `.pt`、DanZero_v3_rep_v1t `.onnx`） | **首选外部锚点**：另有 **16 个修复过 bug 的竞赛 baseline bot**，评测脚本支持 `--model-b bot:<name>` **外部机器人接口**；Botzone 掼蛋榜 #1。待核实：checkpoint 实际可下载性与引擎可移植性（README 提及 macOS ARM64） |
+| **DanLM** (`dashidhy/DanLM`) | **Apache-2.0 + 第10条非商业附加条款**（明确允许学术/个人/评估用途，禁商用） | **公开** `ckpts/`（DanLM_v1 `.pt`、DanZero_v3_rep_v1t `.onnx`） | **权重可下载（2026-10-14 实测）**，但**运行时只支持 Python 3.12 + macOS ARM64**：核心代码（encoding/model/engine/eval）全部是 `*.cpython-312-darwin.so` 编译件，**Windows 无法运行**。已下载到 `data/external/DanLM/`（2 个 int8 ONNX Q 网 + LICENSE + README；`.pt` 因架构代码不可得而跳过）。**已采纳其价值**：16 个修复过 bug 的竞赛 baseline bot（`--model-b bot:<name>` 外部机器人接口）已在本项目中作为对局面板锚点使用 |
 | **Danzero_plus** (`submit-paper/Danzero_plus`) | **无 license** | 公开 `q_network.ckpt`（PyTorch, 5.4 MB） | 权重可取但**权属不明**，仅作研究参考，不进入产品路径 |
 | DouZero / PerfectDou / DanZero 原版 | — | 需多 GPU/数月训练 | 算法不可迁移；**评测方法论可迁移**（每副牌打两次换阵营） |
 
