@@ -39,8 +39,14 @@ class FastRolloutPolicy:
     name = "FastRollout"
     description = "极快 rollout 策略：最小可压/炸弹/过牌 + 最大非炸弹结构先出"
 
-    def __init__(self, bomb_vs_opponent: bool = True):
+    def __init__(self, bomb_vs_opponent: bool = True,
+                 beat_over_teammate: str = "min"):
         self.bomb_vs_opponent = bool(bomb_vs_opponent)
+        # "min"       — always play the minimal beating response (historic)
+        # "pass_high" — pass instead when the trick leader is our TEAMMATE
+        #               and the minimal beat is a high card (>= K): do not
+        #               burn control cards to outrun a partner
+        self.beat_over_teammate = str(beat_over_teammate or "min")
 
     # -- entry ------------------------------------------------------------
     def choose_play(self, view: PlayerView) -> List[Card]:
@@ -50,12 +56,16 @@ class FastRolloutPolicy:
         leading = table.is_empty or table.last_played_player == pid
         if not leading:
             combo = table.current_combo
+            leader = table.last_played_player
             finder = ComboFinder(hand, view.level)
             resp = finder.pick_response(combo)
             if resp is not None and can_beat(resp, combo):
+                if (self.beat_over_teammate == "pass_high"
+                        and 0 <= leader < 4 and TEAMS[leader] == TEAMS[pid]
+                        and resp.main_rank.value >= Rank.K.value):
+                    return []
                 return list(resp.cards)
             if self.bomb_vs_opponent:
-                leader = table.last_played_player
                 if 0 <= leader < 4 and TEAMS[leader] != TEAMS[pid]:
                     bomb = finder._find_any_bomb()
                     if bomb is not None and can_beat(bomb, combo):

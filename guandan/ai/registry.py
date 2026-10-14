@@ -149,6 +149,10 @@ _i_fast = _builder.model("inner_model", "fast", "Fast 极速 rollout",
 _builder.param(_i_fast, "bomb_vs_opponent", "select", "True",
                label="对手领出时用炸弹",
                options={"True": "开", "False": "关"})
+_builder.param(_i_fast, "beat_over_teammate", "select", "min",
+               label="队友领出时",
+               options={"min": "仍最小可压", "pass_high": "高牌(≥K)改为过牌"},
+               hint="变体实验中，默认 min（面板 PASS 配置原样）")
 
 _i_rnd = _builder.model("inner_model", "round", "Round 轮次评分",
     description="统一公式 blind 视野变体（保留对照）", needs_full_info=True)
