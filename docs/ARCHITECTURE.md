@@ -34,7 +34,7 @@ guandan/ai/
   ismcts.py          变体：1 层 UCB（委托 sim_core；负结果见 module doc）
   agent.py           HeuristicAgent/BlindAgent（共享 blind 决策）、
                      InformedAgent（InformedScorer 适配）、MonteCarloAgent（suggest）
-  models/            内层模型适配器：informed / blind / round / exact
+  models/            内层模型适配器：fast（mc 默认）/ informed / blind / round / exact
   research/          归档研究（nn_value 价值网，负结果）
   registry.py        schema + 工厂（新增模型只改这里 + 前端元数据）
 
@@ -102,7 +102,7 @@ score = W.tempo  × 轮次节省
 | `ismcts` | 变体 | 1 层 UCB；`rollout_depth` 截断用**启发式叶**（价值网叶已移除） |
 | `blind` | 基线 | 统一公式 blind 视野；**行为已重定基线**（历史对比数据不跨基线混用） |
 | `llm` | 功能 | DeepSeek 端到端；仅适配统一打分引用，不参与算法对比 |
-| 内层 `informed/blind/round/exact` | 模拟内策略 | `exact` = 残局精确解（可选、非默认） |
+| 内层 `fast/blind/informed/round/exact` | 模拟内策略 | `fast` = **mc 默认**（面板 PASS，RESEARCH_NOTES 27.8）：最小可压/炸弹/过牌 + 最大非炸弹结构先出，比 informed 快 ~5x；`exact` = 残局精确解（可选、非默认） |
 
 ## 6. 研究归档（负结果也是资产）
 
