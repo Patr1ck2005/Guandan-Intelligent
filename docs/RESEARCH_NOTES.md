@@ -1481,6 +1481,33 @@ n=48 配对种子/格（seed 基 190000，与 blind 同阵对照；blind 四格�
 配对种子与全部原始对局在 `data/bench/panel_matrix.json` 与 eval store 的 `match`
 run 中（图表与回归基线自动继承）。
 
+### 27.9 资源纪律与对练配置（2026-10-13，用户指令）
+
+- **用户指令：注意不要过度占用本机资源。** 执行约定：重型实验（面板/臂扫描）默认
+  **≤4 workers**、串行、错峰；已有 8-worker 面板让它自然结束（中途杀掉重启用更低
+  并发反而总 CPU 时数更多）。面板预算从"一次全阵"改为"按问题切片"（如本轮只跑
+  2nd-egg 一个 bot 的裁决格）。
+- **对练网页的已存配置切换到面板旗舰**：本地 `config.json`（gitignore，不入库）此前
+  把 mc 钉在旧默认 `inner=informed, num_samples=128`——又慢（撞满 10s 时限）又弱
+  （informed 在响应上显著为害）。已原子写为 `inner=fast, num_samples=8`（27.8 的
+  PASS 配置），对练/建议延迟从 10s 量级降到 0.1s 量级。
+- `tools/combine_panel_cells.py`：把两次面板（48 + 60 新配对种子）的 per-game 记录
+  合并成单一 Wilson CI + 配对 delta，用于 2nd-egg 的 L2 裁决。
+
+## 28. 下一轮队列（按优先级）
+
+1. **2nd-egg L2 裁决**（面板运行中，seed 基 190048）：`combine_panel_cells.py` 合并
+   108 局判定真实胜率是否 ≥33%。若过线 → **L2 达成（3/4）**。
+2. **pass_high 变体筛选**（代码就绪，`c7f62b7`）：response-arms 30 位 ×4 workers，
+   对照 mc-fast-8；价值提升才进面板。
+3. **njupt 硬墙**（L3 主攻）：对局证据（27.2/27.7）表明响应价值是缺口
+   （bot +0.185 vs mc-fast +0.074）；特征路线已被否定（27.7），下一步是 rollout
+   策略本身的响应规则迭代（pass_high 是第一个），以及样本重分配——响应候选只有
+   ~7 个（top_n=5 已近全枚举），把省下的预算给首出或加样本无益（27.1），
+   真正的杠杆仍是 rollout 策略。
+4. **L4 教学界面**：registry/eval.js/arena.js 的旋钮 hint 已带实测结论；剩余是
+   把面板 verdict 徽章接到对局页（图表侧已自动继承 match runs）。
+
 ## 6. 外部锚点候选（"部署别人的模型"的可行性，一手核实）
 
 | 候选 | 许可证 | 权重 | 可用性结论 |
