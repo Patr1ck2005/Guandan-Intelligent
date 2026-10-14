@@ -39,9 +39,18 @@ def wilson(wins, n, z=1.96):
 
 
 def main() -> None:
-    paths = sys.argv[1:2] or ["data/bench/panel_matrix.json"]
-    if len(sys.argv) > 2:
-        paths = sys.argv[1:3]
+    args = sys.argv[1:]
+    if "--pair" in args:
+        i = args.index("--pair")
+        paths = args[:i] or ["data/bench/panel_matrix.json"]
+        a_name, b_name = args[i + 1], args[i + 2]
+        bot = args[i + 3] if len(args) > i + 3 else "2nd-egg-pancake"
+        _pair_mode(paths[-1], a_name, b_name, bot)
+        return
+    if len(args) > 1:
+        paths = args[:2]
+    else:
+        paths = args or ["data/bench/panel_matrix.json"]
     model, bot = "mc-fast-8", "2nd-egg-pancake"
     games = []
     for p in paths:
@@ -74,6 +83,38 @@ def main() -> None:
         print(f"paired win delta vs blind: {sum(diffs)/n:+.4f} "
               f"[{boots[100]:+.4f}, {boots[3899]:+.4f}] "
               f"{'SIG' if boots[100] > 0 or boots[3899] < 0 else 'ns'}")
+
+    # --generic mode: paired delta between ANY two arms of ONE file--
+    # usage: python tools/combine_panel_cells.py <file> --pair A B <bot>
+    if "--pair" in sys.argv:
+        i = sys.argv.index("--pair")
+        a_name, b_name = sys.argv[i + 1], sys.argv[i + 2]
+        bot2 = sys.argv[i + 3] if len(sys.argv) > i + 3 else bot
+        _pair_mode(paths[-1], a_name, b_name, bot2)
+
+
+def _pair_mode(path, a_name, b_name, bot):
+    """Paired win delta between any two arms of ONE panel file."""
+    ga = cell_games(path, a_name, bot)
+    gb = cell_games(path, b_name, bot)
+    if not ga or len(ga) != len(gb):
+        print(f"pair mode: missing/unbalanced cells "
+              f"({len(ga)} vs {len(gb)} games) for {a_name}/{b_name} vs {bot}")
+        return
+    diffs = [x - y for x, y in zip(ga, gb)]
+    rng = random.Random(7)
+    boots = []
+    for _ in range(4000):
+        s = [diffs[rng.randrange(len(diffs))] for _ in range(len(diffs))]
+        boots.append(sum(s) / len(s))
+    boots.sort()
+    lo2, hi2 = wilson(sum(ga), len(ga))
+    print(f"{a_name} vs {bot}: {100*sum(ga)/len(ga):.1f}% n={len(ga)} "
+          f"Wilson[{100*lo2:.1f}, {100*hi2:.1f}]")
+    print(f"paired win delta {a_name} - {b_name}: "
+          f"{sum(diffs)/len(diffs):+.4f} "
+          f"[{boots[100]:+.4f}, {boots[3899]:+.4f}] "
+          f"{'SIG' if boots[100] > 0 or boots[3899] < 0 else 'ns'}")
 
 
 if __name__ == "__main__":
