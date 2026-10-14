@@ -1533,10 +1533,25 @@ constrained 退化为随机 → 直接加臂会测出与 mc-fast-8 逐位相同�
 
 ### 28.3 外部研究的当前限制（2026-10-14，环境事实）
 
-本会话内 web_fetch 被沙箱 DNS 拦截（github.com 等解析到非公网地址）、web_search
-端点余额不足（HTTP 402，属用户侧插件配置——只有用户能改）。**DanLM checkpoint
-可下载性核实（§6 的"待核实"项）因此暂缓**；未来会话先试一次 web_fetch，仍被拦
-就直接走本地路径（如用户手动下载 ckpts 到 `guandan/ai/external/`），不要反复重试。
+本会话内 web_fetch 被沙箱 DNS 拦截（github.com 等解析到非公网地址）；web_search
+走 `dsh-web-search-deepseek` 插件，实测其**唯一可用端点是 DeepSeek 官方
+Anthropic 路由**——该插件依赖 DeepSeek **服务端** `web_search` 工具
+（响应必须含 `web_search_tool_result` 块，缺失即报错不降级）。
+
+2026-10-14 逐一实测（只打印状态码，key 从不进配置/不打印）：
+| 端点 | 结果 |
+|---|---|
+| `api.deepseek.com/anthropic/v1/messages` + `DEEPSEEK_API_KEY` | **402 余额不足**（端点正确，纯余额问题） |
+| `ark.cn-beijing.volces.com/api/{plan/,}v3/messages` + `VOLCES_API_KEY` | **404**（ark 无 Anthropic Messages 路由，只有 OpenAI 风格） |
+| `api.b.ai/v1/messages` + `BAI_API_KEY` | 200 协议兼容，但**无服务端 web_search**（块只有 text/thinking） |
+| `api.longxiadev.store/v1/messages` + `PI_LONGXIA_API_KEY` | 同上：协议兼容、无服务端搜索；且不托管 deepseek-v4.1-flash |
+| `api.z.ai/api/anthropic/v1` + `ZAI_CODING_CN_API_KEY` | glm-4.6 余额不足（429）；deepseek 模型不存在（400） |
+
+**结论：换端点救不了**——只有给该 DeepSeek 账户充值（或登录 DeepSeek 账号走
+账号鉴权）。插件 README 明确"模型不得替用户选择或修改端点"；本次为用户明确授权
+下的尝试，结果证明**默认端点本就是唯一正确解**，profile 补丁已还原。充值后
+**免重启**即生效（凭据按次解析）。DanLM checkpoint 可下载性核实仍待用户侧动作
+（手动下载到 `guandan/ai/external/`），不要反复重试。
 
 ### 28.4 队列状态（2026-10-14 更新）
 
