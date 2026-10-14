@@ -47,6 +47,21 @@ const CCN = {deduction:'确定推演',sampling:'不确定采样',endgame:'残局
 // Model algorithm descriptions and parameters
 // ==================================================================
 const MODEL_INFO = {
+  fast: {
+    name: 'Fast 极速 rollout',
+    desc: '面板 PASS 旗舰内层（27.8）：最小可压→对手领出时炸弹→过牌；领出最大非炸弹结构。比 informed 快 5x。',
+    flow: `应答：最小可压（memoised pick_response）
+  → 压不过且是对手领出：出一枚炸弹
+  → 否则过牌
+领出：点数直方图上的最大安全非炸弹结构
+（连对≥3对 → 三带二 → 顺子5 → 对 → 单小；
+  结构不含级牌与王，保证逐个可解析）
+rollout 只需要 argmax 动作，不需要逐候选打分——
+这就是它比 informed 快约 5 倍的原因。`,
+    params: [
+      {key:'bomb_vs_opponent', label:'对手领出时用炸弹', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
+    ]
+  },
   informed: {
     name: 'Informed 控权评分',
     desc: '统一公式 informed 视野：已知四家手牌，固定子结构 × 3 个权重旋钮。',
@@ -145,10 +160,10 @@ score = W.tempo × 轮次节省(estimate_rounds估计 + 小额利用率)
 4. 胜率排序 → 投票选出最优候选
 5. 超时保护：time_limit_ms`,
     params: [
-      {key:'num_samples', label:'采样次数', type:'int', dflt:128, step:16},
+      {key:'num_samples', label:'采样次数', type:'int', dflt:8, step:1, hint:'8 = 面板验证配置 mc-fast-8（27.8）'},
       {key:'time_limit_ms', label:'超时限制(ms)', type:'int', dflt:10000, step:1000},
       {key:'sampler', label:'采样器', type:'select', dflt:'random', opts:{random:'Random 纯随机',constrained:'Constrained 约束'}},
-      {key:'inner', label:'内层模型', type:'ref', dflt:'informed', refs:['blind','informed','round','exact']},
+      {key:'inner', label:'内层模型', type:'ref', dflt:'fast', refs:['fast','blind','informed','round','exact'], hint:'fast = 面板 PASS 旗舰内层；informed 在响应决策上显著为害（27.2）'},
       {key:'enumerator', label:'候选枚举', type:'ref', dflt:'full', refs:['full','top_n','memory']},
       {key:'crn_enabled', label:'公共随机数CRN', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
       {key:'two_stage', label:'两阶段评审', type:'select', dflt:'False', opts:{'True':'开','False':'关'}},

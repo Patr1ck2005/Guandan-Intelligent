@@ -45,13 +45,21 @@ _random = _builder.model("decider", "random", "Random 随机基线",
 _builder.param(_random, "pass_prob", "float", 0.3, label="响应时随机过牌率",
                hint="仅用于随机基线：以该概率直接过牌，其余情况随机出牌")
 
+# Defaults are the PANEL-VALIDATED flagship configuration (RESEARCH_NOTES
+# 27.8: mc-fast-8, 6 significant gains / 0 regressions vs the 4-bot panel at
+# n=48 paired seeds, L1 met). The historic defaults (inner=informed,
+# num_samples=128) were neither: the informed rollout is significantly WORSE
+# than fast/blind on response decisions (27.2) and 5x slower, and 128 samples
+# only converge faster to the rollout's biased value (27.1).
 _mc = _builder.model("decider", "mc", "MC 蒙特卡洛",
     description="CRN公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审", is_mc=True)
-_builder.param(_mc, "num_samples", "int", 128, label="采样次数")
+_builder.param(_mc, "num_samples", "int", 8, label="采样次数",
+               hint="8 = 面板验证配置 mc-fast-8；样本增多只收敛到 rollout 价值偏差，不提升")
 _builder.param(_mc, "time_limit_ms", "int", 10000, label="时限(ms)")
 _builder.param(_mc, "sampler", "select", "random", label="采样器",
                options={"random": "RandomSampler", "constrained": "ConstrainedSampler"})
-_builder.param(_mc, "inner", "ref", "informed", label="内层模型", ref_category="inner_model")
+_builder.param(_mc, "inner", "ref", "fast", label="内层模型", ref_category="inner_model",
+               hint="fast = 面板 PASS 旗舰内层；informed 在响应决策上显著为害（27.2）")
 _builder.param(_mc, "enumerator", "ref", "top_n", label="候选枚举", ref_category="enumerator")
 _builder.param(_mc, "crn_enabled", "select", "True", label="公共随机数CRN",
                options={"True": "开", "False": "关"})
@@ -280,7 +288,11 @@ def create_agent_for_player(config: dict, player_id: int):
 
     if decider_id in ("mc", "ismcts"):
         sampler_id = params.get("sampler", "random")
-        inner_id = params.get("inner", "informed")
+        # MC's default inner is the panel-validated "fast" (RESEARCH_NOTES
+        # 27.8: 6 significant gains / 0 regressions vs the 4-bot panel);
+        # ISMCTS keeps its historic default.
+        inner_id = params.get("inner", "fast" if decider_id == "mc"
+                              else "informed")
         enumerator_id = params.get("enumerator", "top_n")
 
         inner_params = config.get("inner_model", {}).get("model_params", {}).get(inner_id, {})
@@ -327,7 +339,8 @@ def create_agent_for_player(config: dict, player_id: int):
         from .mc_decider import MCDecider
         return MCDecider(
             sampler=sampler, inner=inner, enumerator=enumerator,
-            num_samples=max(1, _to_int(params, "num_samples", 128)),
+            num_samples=max(1, _to_int(params, "num_samples",
+                                       8 if decider_id == "mc" else 128)),
             time_limit_ms=_to_int(params, "time_limit_ms", 10000),
             crn_enabled=_to_bool(params.get("crn_enabled"), True),
             two_stage=_to_bool(params.get("two_stage"), False),

@@ -15,7 +15,8 @@ const MODEL_PARAMS = {
   mc: [
     { key: 'num_samples', label: '样本', dflt: 8 },
     { key: 'time_limit_ms', label: '时限ms', dflt: 500 },
-    { key: 'inner', label: '内层', dflt: 'blind', opts: ['blind', 'informed', 'round', 'exact'] },
+    { key: 'inner', label: '内层', dflt: 'fast', opts: ['fast', 'blind', 'informed', 'round', 'exact'],
+      hint: 'fast = 面板 PASS 旗舰内层（27.8：6 显著增益/0 回归）；informed 在响应决策上显著为害' },
     { key: 'enumerator', label: '枚举', dflt: 'top_n', opts: ['full', 'top_n', 'memory'] },
     { key: 'crn_enabled', label: 'CRN', dflt: 'True', opts: ['True', 'False'] },
     { key: 'two_stage', label: '两阶段', dflt: 'False', opts: ['True', 'False'] },
@@ -34,7 +35,7 @@ const MODEL_PARAMS = {
   ismcts: [
     { key: 'max_iterations', label: '迭代', dflt: 80 },
     { key: 'time_limit_ms', label: '时限ms', dflt: 300 },
-    { key: 'inner', label: '内层', dflt: 'blind', opts: ['blind', 'informed', 'round', 'exact'] },
+    { key: 'inner', label: '内层', dflt: 'blind', opts: ['fast', 'blind', 'informed', 'round', 'exact'] },
     { key: 'enumerator', label: '枚举', dflt: 'full', opts: ['full', 'top_n', 'memory'] },
     { key: 'rollout_depth', label: '截断', dflt: 0 },
   ],
