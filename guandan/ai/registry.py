@@ -80,7 +80,7 @@ _builder.param(_mc, "reward", "select", "binary", label="模拟收益",
 _builder.param(_mc, "fusion_depth", "int", 0, label="公共信息rollout层数",
                hint="实测中性偏负（中局 −0.003~−0.015），默认关闭")
 _builder.param(_mc, "exact_below_cards", "int", 0, label="精确叶阈值(张)",
-               hint="实测残局 regret 0.645→0.345（仅8样本即胜64样本），外部对局验证中")
+               hint="已否定：残局 regret 虽降（0.645→0.345），外部面板 vs njupt 48 配对种子 delta −2.1pp ns（0/48 vs 1/48，margin/levels 均更差），默认关闭")
 _builder.param(_mc, "exact_time_limit_ms", "int", 2000, label="精确叶时限(ms)")
 
 # IS-MCTS — baseline 1-level implementation + stage-4 rollout cutoff slot
