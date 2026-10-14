@@ -61,7 +61,7 @@ rollout 只需要 argmax 动作，不需要逐候选打分——
     params: [
       {key:'bomb_vs_opponent', label:'对手领出时用炸弹', type:'select', dflt:'True', opts:{'True':'开','False':'关'}},
       {key:'beat_over_teammate', label:'队友领出时', type:'select', dflt:'min', opts:{min:'仍最小可压',pass_high:'高牌(≥K)改为过牌'},
-       hint:'变体实验中，默认 min（面板 PASS 配置原样）'},
+       hint:'实测响应价值更差（-0.125 vs min），默认 min'},
     ]
   },
   informed: {

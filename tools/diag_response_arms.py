@@ -140,6 +140,13 @@ def eval_point(args):
         arms[f"mc-fast-{s}"] = build_player_agent({
             "id": "mc", "num_samples": s, "time_limit_ms": 120000,
             "inner": "fast", "enumerator": "top_n"})
+        # pass_high variant (commit c7f62b7): the fast policy passes instead
+        # of outrunning a TEAMMATE when the minimal beat is a high card (>=K).
+        # Screened here before any panel is spent on it.
+        arms[f"mc-fast-hb-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
+            "inner": "fast", "enumerator": "top_n",
+            "inner.beat_over_teammate": "pass_high"})
         # EPIMC-lite: ONE public-information (blind) ply at the top of the
         # rollout, then the fast policy. The response disaster of the fully
         # informed inner is fusion; check whether a single blind ply on the
@@ -192,7 +199,7 @@ def main() -> None:
     ordered = ["blind", "bot"]
     for s in SAMPLE_GRID:
         ordered += [f"mc-inf-{s}", f"mc-blind-{s}", f"mc-fast-{s}",
-                    f"mc-fast-f1-{s}"]
+                    f"mc-fast-hb-{s}", f"mc-fast-f1-{s}"]
     for arm in ordered:
         vs = [r[arm] for r in rows if r.get(arm) is not None]
         rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]
