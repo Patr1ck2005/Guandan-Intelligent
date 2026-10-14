@@ -40,12 +40,32 @@ def wilson(wins, n, z=1.96):
 
 def main() -> None:
     args = sys.argv[1:]
+    if "--merge" in args:
+        i = args.index("--merge")
+        out, ins = args[i + 1], args[i + 2:]
+        merged = {"cells": {}}
+        for p in ins:
+            d = json.load(open(p, encoding="utf-8"))
+            merged["games"] = d.get("games")
+            merged["seed_base"] = d.get("seed_base")
+            merged["bots"] = d.get("bots", merged.get("bots"))
+            merged["cells"].update(d.get("cells", {}))
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(merged, f, ensure_ascii=False)
+        print(f"merged {len(ins)} files -> {out} "
+              f"({len(merged['cells'])} cells)")
+        return
     if "--pair" in args:
+        # canonical order: <file> --pair ARM_A ARM_B [bot]
         i = args.index("--pair")
-        paths = args[:i] or ["data/bench/panel_matrix.json"]
-        a_name, b_name = args[i + 1], args[i + 2]
+        if i < 1:
+            print("usage: combine_panel_cells.py <file> --pair A B [bot]")
+            return
+        path = args[i - 1]
+        a_name = args[i + 1]
+        b_name = args[i + 2]
         bot = args[i + 3] if len(args) > i + 3 else "2nd-egg-pancake"
-        _pair_mode(paths[-1], a_name, b_name, bot)
+        _pair_mode(path, a_name, b_name, bot)
         return
     if len(args) > 1:
         paths = args[:2]
