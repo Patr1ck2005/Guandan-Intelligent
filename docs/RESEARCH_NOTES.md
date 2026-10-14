@@ -1,4 +1,4 @@
-﻿# 算法研究笔记与路线图
+# 算法研究笔记与路线图
 
 > 本文记录**影响方向**的外部证据、本项目自己的实测结论，以及据此排定的
 > 实现顺序。每条都标注证据等级：**公开证据**（附链接）/ **本项目实测** /
@@ -1518,10 +1518,14 @@ registry 现成旋钮（`sampler: random|constrained`），**从未被任何仪�
 （实现按 rank 值约束、**跨牌型过度约束**——过对 7 也约束单张 >7，粗糙但方向合理；
 真实对局里 tracker 有 pass 历史，MC 的 CRN 池会被约束）。
 
-**测量陷阱（先修仪器再测）**：响应臂/漂移仪器的构造局面**不带 ActionLog pass 历史**
-（`record_pass` 只进 TableState）→ tracker 为 None → constrained 退化为随机 →
-直接加臂会测出与 mc-fast-8 逐位相同的假对照。需让仪器驱动过程的过牌写入
-ActionLog（或构造时附加），才能公平测量。排在 exact-leaf 裁决之后。
+**测量陷阱（已修，含一个测量学后果）**：响应臂/漂移仪器的构造局面原本**不带
+ActionLog pass 历史**（`record_pass` 只进 TableState）→ tracker 为 None →
+constrained 退化为随机 → 直接加臂会测出与 mc-fast-8 逐位相同的假对照。
+`response_view()` 已修（4d9fe49，测试锁定）。**后果（防伪结论）**：tracker 一旦
+非空，**blind 臂的评分含 tracker 项（如"tracker掩护"）、bot 臂也可能读它**——
+这些基线臂在 2026-10-14 之后的数值与 27.2/27.6 的历史数值**不再可比**（同轮内
+各臂共享同一 view，配对比较仍公平；mc 系臂的顶层枚举/rollout 不受影响：rollout
+内视图照旧无 log）。跨轮比较 mc 系臂仍然有效。
 
 ### 28.4 队列状态（2026-10-14 更新）
 
