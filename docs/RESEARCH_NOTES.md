@@ -1490,7 +1490,10 @@ run 中（图表与回归基线自动继承）。
 - **对练网页的已存配置切换到面板旗舰**：本地 `config.json`（gitignore，不入库）此前
   把 mc 钉在旧默认 `inner=informed, num_samples=128`——又慢（撞满 10s 时限）又弱
   （informed 在响应上显著为害）。已原子写为 `inner=fast, num_samples=8`（27.8 的
-  PASS 配置），对练/建议延迟从 10s 量级降到 0.1s 量级。
+  PASS 配置），对练/建议延迟从 10s 量级降到 0.1s 量级。**运行时验证**（2026-10-13）：
+  经 Project Hub 入口启动（真实端口 **8766**——AGENTS.md 的 8765 已过时；8765 当前
+  被用户自己的 ssh 隧道占用，勿动），`/api/config` 实测返回
+  `default_model=mc, inner=fast, num_samples=8` ✓，主页 200。
 - `tools/combine_panel_cells.py`：把两次面板（48 + 60 新配对种子）的 per-game 记录
   合并成单一 Wilson CI + 配对 delta，用于 2nd-egg 的 L2 裁决。
 
