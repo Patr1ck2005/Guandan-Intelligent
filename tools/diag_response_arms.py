@@ -43,6 +43,30 @@ from guandan.state_utils import apply_play
 
 SAMPLE_GRID = (8,)
 
+
+def response_view(st):
+    """PlayerView for seat 0 WITH the pass history the harvest implied.
+
+    The ConstrainedSampler reads view.tracker._pass_history; the harvested
+    states (seat 1 leads, seats 2/3 pass) only recorded passes on the
+    TableState, so without this the tracker is None and a constrained-sampler
+    arm silently degrades to the random sampler - a bit-identical fake
+    control. The log here mirrors exactly what the harvest did.
+    """
+    from guandan.ai.action_log import ActionLog
+    lead = st.table.current_combo
+    if lead is None or st.table.last_played_player < 0:
+        return view
+    log = ActionLog()
+    leader = st.table.last_played_player
+    log.record_play(trick_id=st.trick_number, player=leader,
+                    cards=list(lead.cards), combo=lead)
+    p = (leader + 1) % 4
+    while p != 0:                       # the pass chain up to seat 0
+        log.record_pass(trick_id=st.trick_number, player=p, table_combo=lead)
+        p = (p + 1) % 4
+    return PlayerView(st, 0, action_log=log)
+
 BOMB_TYPES = None
 
 
@@ -147,6 +171,13 @@ def eval_point(args):
             "id": "mc", "num_samples": s, "time_limit_ms": 120000,
             "inner": "fast", "enumerator": "top_n",
             "inner.beat_over_teammate": "pass_high"})
+        # Constrained sampler arm: determinizations honor pass history
+        # (response_view attaches the log). The instrument trap this arm
+        # existed to avoid: without the log the sampler silently degrades to
+        # random and the arm is a bit-identical fake control.
+        arms[f"mc-fast-cs-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
+            "inner": "fast", "enumerator": "top_n", "sampler": "constrained"})
         # EPIMC-lite: ONE public-information (blind) ply at the top of the
         # rollout, then the fast policy. The response disaster of the fully
         # informed inner is fusion; check whether a single blind ply on the
@@ -160,7 +191,7 @@ def eval_point(args):
            "median": med, "max": vals[0], "mean": sum(vals) / len(vals)}
     for name, agent in arms.items():
         random.seed(seed)
-        play = agent.choose_play(PlayerView(st, 0)) or []
+        play = agent.choose_play(response_view(st)) or []
         key = "PASS" if not play else tuple(sorted(x.id for x in play))
         if key in key_val:
             row[name] = key_val[key]
@@ -199,7 +230,7 @@ def main() -> None:
     ordered = ["blind", "bot"]
     for s in SAMPLE_GRID:
         ordered += [f"mc-inf-{s}", f"mc-blind-{s}", f"mc-fast-{s}",
-                    f"mc-fast-hb-{s}", f"mc-fast-f1-{s}"]
+                    f"mc-fast-hb-{s}", f"mc-fast-cs-{s}", f"mc-fast-f1-{s}"]
     for arm in ordered:
         vs = [r[arm] for r in rows if r.get(arm) is not None]
         rk = [r[f"{arm}_rank"] for r in rows if r.get(f"{arm}_rank")]
