@@ -1511,12 +1511,16 @@ run 中（图表与回归基线自动继承）。
 （顺带修正：本轮面板 mc-fast 格远慢于历史格的原因未完全定位，机器 32 核有余量、
 worker 池正常起落，怀疑与并发外部负载有关；后续重型实验按 27.9 纪律 ≤4 workers。）
 
-### 28.2 下一候选：ConstrainedSampler（预研，未测）
+### 28.2 下一候选：ConstrainedSampler（已筛选，否定）
 
-registry 现成旋钮（`sampler: random|constrained`），**从未被任何仪器或面板测过**。
-机制：对手在 rank X 上过牌（单/对/三）→ 把 >X 的 rank 从该对手的采样分布里挪走
-（实现按 rank 值约束、**跨牌型过度约束**——过对 7 也约束单张 >7，粗糙但方向合理；
-真实对局里 tracker 有 pass 历史，MC 的 CRN 池会被约束）。
+registry 现成旋钮（`sampler: random|constrained`）。机制：对手在 rank X 上过牌
+（单/对/三）→ 把 >X 的 rank 从该对手的采样分布里挪走（按 rank 值约束、跨牌型
+过度约束）。harness 修复（response_view 带过牌历史 + 测试锁定）后于 2026-10-14
+筛选（24 位 normal，30 种子产 24 可用位）：**mc-fast-cs-8 = −0.0515 vs 集均、
+best-in-set 29.2%**，配对 mc-fast-8 − cs = **+0.1250 [−0.1250, +0.3611] ns**
+（基线占优）。方向为负，与 pass_high/fusion/hb 同簇——**采样分布约束在响应
+决策上无价值，不进面板**。旋钮保持默认 random，hint 不加（registry 未暴露
+sampler 到 mc schema）。
 
 **测量陷阱（已修，含一个测量学后果）**：响应臂/漂移仪器的构造局面原本**不带
 ActionLog pass 历史**（`record_pass` 只进 TableState）→ tracker 为 None →
