@@ -1644,10 +1644,18 @@ DanLM 81.9%——差距 ~76-80pp。即便口径有差异（单轮 vs 整局、�
 | DouZero / PerfectDou / DanZero 原版 | — | 需多 GPU/数月训练 | 算法不可迁移；**评测方法论可迁移**（每副牌打两次换阵营） |
 | **DanZero+**（arXiv 2312.02561） | 论文（未查权重许可） | 无公开权重记录 | **SOTA 后继**（"Dominating the GuanDan Game through RL"）。搜索结果显示其对最强规则 bot 达 ~80% 胜率——**待一手核实具体表格**后入图 |
 | **OpenGuanDan benchmark**（arXiv 2602.00676） | 论文（仓库无 license，见上） | 无 | **大规模基准平台**：GuanDan 高效仿真 + 学习式/规则式 agent 综合评测；其对比表含 SDMC / DanZero / GS2 / Rule One-Four（GS2 = subgame solving，较 SDMC/DanZero +5-10%）。**可迁移的是评测协议与对照数字**，非权重 |
+| **FableDan** (`lrx0716/FableDan`) | **Apache-2.0 + 非商业附加**（学术/个人可用，商用需书面许可） | **不含任何已训练权重**（README 明示 weights/checkpoints/papers 均不含） | **已下载到 `data/external/FableDan/`（46KB 源码）**：纯 Python 全管线（规则引擎 `cards/combos/engine` + ~48 token tokenizer + PyTorch 训练模型 + **NumPy 推理 `model_np.py`，零重依赖** + DMC 自博弈训练 + Botzone bot），**跨平台**，推理 ~20-40ms/决策。**无权重 → 本机采用只能自己训练**；`train_fast.py`（CPU actors + GPU 推理/学习）需要 CUDA torch。**本机有 RTX 4060 8GB**（2026-10-14 实测）→ 技术可行，但属 GPU 重占用，**须用户明确同意**后再动 |
 
-**结论**：真正的"抄/部署"路径指向 **DanLM**（有许可证 + 有权重 + 有外部 bot
-接口 + 有 baseline bot 群体），而不是 OpenGuanDan（只有环境）。OpenGuanDan 的
-价值在于**规则一致性校验**。
+**结论（2026-10-14 修订，一手核实后）**：**没有任何"拿来就能跑"的强外部模型可在这台
+Windows 机器上部署**——DanLM/DanZero 有许可证有权重但运行时锁定 macOS ARM64（编译件
+无源码）；FableDan 跨平台但**不含权重**；OpenGuanDan 只有环境且无 license；
+Danzero_plus 权属不明。因此"采纳他人模型"在本机的现实形态是：
+1. **已采纳的部分**：16 个修复过 bug 的竞赛 bot 作为对局面板锚点（已在本项目中运行）；
+2. **可训练的路径**：FableDan 纯 Python 框架 + 本机 RTX 4060（需装 CUDA torch，GPU
+   占用数小时～数天，须用户同意）；
+3. **须重实现的路径**：DanZero V1T 的 int8 ONNX（权重在手、图自描述），但 964 维手工
+   特征编码器要按论文重写——独立工程。
+OpenGuanDan 的价值仍在**规则一致性校验**（但需 JDK 17，本机 11）。
 
 ### 6.1 定稿（一手核实，见 `docs/OPEN_GUANDAN_STUDY.md`）
 
