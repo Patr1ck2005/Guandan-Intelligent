@@ -1281,9 +1281,10 @@ function renderParam(k, pdef, prefix, curVal, section) {
     const step = pdef.step || 1;
     inputHtml = `<input type="number" value="${curVal}" step="${step}" id="cfg-${prefix}${sec}-${k}" onchange="cfgChanged()" style="width:72px;background:#222;color:#ddd;border:1px solid #555;border-radius:4px;padding:5px 8px;font-size:0.95em">`;
   }
-  return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:5px">
+  return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:5px" ${pdef.hint ? `title="${String(pdef.hint).replace(/"/g, '&quot;')}"` : ''}>
     <span style="width:90px;text-align:right;font-size:0.95em;color:#aaa">${label}</span>
     ${inputHtml}
+    ${pdef.hint ? `<span title="${String(pdef.hint).replace(/"/g, '&quot;')}" style="cursor:help;color:#7a8aa0;font-size:0.85em" class="param-hint">ⓘ</span>` : ''}
   </div>`;
 }
 
