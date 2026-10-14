@@ -66,9 +66,27 @@ def play(seed, prof, bot):
 
 
 def cell(prof, bot, seeds, workers):
+    label = f"{bot}"
+    done = {"n": 0}
+    t0 = time.time()
     with cf.ProcessPoolExecutor(max_workers=workers) as ex:
-        rows = [f.result() for f in
-                (ex.submit(play, s, prof, bot) for s in seeds)]
+        futs = {ex.submit(play, s, prof, bot): i for i, s in enumerate(seeds)}
+        by_index = {}
+        for f in cf.as_completed(futs):
+            by_index[futs[f]] = f.result()
+            done["n"] += 1
+            # Progress lines: a long cell used to be a black box (the only
+            # output was the final per-cell summary), which cost several
+            # diagnostic rounds every time a cell ran slow. One line per
+            # quarter of the cell, wall-clock so far.
+            if done["n"] % max(1, len(seeds) // 4) == 0 or done["n"] == len(seeds):
+                print(f"    [{label}] {done['n']}/{len(seeds)} games "
+                      f"({time.time()-t0:.0f}s)", flush=True)
+    # CRITICAL: restore SEED ORDER. The per_game_* arrays are paired
+    # positionally across cells (same seed index = same game), and
+    # as_completed yields in completion order - without the re-sort every
+    # paired bootstrap in the panel would silently compare different games.
+    rows = [by_index[i] for i in range(len(seeds))]
     ok = [r for r in rows if "error" not in r]
     n = len(ok)
     if not n:
