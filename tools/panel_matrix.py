@@ -65,8 +65,8 @@ def play(seed, prof, bot):
             "rounds": res.rounds_played}
 
 
-def cell(prof, bot, seeds, workers):
-    label = f"{bot}"
+def cell(prof, bot, seeds, workers, label=None):
+    label = label or bot
     done = {"n": 0}
     t0 = time.time()
     with cf.ProcessPoolExecutor(max_workers=workers) as ex:
@@ -143,7 +143,7 @@ def main() -> None:
     for mname, prof in models.items():
         for bot in bots:
             t0 = time.time()
-            c = cell(prof, bot, seeds, workers)
+            c = cell(prof, bot, seeds, workers, label=f"{mname}|{bot}")
             out["cells"][f"{mname}|{bot}"] = c
             if not c["n"]:
                 print(f"  {mname:8s} vs {bot:26s} no games completed")
