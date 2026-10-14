@@ -96,11 +96,17 @@ def eval_point(args):
     # tool twice and diffing).
     for s in SAMPLE_GRID:
         arms[f"mc-inf-{s}"] = build_player_agent({
-            "id": "mc", "num_samples": s, "time_limit_ms": 10000,
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
             "inner": "informed", "enumerator": "top_n"})
         arms[f"mc-blind-{s}"] = build_player_agent({
-            "id": "mc", "num_samples": s, "time_limit_ms": 10000,
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
             "inner": "blind", "enumerator": "top_n"})
+        # Fast rollout inner (2026-10-13): on responses it matched mc-blind's
+        # value at 1/28 of the cost (tools/diag_response_arms.py); this arm
+        # checks the lead side before any panel is spent on it.
+        arms[f"mc-fast-{s}"] = build_player_agent({
+            "id": "mc", "num_samples": s, "time_limit_ms": 120000,
+            "inner": "fast", "enumerator": "top_n"})
     for tn in TOP_N_GRID:
         arms[f"mc-i8-tn{tn}"] = build_player_agent({
             "id": "mc", "num_samples": 8, "time_limit_ms": 10000,
@@ -159,7 +165,7 @@ def main() -> None:
     base_mean = sum(r["mean"] for r in rows) / N
     ordered = ["blind", "bot"]
     for s in SAMPLE_GRID:
-        ordered += [f"mc-inf-{s}", f"mc-blind-{s}"]
+        ordered += [f"mc-inf-{s}", f"mc-blind-{s}", f"mc-fast-{s}"]
     for tn in TOP_N_GRID:
         ordered.append(f"mc-i8-tn{tn}")
     for w in SMALL_LEAD_GRID:

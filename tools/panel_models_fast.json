@@ -1,0 +1,12 @@
+{
+ "blind": {
+  "id": "blind"
+ },
+ "mc-fast-8": {
+  "id": "mc",
+  "num_samples": 8,
+  "time_limit_ms": 120000,
+  "inner": "fast",
+  "enumerator": "top_n"
+ }
+}

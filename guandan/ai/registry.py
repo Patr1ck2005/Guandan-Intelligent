@@ -135,6 +135,13 @@ for k, v in {"tempo_weight":5.0,"bomb_discipline":1.0,
              "team_support":1.0,"pass_threshold":0.0}.items():
     _builder.param(_i_inf, k, "float", v, label=k, step=0.5)
 
+_i_fast = _builder.model("inner_model", "fast", "Fast 极速 rollout",
+    description="最小可压/炸弹/过牌 + 最大非炸弹结构先出；比 informed 快一个量级以上",
+    needs_full_info=True)
+_builder.param(_i_fast, "bomb_vs_opponent", "select", "True",
+               label="对手领出时用炸弹",
+               options={"True": "开", "False": "关"})
+
 _i_rnd = _builder.model("inner_model", "round", "Round 轮次评分",
     description="统一公式 blind 视野变体（保留对照）", needs_full_info=True)
 for k, v in {"tempo_weight":8.0,"bomb_discipline":1.0,
@@ -210,6 +217,9 @@ def _make_inner_agent(inner_id: str, params: dict):
     if inner_id == "informed":
         from .models.informed_scorer import InformedScorer
         return InformedScorer(**params)
+    elif inner_id == "fast":
+        from .models.fast_policy import FastRolloutPolicy
+        return FastRolloutPolicy(**params)
     elif inner_id == "round":
         from .models.round_scorer import RoundScorer
         return RoundScorer(**params)
