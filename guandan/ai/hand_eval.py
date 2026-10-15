@@ -12,6 +12,19 @@ from typing import Dict, List, Optional, Tuple
 from ..card import Card, Rank
 from ..combo import Combo, ComboType
 from ..combo_finder import ComboFinder
+from ..constants import (MAX_BOMB_SIZE, MAX_CONSECUTIVE_PAIRS,
+                         MAX_CONSECUTIVE_TRIPLES)
+
+
+def _runs(groups: int):
+    """Legal sequence runs (A counts low at the start; 2-start runs legal).
+
+    Mirrors combo_finder._sequence_runs so the hand-strength estimates count
+    the same plays the rules (and the candidate enumerators) allow.
+    """
+    for start in range(1, 15 - groups + 1):
+        run = [14 if (start + i) == 1 else (start + i) for i in range(groups)]
+        yield run[-1], run
 
 
 # Score weights for each combo type per card
@@ -138,7 +151,7 @@ def _estimate_rounds_uncached(hand: Tuple[Card, ...], level: int) -> int:
         nc = len(cards)
         total = nc + len(wilds)
         if total >= 4:
-            size = min(total, 8)
+            size = min(total, MAX_BOMB_SIZE)
             wild_need = max(0, size - nc)
             subset = cards[:size - wild_need] + wilds[:wild_need]
             parsed = parser.parse(subset)
@@ -187,14 +200,13 @@ def _find_largest_non_bomb(cards: List[Card], parser, level: int) -> Optional[Li
     wilds = [c for c in cards if c.is_wild(level)]
     normals = [c for c in cards if not c.is_wild(level)]
     normal_ranks = sorted(set(c.rank.value for c in normals
-                              if c.rank.value <= 14 and c.rank.value != 2))
+                              if c.rank.value <= 14))
 
     for length in (5,):  # 官方规则: straight is exactly 5 cards
-        for start in range(3, 14 - length + 2):
-            end = start + length - 1
+        for _strength, run in _runs(length):
             needed = 0
             subset = []
-            for r in range(start, end + 1):
+            for r in run:
                 matches = [c for c in normals if c.rank.value == r]
                 if matches:
                     subset.append(matches[0])
@@ -205,13 +217,13 @@ def _find_largest_non_bomb(cards: List[Card], parser, level: int) -> Optional[Li
                 if parsed and not parsed.is_bomb:
                     return subset + wilds
 
-    # Try consecutive pairs
+    # Try consecutive pairs (官方规则 caps 三连对 at exactly 3 pairs)
     if n >= 6:
-        for num_pairs in range(min(n // 2, 8), 2, -1):
-            for start in range(3, 14 - num_pairs + 2):
+        for num_pairs in range(min(n // 2, MAX_CONSECUTIVE_PAIRS), 2, -1):
+            for _strength, run in _runs(num_pairs):
                 needed = 0
                 subset = []
-                for r in range(start, start + num_pairs):
+                for r in run:
                     matches = [c for c in normals if c.rank.value == r]
                     available = min(len(matches), 2)
                     subset.extend(matches[:available])
@@ -221,13 +233,13 @@ def _find_largest_non_bomb(cards: List[Card], parser, level: int) -> Optional[Li
                     if parsed and not parsed.is_bomb:
                         return subset + wilds
 
-    # Try consecutive triples
+    # Try consecutive triples (官方规则 caps 钢板 at exactly 2 triples)
     if n >= 6:
-        for num_triples in range(min(n // 3, 5), 1, -1):
-            for start in range(3, 14 - num_triples + 2):
+        for num_triples in range(min(n // 3, MAX_CONSECUTIVE_TRIPLES), 1, -1):
+            for _strength, run in _runs(num_triples):
                 needed = 0
                 subset = []
-                for r in range(start, start + num_triples):
+                for r in run:
                     matches = [c for c in normals if c.rank.value == r]
                     available = min(len(matches), 3)
                     subset.extend(matches[:available])

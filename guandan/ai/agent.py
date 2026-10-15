@@ -22,7 +22,8 @@ from ..card import Card, Rank, effective_rank
 from ..combo import Combo, ComboType
 from ..combo_finder import ComboFinder
 from ..combo_compare import can_beat
-from ..constants import STRAIGHT_LEN
+from ..constants import (MAX_BOMB_SIZE, MAX_CONSECUTIVE_PAIRS,
+                         MAX_CONSECUTIVE_TRIPLES, STRAIGHT_LEN)
 from ..deck import Deck
 from ..game_state import GameState
 from ..rules import RulesEngine
@@ -49,6 +50,19 @@ class BaseAgent:
         raise NotImplementedError
 
 
+def _seq_runs(groups: int):
+    """Yield ``(strength, [rank_value, ...])`` for legal sequence runs.
+
+    A run may start with A counting LOW — the official smallest sequences
+    (A-2-3-4-5, AA2233, AAA222) — and start 2 is legal too (2-3-4-5-6). The
+    ``range(3, ...)`` loops these replace silently excluded both, so the
+    candidate enumerators fed to MC never offered those plays.
+    """
+    for start in range(1, 15 - groups + 1):
+        run = [14 if (start + i) == 1 else (start + i) for i in range(groups)]
+        yield run[-1], run
+
+
 def _enumerate_straight_flush_responses(hand: Tuple[Card, ...], table_combo: Combo,
                                         parser: ComboParser, level: int) -> List[Combo]:
     """The best SF strictly beating the table SF, capped to one candidate.
@@ -72,14 +86,13 @@ def _sf_candidates_above(hand: Tuple[Card, ...], table_combo: Combo,
 
     results = []
     for suit in suits:
-        for end in range(3 + length - 1, 15):
-            start = end - length + 1
-            if start < 3 or end <= table_combo.main_rank.value:
+        for strength, run in _seq_runs(length):
+            if strength <= table_combo.main_rank.value:
                 continue
             subset = []
             missing = 0
             ok = True
-            for rv in range(start, end + 1):
+            for rv in run:
                 matches = [c for c in normals
                            if c.rank.value == rv and c.suit == suit]
                 if matches:
@@ -93,9 +106,9 @@ def _sf_candidates_above(hand: Tuple[Card, ...], table_combo: Combo,
                 continue
             parsed = parser.parse(subset + wilds[:missing])
             if parsed and parsed.combo_type == ComboType.STRAIGHT_FLUSH:
-                if effective_rank(parsed.main_rank, level) > t_eff:
+                if parsed.main_rank.value > table_combo.main_rank.value:
                     results.append(parsed)
-    results.sort(key=lambda c: effective_rank(c.main_rank, level), reverse=True)
+    results.sort(key=lambda c: c.main_rank.value, reverse=True)
     return results
 
 
@@ -163,11 +176,11 @@ def _enumerate_responses(hand: Tuple[Card, ...], table_combo: Combo,
         else:
             length = table_combo.length
             t_end = table_combo.main_rank.value
-            for end in range(t_end + 1, 15):
-                start = end - length + 1
-                if start < 3: continue
+            for strength, run in _seq_runs(length):
+                if strength <= t_end:
+                    continue
                 needed = 0; subset = []
-                for rv in range(start, end + 1):
+                for rv in run:
                     matches = [c for c in normals if c.rank.value == rv]
                     if matches: subset.append(matches[0])
                     else: needed += 1
@@ -182,11 +195,11 @@ def _enumerate_responses(hand: Tuple[Card, ...], table_combo: Combo,
             t_end = table_combo.main_rank.value
             by_rank: dict = {}
             for c in normals: by_rank.setdefault(c.rank, []).append(c)
-            for end in range(t_end + 1, 15):
-                start = end - num_pairs + 1
-                if start < 3: continue
+            for strength, run in _seq_runs(num_pairs):
+                if strength <= t_end:
+                    continue
                 needed = 0; subset = []
-                for rv in range(start, end + 1):
+                for rv in run:
                     cs = by_rank.get(Rank(rv), [])
                     available = min(len(cs), 2)
                     subset.extend(cs[:available])
@@ -202,11 +215,11 @@ def _enumerate_responses(hand: Tuple[Card, ...], table_combo: Combo,
             t_end = table_combo.main_rank.value
             by_rank: dict = {}
             for c in normals: by_rank.setdefault(c.rank, []).append(c)
-            for end in range(t_end + 1, 15):
-                start = end - num_triples + 1
-                if start < 3: continue
+            for strength, run in _seq_runs(num_triples):
+                if strength <= t_end:
+                    continue
                 needed = 0; subset = []
-                for rv in range(start, end + 1):
+                for rv in run:
                     cs = by_rank.get(Rank(rv), [])
                     available = min(len(cs), 3)
                     subset.extend(cs[:available])
@@ -255,9 +268,8 @@ def _find_straight_flush_leads(hand: Tuple[Card, ...], parser: ComboParser,
     for suit, ranks_present in by_suit.items():
         if len(ranks_present) + wild_count < 5:
             continue
-        for start in range(3, 11):  # 5-run: start 3..10, end <= 14
-            end = start + 4
-            window = set(range(start, end + 1))
+        for _strength, run in _seq_runs(5):  # includes A-low and 2-start runs
+            window = set(run)
             present = window & ranks_present
             missing = 5 - len(present)
             if missing > wild_count:
@@ -273,8 +285,7 @@ def _find_straight_flush_leads(hand: Tuple[Card, ...], parser: ComboParser,
                 continue
             parsed = parser.parse(subset + wilds[:needed])
             if parsed and parsed.combo_type == ComboType.STRAIGHT_FLUSH:
-                from ..card import effective_rank as _eff
-                eff = _eff(parsed.main_rank, level)
+                eff = parsed.main_rank.value        # sequences rank naturally
                 if eff > best_eff:
                     best, best_eff = parsed, eff
     return [best] if best else []
@@ -377,18 +388,19 @@ def _generate_lead_candidates_uncached(finder: ComboFinder,
                     parsed = parser.parse(list(cards[:3]) + list(cs2[:2]))
                     if parsed: add(parsed)
 
-    # Straights: exactly 5 cards (官方规则 — no variable-length straights)
+    # Straights: exactly 5 cards (官方规则 — no variable-length straights).
+    # A-low and 2-start runs are legal (A-2-3-4-5, 2-3-4-5-6), so every rank
+    # below a joker can sit in a window; the old loop dropped rank 2 and every
+    # start below 3, which is why those plays never became candidates.
     # Rank index built once from by_rank (O(1) lookup per rank instead of a
     # linear scan of normals per window — profiling hotspot at ~90k scans).
     normals_by_rank = {rank: cards[0] for rank, cards in by_rank.items()
-                       if rank not in (Rank.TWO, Rank.SMALL_JOKER, Rank.BIG_JOKER)}
+                       if rank not in (Rank.SMALL_JOKER, Rank.BIG_JOKER)}
     for length in (STRAIGHT_LEN,):
         found_straight = False
-        for end in range(length + 2, 15):
-            start = end - length + 1
-            if start < 3: continue
+        for _strength, run in _seq_runs(length):
             needed = 0; subset = []
-            for r_val in range(start, end + 1):
+            for r_val in run:
                 c = normals_by_rank.get(Rank(r_val))
                 if c is not None: subset.append(c)
                 else: needed += 1
@@ -401,13 +413,11 @@ def _generate_lead_candidates_uncached(finder: ComboFinder,
         if found_straight and not caps["multi"]:
             break
 
-    # Consecutive pairs (连对): 3+ consecutive ranks with ≥2 cards each
-    for num_pairs in [3, 4, 5]:
-        for end in range(num_pairs + 2, 15):
-            start = end - num_pairs + 1
-            if start < 3: continue
+    # Consecutive pairs (连对): 官方规则 caps 三连对 at exactly 3 pairs.
+    for num_pairs in [MAX_CONSECUTIVE_PAIRS]:
+        for _strength, run in _seq_runs(num_pairs):
             needed = 0; subset = []
-            for r_val in range(start, end + 1):
+            for r_val in run:
                 cs = by_rank.get(Rank(r_val), [])
                 available = min(len(cs), 2)
                 subset.extend(cs[:available])
@@ -421,13 +431,11 @@ def _generate_lead_candidates_uncached(finder: ComboFinder,
         else: continue
         break
 
-    # Consecutive triples (钢板): 2+ consecutive ranks with ≥3 cards each
-    for num_triples in [2, 3]:
-        for end in range(num_triples + 2, 15):
-            start = end - num_triples + 1
-            if start < 3: continue
+    # Consecutive triples (钢板): 官方规则 caps 钢板 at exactly 2 triples.
+    for num_triples in [MAX_CONSECUTIVE_TRIPLES]:
+        for _strength, run in _seq_runs(num_triples):
             needed = 0; subset = []
-            for r_val in range(start, end + 1):
+            for r_val in run:
                 cs = by_rank.get(Rank(r_val), [])
                 available = min(len(cs), 3)
                 subset.extend(cs[:available])
@@ -446,7 +454,7 @@ def _generate_lead_candidates_uncached(finder: ComboFinder,
         nc = len(cards)
         total = nc + len(wilds_list)
         if total >= 4:
-            size = min(total, 8)
+            size = min(total, MAX_BOMB_SIZE)
             wild_need = max(0, size - nc)
             all_cards = list(cards[:size - wild_need]) + wilds_list[:wild_need]
             parsed = parser.parse(all_cards)

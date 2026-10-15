@@ -26,6 +26,7 @@ from typing import Dict, Optional, Tuple
 
 from ..card import Card, Rank
 from ..combo_parser import ComboParser
+from ..constants import MAX_CONSECUTIVE_PAIRS
 
 STRAIGHT_LEN = 5
 
@@ -72,10 +73,11 @@ def plan_hand(hand: Tuple[Card, ...], level: int) -> Dict[int, str]:
             if len(avail) < 1:
                 break
 
-    # 2. straights (exactly 5 consecutive, no 2s/jokers)
+    # 2. straights (exactly 5 consecutive; A-low and 2-start runs are legal)
     def try_range(start: int, length: int):
+        run = [14 if (start + i) == 1 else (start + i) for i in range(length)]
         subset, need = [], 0
-        for r in range(start, start + length):
+        for r in run:
             cands = [c for c in by_rank.get(Rank(r), []) if c.id not in plan]
             if cands:
                 subset.append(cands[0])
@@ -94,16 +96,19 @@ def plan_hand(hand: Tuple[Card, ...], level: int) -> Dict[int, str]:
                 return True
         return False
 
-    for start in range(3, 11):
+    # Every legal 5-run start: 1 (A counts low) through 10 (T-J-Q-K-A).
+    for start in range(1, 11):
         for _ in range(4):                     # several disjoint straights
             if not try_range(start, STRAIGHT_LEN):
                 break
 
-    # 3. consecutive pairs (3+ ranks with >= 2 each)
-    for num_pairs in (5, 4, 3):
-        for start in range(3, 15 - num_pairs + 1):
+    # 3. consecutive pairs (官方规则 caps 三连对 at exactly 3 pairs)
+    for num_pairs in (MAX_CONSECUTIVE_PAIRS,):
+        for start in range(1, 15 - num_pairs + 1):
+            run = [14 if (start + i) == 1 else (start + i)
+                   for i in range(num_pairs)]
             subset, need = [], 0
-            for r in range(start, start + num_pairs):
+            for r in run:
                 cands = [c for c in by_rank.get(Rank(r), []) if c.id not in plan]
                 take = min(2, len(cands))
                 subset.extend(cands[:take])

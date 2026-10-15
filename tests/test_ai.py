@@ -22,6 +22,63 @@ def _cards(indices): return [_c(i) for i in indices]
 
 
 # ==================================================================
+# Candidate funnel: the AI must be able to SEE the newly legal plays
+# ==================================================================
+
+def test_mc_candidates_include_ace_low_and_two_start_straights():
+    """A-2-3-4-5 and 2-3-4-5-6 must reach the flagship candidate set.
+
+    The parser/finder used to exclude every run starting at 2 or at a low Ace,
+    so the AI could neither play nor answer the two cheapest straights; this
+    guards the funnel from the finder into the MC candidates.
+    """
+    from guandan.ai.candidate_enum import create_enumerator
+
+    def card_of(rank, suit):
+        for i in range(108):
+            c = Card.from_id(i)
+            if c.rank == rank and c.suit == suit:
+                return c
+        raise AssertionError("card not found")
+
+    hand = (
+        card_of(Rank.A, Suit.CLUBS), card_of(Rank.TWO, Suit.DIAMONDS),
+        card_of(Rank.THREE, Suit.HEARTS), card_of(Rank.FOUR, Suit.SPADES),
+        card_of(Rank.FIVE, Suit.CLUBS), card_of(Rank.SIX, Suit.DIAMONDS),
+        card_of(Rank.TWO, Suit.SPADES), card_of(Rank.THREE, Suit.CLUBS),
+        card_of(Rank.FOUR, Suit.DIAMONDS), card_of(Rank.FIVE, Suit.HEARTS),
+        card_of(Rank.NINE, Suit.CLUBS), card_of(Rank.NINE, Suit.DIAMONDS),
+    )
+    for enum_id in ("full", "top_n"):
+        enum = create_enumerator(enum_id)
+        cands = enum.enumerate(hand=hand, view=None, is_lead=True,
+                               table_combo=None, level=2)
+        straights = {c.main_rank for c in cands
+                     if c.combo_type.name == "STRAIGHT"}
+        assert Rank.FIVE in straights, (enum_id, "A-2-3-4-5 missing as a lead")
+
+    # Response path: answering the smallest straight (A-2-3-4-5) with
+    # 2-3-4-5-6 must be offered — that window is the one the old range(3, ...)
+    # loop could never reach.
+    from guandan.combo_parser import ComboParser as _P
+    table = _P(2).parse([card_of(Rank.A, Suit.SPADES),
+                         card_of(Rank.TWO, Suit.CLUBS),
+                         card_of(Rank.THREE, Suit.DIAMONDS),
+                         card_of(Rank.FOUR, Suit.HEARTS),
+                         card_of(Rank.FIVE, Suit.SPADES)])
+    assert table is not None and table.combo_type.name == "STRAIGHT"
+    for enum_id in ("full", "top_n"):
+        enum = create_enumerator(enum_id)
+        responses = enum.enumerate(hand=hand, view=None, is_lead=False,
+                                   table_combo=table, level=2)
+        names = {c.combo_type.name for c in responses}
+        assert "STRAIGHT" in names, (enum_id, "no straight response offered")
+        ranks = {c.main_rank for c in responses
+                 if c.combo_type.name == "STRAIGHT"}
+        assert Rank.SIX in ranks, (enum_id, "2-3-4-5-6 response missing")
+
+
+# ==================================================================
 # Hand evaluation tests
 # ==================================================================
 
