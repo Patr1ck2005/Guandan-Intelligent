@@ -1054,6 +1054,67 @@ async function renderRunDetail(id) {
 
 const CHART_W = 660;
 
+// External reference points — PUBLISHED numbers, not measured here.
+// Source: DanLM README (github.com/dashidhy/DanLM), read 2026-10-14; the
+// metric is their "random single-round win rate" (1000 rounds, seed=42), which
+// is NOT identical to this project's panel win rate (level-change bookkeeping
+// and tribute details differ). They are shown side by side as an order-of-
+// magnitude yardstick only, never as a like-for-like delta.
+const EXTERNAL_REFS = {
+  source: 'DanLM README（github.com/dashidhy/DanLM，2026-10-14 读取）',
+  metric: '单轮胜率（1000 局 seed=42）',
+  rows: [
+    { bot: 'njupt-guandan-ai', pat: /njupt/i, vals: { DanZero: 0.714, 'DanZero V1T': 0.778, 'DanLM V1': 0.819 } },
+    { bot: 'chick-squad', pat: /chick/i, vals: { DanZero: 0.746, 'DanZero V1T': 0.808, 'DanLM V1': 0.821 } },
+    { bot: 'guanglan-iot', pat: /guanglan/i, vals: { DanZero: 0.773, 'DanZero V1T': 0.818, 'DanLM V1': 0.809 } },
+    { bot: 'egg-expert', pat: /egg-expert|expert/i, vals: { DanZero: 0.788, 'DanZero V1T': 0.832, 'DanLM V1': 0.823 } },
+    { bot: 'egg-pancake', pat: /pancake/i, vals: { DanZero: 0.791, 'DanZero V1T': 0.859, 'DanLM V1': 0.859 } },
+  ],
+  notes: [
+    'Botzone 掼蛋天梯 Elo：miai 1300.44 · DanLM 1178.45 · FableDan 1143.46（另一口径）。',
+    '对人类校准（论文数据）：GS2 42.5% · SDMC 39.6% · DanZero 34.3% —— 公开最强也**未过半**。',
+  ],
+};
+
+// Our best measured win rate against each external bot, read off the same
+// matchup rows the table above uses. When the bot is side A the row's rate is
+// the bot's, so ours is its complement.
+function ourBestVs(pat, matchups) {
+  let best = null, model = '';
+  for (const m of matchups) {
+    const aIsBot = pat.test(m.a || ''), bIsBot = pat.test(m.b || '');
+    if (!aIsBot && !bIsBot) continue;
+    const ours = aIsBot
+      ? (m.a_win_rate == null ? null : 1 - m.a_win_rate)
+      : m.a_win_rate;
+    if (ours == null) continue;
+    if (best == null || ours > best) { best = ours; model = aIsBot ? m.b : m.a; }
+  }
+  return { rate: best, model };
+}
+
+function externalRefsPanel(matchups) {
+  const E = EXTERNAL_REFS;
+  const models = ['DanZero', 'DanZero V1T', 'DanLM V1'];
+  let h = '<table class="ev"><tr><th>外部 bot</th>'
+    + models.map(m => `<th>${m}</th>`).join('')
+    + '<th>本机最好实测</th><th>量级差</th></tr>';
+  for (const row of E.rows) {
+    const ours = ourBestVs(row.pat, matchups);
+    const top = Math.max(...models.map(m => row.vals[m]));
+    h += `<tr><td>${escapeHtml(row.bot)}</td>`
+      + models.map(m => `<td class="mono">${pctTxt(row.vals[m])}</td>`).join('')
+      + `<td class="mono">${ours.rate == null ? '-' : pctTxt(ours.rate) + (ours.model ? ' <span style="color:#888">(' + escapeHtml(ours.model) + ')</span>' : '')}</td>`
+      + `<td class="mono bad">${ours.rate == null ? '-' : '−' + ((top - ours.rate) * 100).toFixed(0) + 'pp'}</td></tr>`;
+  }
+  h += '</table>';
+  h += `<div class="chart-note">外部列 = <b>公开数据</b>（${escapeHtml(E.metric)} · 出处：${escapeHtml(E.source)}）`;
+  h += '；本机列 = 本仓库面板实测（口径与公开数据<b>不同</b>，仅供量级对照）。';
+  for (const n of E.notes) h += '<br>' + n;
+  h += '</div>';
+  return h;
+}
+
 async function renderBenchmarkCharts() {
   const el = document.getElementById('eval-result');
   if (!el) return;
@@ -1094,6 +1155,7 @@ function chartPanel(d) {
   }
   h += '<h3>模型梯队（胜率 · Wilson 95% 置信区间）</h3>' + ladderChart(ladder);
   h += '<h3>对阵战绩（比分 A-B）</h3>' + matchupTable(matchups);
+  h += '<h3>外部参照（公开 SOTA vs 本机实测）</h3>' + externalRefsPanel(matchups);
   h += '<h3>时间线（每次运行的最好胜率）</h3>' + timelineChart(timeline);
   return h;
 }

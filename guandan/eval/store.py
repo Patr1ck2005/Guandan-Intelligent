@@ -345,18 +345,37 @@ def _as_float(v) -> Optional[float]:
 
 
 def _model_label(profile) -> Optional[str]:
-    """Display label for a model profile dict (or a bare id string)."""
+    """Display label for a model profile dict (or a bare id string).
+
+    A bot opponent is stored as ``{"id": "danlm-bot", "bot": "fin-njupt-..."}``.
+    Labelling it by the bare id collapses EVERY bot into one "danlm-bot" row in
+    the benchmark charts, which silently merged njupt, egg-pancake and friends
+    into a single opponent. The bot name is therefore part of the label, so the
+    history already in the store separates per bot without any migration (the
+    summary is derived from the stored profile dicts on every read).
+    """
     if isinstance(profile, str):
         return profile.strip() or None
     if not isinstance(profile, dict):
         return None
+    base = None
     for key in ("label", "model_name", "name", "id", "model"):
         v = profile.get(key)
         if isinstance(v, str) and v.strip():
-            return v.strip()
+            base = v.strip()
+            break
         if isinstance(v, (int, float)) and not isinstance(v, bool):
-            return str(v)
-    return None
+            base = str(v)
+            break
+    bot = profile.get("bot")
+    if isinstance(bot, str) and bot.strip():
+        bot = bot.strip()
+        if base is None:
+            return bot
+        # Older runs stored the bot inside the label already ("danlm:fin-caiji"),
+        # so appending blindly produced "danlm:fin-caiji:fin-caiji".
+        return base if bot in base else f"{base}:{bot}"
+    return base
 
 
 def _stage_tag(params: dict) -> Optional[str]:

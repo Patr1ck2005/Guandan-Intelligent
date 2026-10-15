@@ -108,9 +108,42 @@ def test_elo_history_for_trend(tmp_db):
     print("  PASS elo trend series")
 
 
+def test_bot_opponents_keep_distinct_labels(tmp_db):
+    """Bot rows must not collapse into one 'danlm-bot' matchup.
+
+    The stored profile for a bot opponent is {"id": "danlm-bot", "bot": name}.
+    Labelling by the bare id merged every bot into a single chart row, so the
+    panel could not show which bot a win rate came from. The label now carries
+    the bot name (and the fix applies retroactively: the summary is derived
+    from the stored params on read).
+    """
+    assert store._model_label({"id": "danlm-bot",
+                               "bot": "fin-njupt-guandan-ai"}) == \
+        "danlm-bot:fin-njupt-guandan-ai"
+    # a bare id, a plain string and a bot-only dict keep their old behaviour
+    assert store._model_label({"id": "mc", "num_samples": 8}) == "mc"
+    assert store._model_label("blind") == "blind"
+    assert store._model_label({"bot": "fin-caiji"}) == "fin-caiji"
+
+    base = {"n_games": 4, "a_wins": 1, "b_wins": 3, "errors": 0}
+    for bot in ("fin-njupt-guandan-ai", "2nd-egg-pancake"):
+        p = {"a": {"id": "mc", "inner": "fast"},
+             "b": {"id": "danlm-bot", "bot": bot}}
+        store.store_run("match", p,
+                        dict(base, a={"id": "mc"}, b={"id": "danlm-bot",
+                                                      "bot": bot}),
+                        seed=1)
+    mu = store.benchmark_summary()["matchups"]
+    pairs = {(m["a"], m["b"]) for m in mu}
+    assert ("danlm-bot:2nd-egg-pancake", "mc") in pairs, pairs
+    assert ("danlm-bot:fin-njupt-guandan-ai", "mc") in pairs, pairs
+    print("  PASS bot opponents stay distinct in matchups")
+
+
 if __name__ == "__main__":
     import tempfile as _tf
     d = _tf.mkdtemp()
     store.reset_for_tests(os.path.join(d, "t.db"))
     test_store_and_list_benchmark(os.path.join(d, "t.db"))
+    test_bot_opponents_keep_distinct_labels(os.path.join(d, "t.db"))
     print("OK")
