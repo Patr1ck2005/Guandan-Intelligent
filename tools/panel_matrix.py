@@ -220,6 +220,27 @@ def main() -> None:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print("saved -> data/bench/panel_matrix.json")
 
+    # Optional per-game dump: A/B comparisons (e.g. the rules-fix before/after
+    # arms) need the per-game arrays, which the store only keeps aggregated.
+    # Positional alignment with the seed list is what makes a paired bootstrap
+    # valid, so the seeds travel with the arrays.
+    if "--dump" in sys.argv:
+        idx = sys.argv.index("--dump")
+        dump_path = sys.argv[idx + 1]
+        payload = {"games": games, "seed_base": BASE_SEED, "models": models,
+                   "bots": bots,
+                   "cells": {k: {"n": c["n"], "win_rate": c["win_rate"],
+                                 "ci": list(c["ci"]), "margin": c["margin"],
+                                 "levels_won": c["levels_won"],
+                                 "errors": c["errors"],
+                                 "seed_order": seeds[:len(c["per_game_win"])],
+                                 "per_game_win": c["per_game_win"],
+                                 "per_game_levels": c["per_game_levels"]}
+                             for k, c in out["cells"].items()}}
+        with open(dump_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+        print(f"per-game dump -> {dump_path}")
+
 
 if __name__ == "__main__":
     main()
