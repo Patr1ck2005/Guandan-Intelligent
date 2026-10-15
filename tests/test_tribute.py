@@ -39,6 +39,50 @@ def test_return_candidates_cap_at_ten():
     assert return_candidates(hand4, level=2) == ()
 
 
+def test_return_chooser_hook_is_validated():
+    """A chooser may pick the return, but only a LEGAL card, and it can never
+    break a round: an illegal card, an unknown card or an exception all fall
+    back to the v1 smallest legal card.
+    """
+    import random
+
+    from guandan.deck import Deck
+
+    rng = random.Random(11)
+    hands = Deck.deal(Deck.shuffle(Deck.create(), rng=rng))
+    positions = [0, 1, 2, 3]
+
+    def run(chooser):
+        plan = plan_tribute(positions, [2, 2], 2, hands)
+        _h, done = execute_tribute(hands, plan, 2, chooser=chooser)
+        return done.exchanges[0].returned_card
+
+    base = run(None)
+    assert base is not None
+
+    def biggest_legal(_pid, hand, _paid):
+        legal = return_candidates(hand, 2)
+        return max(legal, key=lambda c: c.rank.value) if legal else None
+
+    picked = run(biggest_legal)
+    assert picked is not None and picked.id != base.id, \
+        "a legal chooser answer must be honoured"
+
+    def illegal(_pid, _hand, _paid):
+        return next(c for c in (Card.from_id(i) for i in range(108))
+                    if c.rank == Rank.A)
+
+    def boom(_pid, _hand, _paid):
+        raise RuntimeError("policy crash")
+
+    def bogus(_pid, _hand, _paid):
+        return "not a card"
+
+    for chooser in (illegal, boom, bogus):
+        got = run(chooser)
+        assert got.id == base.id, f"fallback expected for {chooser.__name__}"
+
+
 def test_smallest_return_card_stays_within_the_cap():
     hand = (_cards_of_rank(13, 1)[0], _cards_of_rank(4, 1)[0],
             _cards_of_rank(9, 1)[0])

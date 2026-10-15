@@ -31,7 +31,7 @@ stays reproducible.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from . import constants
 from .card import Card, Rank, effective_rank
@@ -199,18 +199,25 @@ def plan_tribute(positions: List[int], team_levels: List[int],
 
 
 def execute_tribute(hands: Hands, plan: TributePlan, level: int,
-                    defer_return_for: Optional[int] = None) -> Tuple[Hands, TributePlan]:
+                    defer_return_for: Optional[int] = None,
+                    chooser: Optional[Callable[[int, Tuple[Card, ...], Card],
+                                               Optional[Card]]] = None
+                    ) -> Tuple[Hands, TributePlan]:
     """Perform the tribute exchange on the dealt hands. Deterministic.
 
     Step 1: each payer hands over their largest non-级牌 card.
-    Step 2: each receiver returns their smallest card back to that payer.
+    Step 2: each receiver returns one legal card (rank ≤ 10) back to that payer.
     Step 3: 先出权 — 单下 payer leads; 双下 → larger tribute's payer leads.
 
     Args:
         defer_return_for: player id whose receiver-side return is deferred
             (human 还贡 via UI). The tribute card still lands in their hand;
             the exchange's ``returned_card`` stays None until the UI submits
-            the chosen card.
+        chooser: optional ``(receiver_id, receiver_hand, paid_card) -> Card``
+            hook used for the receiver's return. It is validated against
+            :func:`return_candidates` (an illegal or unknown answer falls back
+            to the v1 smallest legal card), so a policy can never break the
+            rule. ``None`` keeps the historical behaviour byte-for-byte.
 
     On 抗贡 (``plan.anti_tribute``) hands are returned unchanged.
     """
@@ -238,7 +245,18 @@ def execute_tribute(hands: Hands, plan: TributePlan, level: int,
             continue
         if defer_return_for is not None and ex.receiver == defer_return_for:
             continue  # human will pick the return card in the UI
-        ret = smallest_return_card(hands_list[ex.receiver], level)
+        legal = return_candidates(hands_list[ex.receiver], level)
+        ret = None
+        if chooser is not None and legal:
+            try:
+                picked = chooser(ex.receiver, hands_list[ex.receiver],
+                                 ex.paid_card)
+            except Exception:                    # a policy must never break a round
+                picked = None
+            if getattr(picked, "id", None) in {c.id for c in legal}:
+                ret = picked
+        if ret is None:
+            ret = smallest_return_card(hands_list[ex.receiver], level)
         if ret is None:
             continue
         ex.returned_card = ret
