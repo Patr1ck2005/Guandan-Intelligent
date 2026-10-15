@@ -1697,6 +1697,32 @@ stage `back`/还贡阶段）。后果：
 
 
 
+### 32. rlcard-guandan 接入实测（2026-10-14，用户批准只装 rlcard）
+
+**已装**：`rlcard==1.2.0`（+ `termcolor`，MIT，纯 Python）。**未装 torch**（用户选择），
+故 DanZero/PerfectDan 权重暂不能跑；规则 AI 与他们的引擎可用。
+
+**实测**：
+- 他们的引擎在本机可跑：`examples/run_rule_match.py --team0 base7 --team1 base5`
+  → 21 deals / 1.2s（**~57ms/deal**，规则 AI 级），自对弈结果正常。
+- **第二实现印证还贡规则**（强证据）：`guandan_rlcard/game/player.py::legal_back_actions`
+  的文档与实现 = "any card up to a Ten that is not a level card"，并明确记录
+  "the original only excluded the heart level card; … A level card counts above an
+  Ace, so returning one violates the 'at most a Ten' rule - **all level cards are
+  now excluded**"，兜底为"全手 >10 时任意非红桃级牌"。与我们 §30 的修复（≤10 且
+  优先非级牌）**逐条一致** ✓✓。
+- **架构印证 §30 缺口**：他们的引擎把进贡/还贡**交给 agent**（`base_agent.tribute_act`
+  / `back_act(actions, level_rank, tribute_result)`，并由引擎枚举合法动作），而我们的
+  `execute_tribute` 替所有人决定——这正是 §30 记录的保真度缺口；他们的设计即参考模板
+  （`chooser` 钩子已就位，只差"由 agent 提供答案"这一步）。
+
+**下一步（无需新依赖，已排入队列）**：用他们的 `game/judger.py`（牌型判定）与
+`player.py`（合法动作）做**规则一致性交叉校验**——逐对比较"谁能压谁"、牌型分类、合法
+出牌集合。§6 原本指望 OpenGuanDan 的 Java 引擎做这件事（需 JDK 17，本机 11），现在
+有了纯 Python 的第二实现，成本低得多。
+
+
+
 ## 6. 外部锚点候选（"部署别人的模型"的可行性，一手核实）
 
 | 候选 | 许可证 | 权重 | 可用性结论 |
