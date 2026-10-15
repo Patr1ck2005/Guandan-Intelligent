@@ -17,6 +17,9 @@ from typing import List, Optional, Tuple
 
 from .card import Card, Rank, Suit, effective_rank
 from .combo import Combo, ComboType
+from .constants import (MAX_BOMB_SIZE, MAX_CONSECUTIVE_PAIRS,
+                        MAX_CONSECUTIVE_TRIPLES, MIN_BOMB_SIZE,
+                        MIN_CONSECUTIVE_PAIRS, MIN_CONSECUTIVE_TRIPLES)
 
 # parse() is a pure function of (level, the set of cards): the same card set
 # always resolves to the same combo. Profiling MCDecider's hot path found
@@ -83,7 +86,7 @@ class ComboParser:
             yield self._try_rocket
         if n == 5:
             yield self._try_straight_flush
-        if 4 <= n <= 8:
+        if MIN_BOMB_SIZE <= n <= MAX_BOMB_SIZE:
             yield self._try_normal_bomb
         if n >= 6 and n % 3 == 0:
             yield self._try_consecutive_triples
@@ -139,17 +142,17 @@ class ComboParser:
         if any(c.is_joker for c in normals):
             return None
 
-        # No rank 2 naturally in straights (wilds substitute for other ranks)
-        normal_ranks = [c.rank for c in normals]
-        if Rank.TWO in normal_ranks:
-            return None
-
+        # Rank 2 is legal here too (2-3-4-5-6 of one suit); only jokers are out.
         return self._resolve_straight(normals, wilds, wild_count, 5, suit)
 
     def _try_normal_bomb(self, normals: List[Card], wilds: List[Card], wild_count: int) -> Optional[Combo]:
-        """Normal bomb (普通炸弹): 4-8 cards all of the same rank."""
+        """Normal bomb (普通炸弹): 4..MAX_BOMB_SIZE same-rank cards.
+
+        MAX_BOMB_SIZE is 10 (8 natural copies plus both 逢人配 wildcards); see
+        constants.py for the rule citation.
+        """
         total = len(normals) + len(wilds)
-        if not (4 <= total <= 8):
+        if not (MIN_BOMB_SIZE <= total <= MAX_BOMB_SIZE):
             return None
 
         # All normals must share the same rank; jokers are not normal ranks (but can't be in bomb anyway)
@@ -178,30 +181,44 @@ class ComboParser:
         )
 
     def _try_consecutive_triples(self, normals: List[Card], wilds: List[Card], wild_count: int) -> Optional[Combo]:
-        """Consecutive triples (钢板/飞机): 2+ consecutive ranks, 3 of each."""
+        """Consecutive triples (钢板/飞机): exactly 2 consecutive ranks, 3 each.
+
+        官方规则: 钢板"不可超过2个" — three or more consecutive triples are not
+        a legal combo, so they fail to parse (the play is rejected).
+        """
         total = len(normals) + len(wilds)
         if total < 6 or total % 3 != 0:
             return None
         num_triples = total // 3
+        if not (MIN_CONSECUTIVE_TRIPLES <= num_triples <= MAX_CONSECUTIVE_TRIPLES):
+            return None
         return self._resolve_multi(
             normals, wilds, wild_count, num_triples, 3, ComboType.CONSECUTIVE_TRIPLES
         )
 
     def _try_consecutive_pairs(self, normals: List[Card], wilds: List[Card], wild_count: int) -> Optional[Combo]:
-        """Consecutive pairs (连对/板凳): 3+ consecutive ranks, 2 of each."""
+        """Consecutive pairs (连对/板凳): exactly 3 consecutive ranks, 2 each.
+
+        官方规则: 三连对"不可超过3对" — 4+ consecutive pairs are not a legal
+        combo (the smallest is AA2233, the largest QQKKAA).
+        """
         total = len(normals) + len(wilds)
         if total < 6 or total % 2 != 0:
             return None
         num_pairs = total // 2
+        if not (MIN_CONSECUTIVE_PAIRS <= num_pairs <= MAX_CONSECUTIVE_PAIRS):
+            return None
         return self._resolve_multi(
             normals, wilds, wild_count, num_pairs, 2, ComboType.CONSECUTIVE_PAIRS
         )
 
     def _try_straight(self, normals: List[Card], wilds: List[Card], wild_count: int) -> Optional[Combo]:
-        """Straight (顺子): exactly 5 consecutive singles, no 2s or jokers.
+        """Straight (顺子): exactly 5 consecutive singles.
 
         官方规则 (江苏竞赛规则): 顺子固定 5 张 — a 6+ card run of singles is
-        NOT a legal combo (it fails to parse → the play is illegal).
+        NOT a legal combo (it fails to parse → the play is illegal). Rank 2 and
+        a low Ace ARE legal: the smallest straight is A-2-3-4-5 and 2-3-4-5-6
+        sits right above it.
         """
         total = len(normals) + len(wilds)
         if total != 5:
@@ -211,9 +228,6 @@ class ComboParser:
 
         # No jokers in straights
         if any(c.is_joker for c in normals):
-            return None
-        # Rank 2 (TWO) cannot be in straights (as a natural card)
-        if any(c.rank == Rank.TWO for c in normals):
             return None
         # No duplicate normal ranks
         normal_rank_counter = Counter(c.rank for c in normals)
@@ -360,6 +374,19 @@ class ComboParser:
         # but for completeness:
         return None
 
+    def _sequence_runs(self, groups: int, per_group: int):
+        """Yield ``(start, [rank_value, ...])`` for every legal sequence run.
+
+        A run may start at A with A counting LOW — the official smallest
+        sequences (A-2-3-4-5, AA2233, AAA222) — so position 1 is filled by the
+        Ace (rank 14) rather than by rank 1. Start 2 is legal too (2-3-4-5-6),
+        which an earlier range(3, ...) loop silently excluded.
+        """
+        for start in range(1, 15 - groups + 1):
+            ranks = [14 if (start + i) == 1 else (start + i)
+                     for i in range(groups)]
+            yield start, ranks
+
     def _resolve_straight(
         self, normals: List[Card], wilds: List[Card], wild_count: int,
         length: int, suit: Optional[Suit],
@@ -372,42 +399,36 @@ class ComboParser:
         if not normals:
             return None
 
-        normal_ranks = [c.rank.value for c in normals]
-        min_r = min(normal_ranks)
-        max_r = max(normal_ranks)
-
-        # Find the best valid start (prefer highest end rank)
+        normal_rank_set = {c.rank.value for c in normals}
         best: Optional[Combo] = None
 
-        min_start = max(3, max_r - length + 1)
-        max_start = min(min_r, 14 - length + 1)
-
-        for start in range(min_start, max_start + 1):
-            end = start + length - 1
-            # Count normals within range
-            rank_set = set(c.rank.value for c in normals)
-            in_range_count = sum(1 for r in rank_set if start <= r <= end)
-            out_of_range = sum(1 for r in rank_set if r < start or r > end)
-            if out_of_range > 0:
+        for _start, run in self._sequence_runs(length, 1):
+            run_set = set(run)
+            if not normal_rank_set <= run_set:
                 continue
-            gaps = length - in_range_count
-            if gaps == wild_count:
-                combo_type = ComboType.STRAIGHT_FLUSH if suit is not None else ComboType.STRAIGHT
-                wild_indices = tuple(
-                    i for i, c in enumerate(normals + wilds)
-                    if c.is_wild(self.level)
-                )
-                candidate = Combo(
-                    combo_type=combo_type,
-                    cards=tuple(normals + wilds),
-                    main_rank=Rank(end),
-                    length=length,
-                    suit=suit,
-                    wild_indices=wild_indices,
-                    level=self.level,
-                )
-                if best is None or effective_rank(candidate.main_rank, self.level) > effective_rank(best.main_rank, self.level):
-                    best = candidate
+            in_range_count = len(normal_rank_set)
+            if length - in_range_count != wild_count:
+                continue
+            combo_type = (ComboType.STRAIGHT_FLUSH if suit is not None
+                          else ComboType.STRAIGHT)
+            wild_indices = tuple(
+                i for i, c in enumerate(normals + wilds)
+                if c.is_wild(self.level)
+            )
+            candidate = Combo(
+                combo_type=combo_type,
+                cards=tuple(normals + wilds),
+                main_rank=Rank(run[-1]),
+                length=length,
+                suit=suit,
+                wild_indices=wild_indices,
+                level=self.level,
+            )
+            # Sequences compare NATURALLY: the level card is not promoted
+            # inside a run (a promoted 2-3-4-5-6 would wrongly outrank
+            # T-J-Q-K-A). max() here picks the strongest resolution.
+            if best is None or candidate.main_rank.value > best.main_rank.value:
+                best = candidate
 
         return best
 
@@ -428,44 +449,33 @@ class ComboParser:
         if any(v > per_group for v in normal_ranks.values()):
             return None
 
-        min_r = min(normal_ranks.keys())
-        max_r = max(normal_ranks.keys())
-
         best: Optional[Combo] = None
-        min_start = max(3, max_r - num_groups + 1)
-        max_start = min(min_r, 14 - num_groups + 1)
-
-        for start in range(min_start, max_start + 1):
-            end = start + num_groups - 1
-            needed_wilds = 0
-            out_of_range = False
-            for rank_val in normal_ranks:
-                if start <= rank_val <= end:
-                    needed_wilds += max(0, per_group - normal_ranks[rank_val])
-                else:
-                    out_of_range = True
-                    break
-            if out_of_range:
+        for _start, run in self._sequence_runs(num_groups, per_group):
+            run_set = set(run)
+            if not set(normal_ranks) <= run_set:
                 continue
-            # Check for "empty" ranks within range (no normal cards) — these also need wilds
-            for r in range(start, end + 1):
-                if r not in normal_ranks:
+            needed_wilds = 0
+            for rank_val, have in normal_ranks.items():
+                needed_wilds += max(0, per_group - have)
+            for rank_val in run:
+                if rank_val not in normal_ranks:
                     needed_wilds += per_group
-
-            if needed_wilds == wild_count:
-                wild_indices = tuple(
-                    i for i, c in enumerate(normals + wilds)
-                    if c.is_wild(self.level)
-                )
-                candidate = Combo(
-                    combo_type=combo_type,
-                    cards=tuple(normals + wilds),
-                    main_rank=Rank(end),
-                    length=num_groups * per_group,
-                    wild_indices=wild_indices,
-                    level=self.level,
-                )
-                if best is None or effective_rank(candidate.main_rank, self.level) > effective_rank(best.main_rank, self.level):
-                    best = candidate
+            if needed_wilds != wild_count:
+                continue
+            wild_indices = tuple(
+                i for i, c in enumerate(normals + wilds)
+                if c.is_wild(self.level)
+            )
+            candidate = Combo(
+                combo_type=combo_type,
+                cards=tuple(normals + wilds),
+                main_rank=Rank(run[-1]),
+                length=num_groups * per_group,
+                wild_indices=wild_indices,
+                level=self.level,
+            )
+            # Natural sequence ordering (no level promotion inside a run).
+            if best is None or candidate.main_rank.value > best.main_rank.value:
+                best = candidate
 
         return best

@@ -23,6 +23,25 @@ from __future__ import annotations
 from .card import effective_rank
 from .combo import Combo, ComboType
 
+# 官方规则: 同花顺 ranks between a 5-card bomb and a 6+ card bomb
+# ("四大天王 > 超过五张数的炸弹 > 同花顺 > 五张数炸弹 > 四张数炸弹").
+STRAIGHT_FLUSH_BOMB_LENGTH = 5
+
+# Sequences are compared NATURALLY: a level card is not promoted inside a run.
+_SEQUENCES = (ComboType.STRAIGHT, ComboType.CONSECUTIVE_PAIRS,
+              ComboType.CONSECUTIVE_TRIPLES)
+
+
+def _seq_strength(combo: Combo) -> int:
+    """Natural strength key for a sequence (start position, A counting low).
+
+    Our sequences store ``main_rank`` = the run's highest rank, which is
+    monotone in the run's start; using the raw rank value (never the
+    level-promoted one) keeps A-2-3-4-5 below 2-3-4-5-6 and stops a level-rank
+    run from jumping above T-J-Q-K-A.
+    """
+    return combo.main_rank.value
+
 
 def can_beat(new: Combo, existing: Combo) -> bool:
     """Return True if `new` can legally beat `existing`."""
@@ -39,18 +58,23 @@ def can_beat(new: Combo, existing: Combo) -> bool:
     new_is_bomb = new.combo_type == ComboType.NORMAL_BOMB
     old_is_bomb = existing.combo_type == ComboType.NORMAL_BOMB
 
-    # SF vs SF: higher effective rank (same length — both 5 by parser invariant)
+    # SF vs SF: higher natural rank (same length — both 5 by parser invariant)
     if new_is_sf and old_is_sf:
         if new.length != existing.length:
             return False
-        return effective_rank(new.main_rank, new.level) > \
-            effective_rank(existing.main_rank, existing.level)
+        return _seq_strength(new) > _seq_strength(existing)
+
+    # SF vs a 6+ card bomb: the bigger bomb wins.
+    if new_is_sf and old_is_bomb:
+        return existing.length <= STRAIGHT_FLUSH_BOMB_LENGTH
+    if new_is_bomb and old_is_sf:
+        return new.length > STRAIGHT_FLUSH_BOMB_LENGTH
 
     # Existing is SF: only rocket (handled above) or a bigger SF beats it
     if old_is_sf:
         return False
 
-    # New is SF: beats everything else — including all normal bombs
+    # New is SF: beats every other non-bomb combo
     if new_is_sf:
         return True
 
@@ -69,9 +93,10 @@ def can_beat(new: Combo, existing: Combo) -> bool:
         return False
 
     # For sequences (straight, consecutive pairs/triples), lengths must match
-    if new.combo_type in (ComboType.STRAIGHT, ComboType.CONSECUTIVE_PAIRS, ComboType.CONSECUTIVE_TRIPLES):
+    if new.combo_type in _SEQUENCES:
         if new.length != existing.length:
             return False
+        return _seq_strength(new) > _seq_strength(existing)
 
     new_eff = effective_rank(new.main_rank, new.level)
     exist_eff = effective_rank(existing.main_rank, existing.level)

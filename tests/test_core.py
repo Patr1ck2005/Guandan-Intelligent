@@ -317,29 +317,89 @@ def _sf(suit: Suit, start_rank: int) -> Combo:
     return parser.parse(_cards(ids))
 
 
-def test_sf_beats_normal_bomb():
-    """同花顺 beats ALL normal bombs regardless of bomb size/rank."""
+def test_sf_vs_normal_bomb_ordering():
+    """官方规则: 四大天王 > 超过五张数的炸弹 > 同花顺 > 五张数炸弹 > 四张数炸弹.
+
+    The previous version asserted "SF beats ALL normal bombs", which
+    contradicts that ordering: a bomb of 6+ cards outranks a straight flush.
+    Confirmed against rlcard-guandan's action_compare.py (2026-10-14).
+    """
     parser = ComboParser(level=2)
     sf = _sf(Suit.CLUBS, 3)  # C3-C7 straight flush
-    bomb8_k = parser.parse(_cards(_find_cards(Rank.K, count=8)))  # 8-card bomb
     bomb4_a = parser.parse(_cards(_find_cards(Rank.A, count=4)))
-    assert can_beat(sf, bomb8_k), "SF must beat an 8-card bomb"
-    assert can_beat(sf, bomb4_a), "SF must beat a 4-card bomb"
-    print("  PASS test_sf_beats_normal_bomb")
-
-
-def test_normal_bomb_cannot_beat_sf():
-    parser = ComboParser(level=2)
-    sf = _sf(Suit.CLUBS, 3)
-    bomb4_a = parser.parse(_cards(_find_cards(Rank.A, count=4)))
-    bomb8_3 = parser.parse(_cards(_find_cards(Rank.THREE, count=8)))
+    bomb5_k = parser.parse(_cards(_find_cards(Rank.K, count=5)))
+    bomb8_k = parser.parse(_cards(_find_cards(Rank.K, count=8)))
+    assert can_beat(sf, bomb4_a), "SF beats a 4-card bomb"
+    assert can_beat(sf, bomb5_k), "SF beats a 5-card bomb"
+    assert not can_beat(sf, bomb8_k), "a 6+ card bomb outranks an SF"
     assert not can_beat(bomb4_a, sf)
-    assert not can_beat(bomb8_3, sf)
-    print("  PASS test_normal_bomb_cannot_beat_sf")
+    assert not can_beat(bomb5_k, sf)
+    assert can_beat(bomb8_k, sf)
+    print("  PASS test_sf_vs_normal_bomb_ordering")
+
+
+def test_sequence_length_caps():
+    """官方规则: 三连对不可超过 3 对, 钢板不可超过 2 个."""
+    parser = ComboParser(level=2)
+    three_pairs = []
+    for rv in range(9, 12):                       # 99TTJJ
+        three_pairs.extend(_find_cards(Rank(rv), count=2))
+    assert parser.parse(_cards(three_pairs)).combo_type == \
+        ComboType.CONSECUTIVE_PAIRS
+
+    four_pairs = []
+    for rv in range(9, 13):                       # 99TTJJQQ — illegal
+        four_pairs.extend(_find_cards(Rank(rv), count=2))
+    assert parser.parse(_cards(four_pairs)) is None
+
+    two_trips = []
+    for rv in range(3, 5):                        # 333444
+        two_trips.extend(_find_cards(Rank(rv), count=3))
+    assert parser.parse(_cards(two_trips)).combo_type == \
+        ComboType.CONSECUTIVE_TRIPLES
+
+    three_trips = []
+    for rv in range(3, 6):                        # 333444555 — illegal
+        three_trips.extend(_find_cards(Rank(rv), count=3))
+    assert parser.parse(_cards(three_trips)) is None
+    print("  PASS test_sequence_length_caps")
+
+
+def test_low_sequences_with_ace_low_and_two():
+    """官方规则: 最小顺 A-2-3-4-5, 最小三连对 AA2233; 2 也可入顺.
+
+    Our range(3, ...) generators used to exclude both, so the AI could never
+    play or answer them (found by cross-checking a second engine).
+    """
+    parser = ComboParser(level=2)
+    # Mixed suits so the run resolves as a plain STRAIGHT, not a flush.
+    a_low = [_find_cards(r, suit=s, count=1)[0] for r, s in
+             ((Rank.A, Suit.CLUBS), (Rank.TWO, Suit.DIAMONDS),
+              (Rank.THREE, Suit.HEARTS), (Rank.FOUR, Suit.SPADES),
+              (Rank.FIVE, Suit.CLUBS))]
+    combo = parser.parse(_cards(a_low))
+    assert combo is not None and combo.combo_type == ComboType.STRAIGHT
+    assert combo.main_rank == Rank.FIVE          # A counts low → run ends at 5
+
+    two_low = [_find_cards(r, suit=s, count=1)[0] for r, s in
+               ((Rank.TWO, Suit.CLUBS), (Rank.THREE, Suit.DIAMONDS),
+                (Rank.FOUR, Suit.HEARTS), (Rank.FIVE, Suit.SPADES),
+                (Rank.SIX, Suit.CLUBS))]
+    combo2 = parser.parse(_cards(two_low))
+    assert combo2 is not None and combo2.combo_type == ComboType.STRAIGHT
+    assert can_beat(combo2, combo), "2-3-4-5-6 beats A-2-3-4-5"
+
+    a_low_pairs = []
+    for r in (Rank.A, Rank.TWO, Rank.THREE):     # AA2233
+        a_low_pairs.extend(_find_cards(r, count=2))
+    combo3 = parser.parse(_cards(a_low_pairs))
+    assert combo3 is not None and combo3.combo_type == \
+        ComboType.CONSECUTIVE_PAIRS
+    print("  PASS test_low_sequences_with_ace_low_and_two")
 
 
 def test_sf_beats_plain_straight_and_sequences():
-    """SF beats any non-bomb: plain straight (even higher), 连对."""
+    """SF beats any non-bomb: plain straight (even higher), 三连对."""
     parser = ComboParser(level=2)
     sf = _sf(Suit.CLUBS, 3)  # C3-C7
     # higher plain straight 8-Q (5 cards, mixed suits → not SF)
@@ -352,9 +412,9 @@ def test_sf_beats_plain_straight_and_sequences():
     assert plain_straight.combo_type == ComboType.STRAIGHT
     assert plain_straight.length == 5
     assert can_beat(sf, plain_straight)
-    # 连对 3-8 (6 pairs) — higher than SF main rank 7
+    # 三连对 3-3-4-4-5-5 (6 cards is the only legal length now)
     cp_ids = []
-    for rv in range(3, 9):
+    for rv in range(3, 6):
         cp_ids.extend(_find_cards(Rank(rv), count=2))
     cp = parser.parse(_cards(cp_ids))
     assert cp.combo_type == ComboType.CONSECUTIVE_PAIRS

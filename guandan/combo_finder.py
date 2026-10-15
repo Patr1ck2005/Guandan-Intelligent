@@ -15,7 +15,9 @@ from .card import Card, Rank, Suit, effective_rank
 from .combo import Combo, ComboType
 from .combo_parser import ComboParser
 from .combo_compare import can_beat
-from .constants import STRAIGHT_LEN
+from .constants import (MAX_BOMB_SIZE, MAX_CONSECUTIVE_PAIRS,
+                        MAX_CONSECUTIVE_TRIPLES, MIN_CONSECUTIVE_PAIRS,
+                        MIN_CONSECUTIVE_TRIPLES, STRAIGHT_LEN)
 
 
 @lru_cache(maxsize=200_000)
@@ -203,10 +205,10 @@ class ComboFinder:
                                 if combo and combo.combo_type == ComboType.TRIPLE_PAIR:
                                     results.append(combo)
 
-        # Bombs (4-8)
+        # Bombs (4..MAX_BOMB_SIZE: 8 natural + both 逢人配 wildcards = 10)
         for rank, cards in self._by_rank.items():
             nc = len(cards)
-            for size in range(4, min(nc + self.wild_count, 8) + 1):
+            for size in range(4, min(nc + self.wild_count, MAX_BOMB_SIZE) + 1):
                 normal_need = min(nc, size)
                 for normal_subset in combinations(cards, normal_need):
                     wild_need = size - normal_need
@@ -348,14 +350,13 @@ class ComboFinder:
         best: Optional[Combo] = None
         best_eff = -1
         for suit in (Suit.CLUBS, Suit.DIAMONDS, Suit.HEARTS, Suit.SPADES):
-            for end in range(t_end + 1, 15):
-                start = end - length + 1
-                if start < 3:
+            for _strength, run in self._sequence_runs(length):
+                if run[-1] <= t_end:
                     continue
                 subset = []
                 missing = 0
                 ok = True
-                for r in range(start, end + 1):
+                for r in run:
                     r_rank = Rank(r)
                     matches = [c for c in self.normals
                                if c.rank == r_rank and c.suit == suit]
@@ -370,8 +371,8 @@ class ComboFinder:
                     continue
                 combo = self._parser.parse(subset + self.wilds[:missing])
                 if combo and combo.combo_type == ComboType.STRAIGHT_FLUSH:
-                    eff = effective_rank(combo.main_rank, self.level)
-                    if t_eff < eff <= 15 and eff > best_eff:
+                    eff = combo.main_rank.value
+                    if t_end < eff <= 15 and eff > best_eff:
                         best, best_eff = combo, eff
         return best
 
@@ -397,7 +398,7 @@ class ComboFinder:
             total = nc + self.wild_count
             if total < 4:
                 continue
-            for size in range(4, min(total, 8) + 1):
+            for size in range(4, min(total, MAX_BOMB_SIZE) + 1):
                 if size > target.length:
                     wild_need = max(0, size - nc)
                     combo = self._parser.parse(cards[:size - wild_need] + self.wilds[:wild_need])
@@ -439,7 +440,7 @@ class ComboFinder:
             nc = len(cards)
             total = nc + self.wild_count
             if total >= 4:
-                size = min(total, 8)
+                size = min(total, MAX_BOMB_SIZE)
                 wild_need = max(0, size - nc)
                 all_cards = cards[:size - wild_need] + self.wilds[:wild_need]
                 combo = self._parser.parse(all_cards)
@@ -447,115 +448,104 @@ class ComboFinder:
                     return combo
         return None
 
+    # ------------------------------------------------------------------
+    # Sequence runs (shared by generation and response search)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _sequence_runs(groups: int):
+        """Yield ``(strength, [rank_value, ...])`` in ascending strength order.
+
+        ``strength`` is the run's highest rank (our ``main_rank``). A run may
+        start with A counting LOW — the official smallest sequences
+        (A-2-3-4-5, AA2233, AAA222) — and start 2 is legal as well
+        (2-3-4-5-6). The previous ``range(3, ...)`` loops silently excluded
+        both, which is why the AI could never play or answer them.
+        """
+        for start in range(1, 15 - groups + 1):
+            run = [14 if (start + i) == 1 else (start + i)
+                   for i in range(groups)]
+            yield run[-1], run
+
+    def _run_subset(self, run, per_group: int):
+        """Normal cards for a run plus the wilds it still needs."""
+        subset: List[Card] = []
+        needed = 0
+        for r in run:
+            cs = self._by_rank.get(Rank(r), [])
+            available = min(len(cs), per_group)
+            subset.extend(cs[:available])
+            needed += max(0, per_group - available)
+        return subset, needed
+
     def _find_straights(self, results: List[Combo]):
         """Find all straights/straight flushes (for full enumeration).
 
         官方规则: straights are exactly 5 cards — a single length.
         """
-        normal_ranks_set = sorted(set(
-            c.rank for c in self.normals
-            if c.rank not in (Rank.TWO, Rank.SMALL_JOKER, Rank.BIG_JOKER)
-        ))
-        for length in (STRAIGHT_LEN,):
-            for start in range(3, 14 - length + 2):
-                end = start + length - 1
-                needed = 0
-                subset = []
-                for r in range(start, end + 1):
-                    r_rank = Rank(r)
-                    matches = [c for c in self.normals if c.rank == r_rank]
-                    if matches:
-                        subset.append(matches[0])
-                    else:
-                        needed += 1
-                if needed == self.wild_count and len(subset) + needed == length:
-                    combo = self._parser.parse(subset + self.wilds)
-                    if combo:
-                        results.append(combo)
+        for _strength, run in self._sequence_runs(STRAIGHT_LEN):
+            subset, needed = self._run_subset(run, 1)
+            if needed != self.wild_count:
+                continue
+            combo = self._parser.parse(subset + self.wilds)
+            if combo:
+                results.append(combo)
 
     def _find_straight_beating(self, length: int, min_end: int) -> Optional[Combo]:
-        """Find a straight of given length with end rank > min_end."""
-        for end in range(min_end + 1, 15):  # up to A
-            start = end - length + 1
-            if start < 3:
+        """Smallest straight strictly stronger than ``min_end``, else a bomb."""
+        for strength, run in self._sequence_runs(length):
+            if strength <= min_end:
                 continue
-            needed = 0
-            subset = []
-            for r in range(start, end + 1):
-                r_rank = Rank(r)
-                matches = [c for c in self.normals if c.rank == r_rank]
-                if matches:
-                    subset.append(matches[0])
-                else:
-                    needed += 1
-            if needed == self.wild_count and len(subset) + needed == length:
-                combo = self._parser.parse(subset + self.wilds)
-                if combo:
-                    return combo
+            subset, needed = self._run_subset(run, 1)
+            if needed != self.wild_count:
+                continue
+            combo = self._parser.parse(subset + self.wilds)
+            if combo:
+                return combo
         return self._find_any_bomb()
 
     def _find_consecutive_pairs(self, results: List[Combo]):
-        for num_pairs in range(3, 8):
-            for start in range(3, 14 - num_pairs + 2):
-                needed = 0
-                subset = []
-                for r in range(start, start + num_pairs):
-                    cs = self._by_rank.get(Rank(r), [])
-                    available = min(len(cs), 2)
-                    subset.extend(cs[:available])
-                    needed += max(0, 2 - available)
-                if needed == self.wild_count:
-                    combo = self._parser.parse(subset + self.wilds)
-                    if combo and combo.combo_type == ComboType.CONSECUTIVE_PAIRS:
-                        results.append(combo)
-
-    def _find_consecutive_pairs_beating(self, num_pairs: int, min_end: int) -> Optional[Combo]:
-        for end in range(min_end + 1, 15):
-            start = end - num_pairs + 1
-            if start < 3:
-                continue
-            needed = 0
-            subset = []
-            for r in range(start, end + 1):
-                cs = self._by_rank.get(Rank(r), [])
-                available = min(len(cs), 2)
-                subset.extend(cs[:available])
-                needed += max(0, 2 - available)
-            if needed == self.wild_count:
+        for num_pairs in range(MIN_CONSECUTIVE_PAIRS,
+                               MAX_CONSECUTIVE_PAIRS + 1):
+            for _strength, run in self._sequence_runs(num_pairs):
+                subset, needed = self._run_subset(run, 2)
+                if needed != self.wild_count:
+                    continue
                 combo = self._parser.parse(subset + self.wilds)
                 if combo and combo.combo_type == ComboType.CONSECUTIVE_PAIRS:
-                    return combo
+                    results.append(combo)
+
+    def _find_consecutive_pairs_beating(self, num_pairs: int, min_end: int) -> Optional[Combo]:
+        for strength, run in self._sequence_runs(num_pairs):
+            if strength <= min_end:
+                continue
+            subset, needed = self._run_subset(run, 2)
+            if needed != self.wild_count:
+                continue
+            combo = self._parser.parse(subset + self.wilds)
+            if combo and combo.combo_type == ComboType.CONSECUTIVE_PAIRS:
+                return combo
         return self._find_any_bomb()
 
     def _find_consecutive_triples(self, results: List[Combo]):
-        for num_triples in range(2, 5):
-            for start in range(3, 14 - num_triples + 2):
-                needed = 0
-                subset = []
-                for r in range(start, start + num_triples):
-                    cs = self._by_rank.get(Rank(r), [])
-                    available = min(len(cs), 3)
-                    subset.extend(cs[:available])
-                    needed += max(0, 3 - available)
-                if needed == self.wild_count:
-                    combo = self._parser.parse(subset + self.wilds)
-                    if combo and combo.combo_type == ComboType.CONSECUTIVE_TRIPLES:
-                        results.append(combo)
-
-    def _find_consecutive_triples_beating(self, num_triples: int, min_end: int) -> Optional[Combo]:
-        for end in range(min_end + 1, 15):
-            start = end - num_triples + 1
-            if start < 3:
-                continue
-            needed = 0
-            subset = []
-            for r in range(start, end + 1):
-                cs = self._by_rank.get(Rank(r), [])
-                available = min(len(cs), 3)
-                subset.extend(cs[:available])
-                needed += max(0, 3 - available)
-            if needed == self.wild_count:
+        for num_triples in range(MIN_CONSECUTIVE_TRIPLES,
+                                 MAX_CONSECUTIVE_TRIPLES + 1):
+            for _strength, run in self._sequence_runs(num_triples):
+                subset, needed = self._run_subset(run, 3)
+                if needed != self.wild_count:
+                    continue
                 combo = self._parser.parse(subset + self.wilds)
                 if combo and combo.combo_type == ComboType.CONSECUTIVE_TRIPLES:
-                    return combo
+                    results.append(combo)
+
+    def _find_consecutive_triples_beating(self, num_triples: int, min_end: int) -> Optional[Combo]:
+        for strength, run in self._sequence_runs(num_triples):
+            if strength <= min_end:
+                continue
+            subset, needed = self._run_subset(run, 3)
+            if needed != self.wild_count:
+                continue
+            combo = self._parser.parse(subset + self.wilds)
+            if combo and combo.combo_type == ComboType.CONSECUTIVE_TRIPLES:
+                return combo
         return self._find_any_bomb()

@@ -26,6 +26,7 @@ from typing import List
 from ...card import Card, Rank
 from ...combo_compare import can_beat
 from ...combo_finder import ComboFinder
+from ...constants import MAX_CONSECUTIVE_PAIRS
 from ..player_view import PlayerView
 
 TEAMS = {0: 0, 1: 1, 2: 0, 3: 1}
@@ -80,8 +81,8 @@ class FastRolloutPolicy:
 
         Only face ranks strictly between the level rank and the jokers are
         used, so no wild-card resolution is involved and every structure is
-        legal by construction (verified against the parser: consecutive
-        pairs run up to 12 pairs, straights are exactly 5 singles).
+        legal by construction (verified against the parser: 三连对 is capped at
+        exactly 3 pairs, straights are exactly 5 singles).
         """
         by_rank: dict = {}
         for c in hand:
@@ -93,11 +94,12 @@ class FastRolloutPolicy:
             return [min(hand, key=lambda c: c.rank.value)]
 
         ranks = sorted(by_rank)
-        # 1) longest run of consecutive pairs (>= 3 pairs). Adjacency is by
-        # RANK VALUE: the histogram skips the level rank and jokers, so ranks
-        # adjacent in the histogram need not be adjacent in value (3,4,5,6,J
-        # has a gap at 7-10) - the first version of this loop missed that and
-        # the legality test caught the invalid combo on the first rollout.
+        # 1) run of consecutive pairs. 官方规则 caps 三连对 at exactly 3 pairs
+        # (a 4-pair run is NOT a legal combo — the play-legality test caught
+        # this the moment the parser stopped accepting 4+ pairs), so the run is
+        # truncated to its strongest legal 3-pair window. Adjacency is by RANK
+        # VALUE: the histogram skips the level rank and jokers, so ranks
+        # adjacent in the histogram need not be adjacent in value.
         best_run: list = []
         run: list = []
         for r in ranks:
@@ -109,8 +111,9 @@ class FastRolloutPolicy:
                     best_run = list(run)
             else:
                 run = []
-        if len(best_run) >= 3:
-            return [by_rank[r][i] for r in best_run for i in (0, 1)]
+        if len(best_run) >= MAX_CONSECUTIVE_PAIRS:
+            window = best_run[-MAX_CONSECUTIVE_PAIRS:]
+            return [by_rank[r][i] for r in window for i in (0, 1)]
         # 2) triple (+ lowest side pair if available)
         for r in ranks:
             if len(by_rank[r]) >= 3:
