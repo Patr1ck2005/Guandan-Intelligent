@@ -1708,6 +1708,7 @@ stage `back`/还贡阶段）。后果：
 | **DanZero+**（arXiv 2312.02561） | 论文（未查权重许可） | 无公开权重记录 | **SOTA 后继**（"Dominating the GuanDan Game through RL"）。搜索结果显示其对最强规则 bot 达 ~80% 胜率——**待一手核实具体表格**后入图 |
 | **OpenGuanDan benchmark**（arXiv 2602.00676） | 论文（仓库无 license，见上） | 无 | **大规模基准平台**：GuanDan 高效仿真 + 学习式/规则式 agent 综合评测；其对比表含 SDMC / DanZero / GS2 / Rule One-Four（GS2 = subgame solving，较 SDMC/DanZero +5-10%）。**可迁移的是评测协议与对照数字**，非权重 |
 | **FableDan** (`lrx0716/FableDan`) | **Apache-2.0 + 非商业附加**（学术/个人可用，商用需书面许可） | **不含任何已训练权重**（README 明示 weights/checkpoints/papers 均不含） | **已下载到 `data/external/FableDan/`（46KB 源码）**：纯 Python 全管线（规则引擎 `cards/combos/engine` + ~48 token tokenizer + PyTorch 训练模型 + **NumPy 推理 `model_np.py`，零重依赖** + DMC 自博弈训练 + Botzone bot），**跨平台**，推理 ~20-40ms/决策。**无权重 → 本机采用只能自己训练**；`train_fast.py`（CPU actors + GPU 推理/学习）需要 CUDA torch。**本机有 RTX 4060 8GB**（2026-10-14 实测）→ 技术可行，但属 GPU 重占用，**须用户明确同意**后再动 |
+| **rlcard-guandan** (`Choysang/rlcard-guandan`) | **MIT**（最宽松；DanZero 权重随仓库分发） | **仓库内含** `baselines/danzero/q_network.ckpt`（5.4MB）；PerfectDan 在 Release `v0.1.0` | **迄今唯一"可移植 + 宽松许可 + 带权重"的路线**（2026-10-14 一手核实）：纯 Python 包 `guandan_rlcard`（引擎 + 规则 AI `base1..base8` + `DanZero`/`DMC`/`DanZero+`/`PerfectDan` 实现），依赖仅 `rlcard`+numpy（torch 仅训练可选）。**关键**：DanZero 的**状态编码器 `danutil.py` 是纯 NumPy 源码**——正是 §6 曾判定"须按论文重写"的部分，这里现成。已下载到 `data/external/rlcard-guandan/`。运行需 `pip install rlcard`（小包、MIT）；跑 DanZero/PerfectDan 另需 CPU 版 torch。**待用户批准依赖后再接入** |
 
 **结论（2026-10-14 修订，一手核实后）**：**没有任何"拿来就能跑"的强外部模型可在这台
 Windows 机器上部署**——DanLM/DanZero 有许可证有权重但运行时锁定 macOS ARM64（编译件
