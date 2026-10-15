@@ -59,6 +59,29 @@ def test_plan_groups_a_straight_together():
     assert structure_size(plan)[keys.pop()] == 5
 
 
+def test_plan_groups_plate_and_ace_low_run():
+    """钢板 (exactly 2 consecutive triples) and the A-low straight are planable.
+
+    The planner had no 钢板 step at all, and its straight loop started at rank 3
+    — both were aligned with the rules fix (section 33), so a hand holding
+    333444 used to be shed as two separate triples.
+    """
+    plate_hand = _cards(["C3", "D3", "S3", "C4", "D4", "S4", "C9", "D9", "HK"])
+    plan = plan_hand(plate_hand, 2)
+    plate = [c for c in plate_hand if c.display[1] in ("3", "4")]
+    keys = {plan[c.id] for c in plate}
+    assert len(keys) == 1, "333444 must land in one planned 钢板"
+    assert structure_size(plan)[keys.pop()] == 6
+
+    low_hand = _cards(["CA", "D2", "H3", "S4", "C5", "S9", "SJ", "SK"])
+    plan2 = plan_hand(low_hand, 2)
+    low_run = [c for c in low_hand
+               if c.display in ("CA", "D2", "H3", "S4", "C5")]
+    keys2 = {plan2[c.id] for c in low_run}
+    assert len(keys2) == 1, "A-2-3-4-5 must be planned as one straight"
+    assert structure_size(plan2)[keys2.pop()] == 5
+
+
 def test_taking_one_card_out_of_a_planned_straight_counts_as_a_break():
     hand = _straight_hand()
     plan = plan_hand(hand, 2)

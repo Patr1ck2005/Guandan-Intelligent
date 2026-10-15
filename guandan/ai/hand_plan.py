@@ -26,7 +26,7 @@ from typing import Dict, Optional, Tuple
 
 from ..card import Card, Rank
 from ..combo_parser import ComboParser
-from ..constants import MAX_CONSECUTIVE_PAIRS
+from ..constants import MAX_CONSECUTIVE_PAIRS, MAX_CONSECUTIVE_TRIPLES
 
 STRAIGHT_LEN = 5
 
@@ -123,7 +123,31 @@ def plan_hand(hand: Tuple[Card, ...], level: int) -> Dict[int, str]:
                         if c in wilds:
                             wilds.remove(c)
 
-    # 4. triples, 5. pairs, 6. singles
+    # 4. consecutive triples / 钢板 (官方规则 caps it at exactly 2 triples).
+    # The planner never allocated these at all, so a hand holding 333444 always
+    # shed them as two separate triples or as singles; with the caps now
+    # enforced by the parser this is a legal (and cheaper) way to dump both.
+    for num_triples in (MAX_CONSECUTIVE_TRIPLES,):
+        for start in range(1, 15 - num_triples + 1):
+            run = [14 if (start + i) == 1 else (start + i)
+                   for i in range(num_triples)]
+            subset, need = [], 0
+            for r in run:
+                cands = [c for c in by_rank.get(Rank(r), []) if c.id not in plan]
+                take = min(3, len(cands))
+                subset.extend(cands[:take])
+                need += 3 - take
+            if need <= len(wilds):
+                chosen = subset + wilds[:need]
+                parsed = parser.parse(chosen)
+                if parsed and parsed.combo_type.name == "CONSECUTIVE_TRIPLES":
+                    k = key("plate")
+                    for c in chosen:
+                        plan[c.id] = k
+                        if c in wilds:
+                            wilds.remove(c)
+
+    # 5. triples, 6. pairs, 7. singles
     for kind, size in (("triple", 3), ("pair", 2)):
         for rank, cards in sorted(by_rank.items()):
             avail = [c for c in cards if c.id not in plan]
