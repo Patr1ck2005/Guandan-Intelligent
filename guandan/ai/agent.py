@@ -258,7 +258,9 @@ def _find_straight_flush_leads(hand: Tuple[Card, ...], parser: ComboParser,
     wilds = [c for c in hand if c.is_wild(level)]
     by_suit: dict = {}
     for c in normals:
-        if c.rank not in (Rank.TWO, Rank.SMALL_JOKER, Rank.BIG_JOKER):
+        # Only jokers are unusable in a run: rank 2 is legal (2-3-4-5-6) and a
+        # low Ace is legal (A-2-3-4-5), both handled by _seq_runs below.
+        if c.rank not in (Rank.SMALL_JOKER, Rank.BIG_JOKER):
             by_suit.setdefault(c.suit, set()).add(c.rank.value)
 
     wild_count = len(wilds)
