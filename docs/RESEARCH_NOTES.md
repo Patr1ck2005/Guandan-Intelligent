@@ -1634,6 +1634,37 @@ DanLM 81.9%——差距 ~76-80pp。即便口径有差异（单轮 vs 整局、�
 **L3 的墙是代际差距**（RL 自博弈 MLP/Transformer vs 启发式 rollout），不是参数
 调优问题。与 27.x"廉价机制全部否定"的结论一致。
 
+### 30. 还贡规则核实与基准保真度缺口（2026-10-14，一手核实）
+
+**规则（多源一致）**：还贡牌 **点数 ≤10（含 10）**，级牌惯例不回；若全手牌 >10，
+则还最小牌。来源：《竞技掼蛋竞赛规则(试行)》（"头游还一张任意牌（10 以下包含10）"）、
+Wikipedia "a rank not exceeding 10"、[pagat.com](https://www.pagat.com/climbing/guan_dan.html)、
+[云间牌馆](https://tractorcardgame.com/2024/02/guandan)（"牌点不超过10…不包含级别牌，
+如全手牌均大于10，则还最小的牌"）。pagat 另注：换牌不得与贡牌相同。
+
+**发现的规则漏洞（已修）**：人类 UI 路径 `_submit_tribute_return_locked` 只校验"恰好
+一张、在自己手里"，**没有 ≤10 限制**——玩家可以还 A 甚至王。AI 路径用
+`smallest_return_card`（最小牌），**恰好合规**（最小牌必然 ≤10），但这是巧合而非约束。
+修复：新增 `tribute.return_candidates(hand, level)`（≤10 且优先非级牌；全 >10 时返回空
+= 任意牌合法），`smallest_return_card` 走它，UI 路径用它校验并给出中文错误提示。
+测试：`test_tribute.py` +2、`test_interactive_guardrails.py` +1（拒绝还 A / 接受还 3）。
+
+**基准保真度缺口（重要，未修，需决策）**：`execute_tribute` **替所有接收者**决定还贡
+（v1 最小牌），只事后把结果写进 `tribute_records` 通知外部 bot；而 vendored 的 16 个
+bot **自带进贡/还贡阶段逻辑**（如 njupt `state.py`：`("tribute","act")`、
+stage `back`/还贡阶段）。后果：
+1. 我们面板里的 bot **不是按它们自己的还贡策略在打**——历史胜率与它们原生环境
+   （竞赛/Botzone）**不完全可比**，§29 那张外部参照表的差距里含这一项系统差；
+2. **因此面板里改还贡策略会同时改变双方行为**，A/B 被混淆。干净的实验只有一种：
+   **我方 agent 换新策略、bot 保持引擎默认 v1**。
+
+**下一步（已设计未实现）**：加 agent 钩子 `choose_tribute_return(view) -> Optional[Card]`
+（默认 None → 引擎 v1 不变），于是 (i) 我方 AI 可挂候选策略做**干净 A/B**；(ii) 将来
+可让外部 bot adapter 走它们自己的协议路径回答还贡（恢复保真度）——但那是**基准协议
+变更**，会让历史对比失效，需显式决定后再生效。
+
+
+
 ## 6. 外部锚点候选（"部署别人的模型"的可行性，一手核实）
 
 | 候选 | 许可证 | 权重 | 可用性结论 |

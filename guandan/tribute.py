@@ -10,8 +10,10 @@ pays tribute to the winning team before the next hand's first trick:
   cards (级牌不可进贡). Jokers may be paid.
 - 抗贡: a payer holding a pair of big jokers (一对大王) refuses tribute.
   In 双贡, if EITHER payer can resist, BOTH tributes are cancelled.
-- 还贡: each receiver returns one card of their choice. v1 auto-strategy:
-  return the smallest card by effective rank.
+- 还贡: each receiver returns one card of their choice, **at most rank 10**
+  (竞技掼蛋竞赛规则: "还一张任意牌（10 以下包含10）"; level cards are
+  conventionally excluded). If every card is above 10, the smallest card is
+  returned. v1 auto-strategy: the smallest legal card.
 - 先出权 (next-round leader):
     * tribute paid, 单下 → the payer leads;
     * tribute paid, 双下 → the payer of the LARGER tribute card leads;
@@ -37,6 +39,9 @@ from .card import Card, Rank, effective_rank
 
 Hands = Tuple[Tuple[Card, ...], Tuple[Card, ...],
               Tuple[Card, ...], Tuple[Card, ...]]
+
+# 还贡 cap: the returned card's rank must not exceed 10 (inclusive).
+RETURN_MAX_RANK = Rank.TEN
 
 
 @dataclass
@@ -97,11 +102,35 @@ def largest_tribute_card(hand: Tuple[Card, ...], level: int) -> Optional[Card]:
     return best
 
 
+def return_candidates(hand: Tuple[Card, ...], level: int) -> Tuple[Card, ...]:
+    """Cards a tribute receiver may legally return (还贡).
+
+    Competition rules cap the return at rank 10 inclusive: 《竞技掼蛋竞赛规则
+    (试行)》"头游还一张任意牌（10 以下包含10）", Wikipedia "a rank not exceeding
+    10", pagat.com and 云间牌馆 agree (verified 2026-10-14). Level-rank cards are
+    conventionally excluded from the exchange (云间牌馆: 不包含级别牌), so they
+    are deprioritised; when only level cards are ≤10, they stay eligible rather
+    than making the return impossible.
+
+    An empty result means the whole hand is above 10, where the rules fall back
+    to "return the smallest card" — callers then treat any card as legal.
+    """
+    allowed = tuple(c for c in hand if c.rank.value <= RETURN_MAX_RANK.value)
+    non_level = tuple(c for c in allowed if c.rank.value != level)
+    return non_level or allowed
+
+
 def smallest_return_card(hand: Tuple[Card, ...], level: int) -> Optional[Card]:
-    """v1 return strategy: the smallest card by effective rank (deterministic)."""
+    """v1 return strategy: the smallest LEGAL card (rank ≤ 10 when possible).
+
+    The smallest card of a hand is normally ≤ 10, so the historical behaviour
+    was already rule-compliant; going through ``return_candidates`` makes that
+    explicit and keeps it true for hands whose low cards are level cards.
+    """
+    pool = return_candidates(hand, level) or tuple(hand)
     best: Optional[Card] = None
     best_key = (1 << 30, 1 << 30)
-    for c in hand:
+    for c in pool:
         key = (effective_rank(c.rank, level), c.suit.value)
         if key < best_key:
             best, best_key = c, key

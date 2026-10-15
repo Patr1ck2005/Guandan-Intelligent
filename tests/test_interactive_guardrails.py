@@ -222,6 +222,36 @@ def test_set_auto_play_resolves_pending_tribute_return():
     assert g._auto_play is True
 
 
+def test_human_tribute_return_rejects_cards_above_ten():
+    """还贡 is capped at rank 10 (competitive rules); the UI accepted an Ace.
+
+    The AI path returns the smallest card and so was compliant by accident —
+    the human path validated nothing beyond "exactly one card from your hand".
+    """
+    from guandan.card import Card, Rank
+
+    g = _fresh_game()
+    g._game_started = True
+    ace = next(c for c in (Card.from_id(i) for i in range(108))
+               if c.rank == Rank.A)
+    low = next(c for c in (Card.from_id(i) for i in range(108))
+               if c.rank == Rank.THREE)
+    keep = tuple(c for c in g.state.hands[0] if c.rank not in (Rank.A, Rank.THREE))
+    g.state.hands = ((ace, low) + keep,) + g.state.hands[1:]
+    g._pending_return = SimpleNamespace(
+        paid_card=Card.from_id(52), receiver=0, payer=1, returned_card=None,
+        to_dict=lambda: {})
+
+    res = g.submit_tribute_return([ace.id])
+    assert res.get("error") is not False, "an Ace must not be returnable"
+    assert "还贡" in str(res.get("message", ""))
+    assert g._pending_return is not None, "the exchange must stay pending"
+
+    res2 = g.submit_tribute_return([low.id])
+    assert res2.get("error") is False, res2.get("message")
+    assert g._pending_return is None
+
+
 def test_game_lock_serializes_public_api():
     g = _fresh_game()
     acquired = g._lock.acquire(timeout=1.0)

@@ -24,7 +24,7 @@ from ..score import calculate_result, advance_level, is_game_won
 from ..logging import game_logger
 from ..state_utils import apply_play, start_new_trick, next_active_player
 from ..table import TableState
-from ..tribute import plan_tribute, execute_tribute
+from ..tribute import execute_tribute, plan_tribute, return_candidates
 
 _PLAYER_NAMES = ["你", "AI-右", "AI-对", "AI-左"]
 
@@ -223,6 +223,13 @@ class InteractiveGame:
         if len(cards) != 1:
             return self._build_state(error="请选择恰好一张牌还贡")
         card = cards[0]
+        # 还贡 rule: the returned card may not exceed rank 10 (inclusive), with
+        # level cards conventionally excluded. The AI path already returns the
+        # smallest card; without this check the UI happily accepted an Ace.
+        legal = return_candidates(hand, self.state.level)
+        if legal and card.id not in {c.id for c in legal}:
+            return self._build_state(
+                error="还贡牌不能大于 10（且不含级牌），请另选一张")
         # Apply the deferred exchange: receiver loses `card`, payer regains
         # it. The tribute card already landed in the human's hand.
         hands_list = [tuple(h) for h in self.state.hands]

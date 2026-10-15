@@ -2,14 +2,51 @@
 
 from guandan.card import Card, Rank
 from guandan.tribute import (
+    RETURN_MAX_RANK,
     TributeExchange,
     TributePlan,
     execute_tribute,
     has_big_joker_pair,
     largest_tribute_card,
     plan_tribute,
+    return_candidates,
     smallest_return_card,
 )
+
+
+def test_return_candidates_cap_at_ten():
+    """还贡 must not exceed rank 10 (inclusive); level cards are deprioritised.
+
+    Rule verified against 《竞技掼蛋竞赛规则(试行)》("还一张任意牌（10 以下包含
+    10）"), Wikipedia, pagat.com and 云间牌馆 on 2026-10-14.
+    """
+    assert RETURN_MAX_RANK == Rank.TEN
+    hand = (_cards_of_rank(3, 1)[0], _cards_of_rank(10, 1)[0],
+            _cards_of_rank(11, 1)[0], _cards_of_rank(14, 1)[0],
+            Card.from_id(52))                      # 3, 10, J, A, small joker
+    got = {c.rank for c in return_candidates(hand, level=2)}
+    assert got == {Rank.THREE, Rank.TEN}, got
+
+    # level cards are excluded while any other legal card exists...
+    hand2 = (_cards_of_rank(5, 1)[0], _cards_of_rank(7, 2)[0])
+    assert {c.rank for c in return_candidates(hand2, level=5)} == {Rank.SEVEN}
+    # ...but stay eligible when they are the only cards ≤ 10
+    hand3 = (_cards_of_rank(5, 1)[0], _cards_of_rank(13, 1)[0],
+             Card.from_id(53))
+    assert {c.rank for c in return_candidates(hand3, level=5)} == {Rank.FIVE}
+    # all above 10 -> empty means "any card is legal" (return the smallest)
+    hand4 = (_cards_of_rank(12, 1)[0], Card.from_id(53))
+    assert return_candidates(hand4, level=2) == ()
+
+
+def test_smallest_return_card_stays_within_the_cap():
+    hand = (_cards_of_rank(13, 1)[0], _cards_of_rank(4, 1)[0],
+            _cards_of_rank(9, 1)[0])
+    assert smallest_return_card(hand, level=2).rank == Rank.FOUR
+    assert smallest_return_card(hand, level=9).rank == Rank.FOUR  # 9 is 级牌
+    # all above 10 -> smallest card overall (rules' fallback)
+    hand2 = (_cards_of_rank(13, 1)[0], _cards_of_rank(11, 1)[0])
+    assert smallest_return_card(hand2, level=2).rank == Rank.J
 
 
 def _cards_of_rank(rank, count):
