@@ -120,6 +120,8 @@ def store_run(kind: str, params: dict, result: dict,
     the result.
     """
     try:
+        from ..ai.llm.config import public_config
+        params, result = public_config(params), public_config(result)
         conn = _get_conn(db_path)
         ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         params = dict(params, rules_version=params.get("rules_version", CURRENT_RULES_VERSION))
@@ -161,15 +163,21 @@ def _extract_summary(kind: str, result: dict) -> dict:
         return {"raw": str(result)[:500]}
     if kind == "benchmark":
         return {"summary": result.get("summary", []),
+                "llm_decisions": [r for r in result.get("results", [])
+                                  if isinstance(r, dict) and isinstance(r.get("metrics"), dict)
+                                  and r["metrics"].get("provider")],
                 "n_results": len(result.get("results", []))}
     if kind in ("match",):
         return {"a": result.get("a"), "b": result.get("b"),
                 "n_games": result.get("n_games"),
                 "a_wins": result.get("a_wins"), "b_wins": result.get("b_wins"),
                 "errors": result.get("errors"),
+                "llm_games": [g for g in result.get("games", []) if isinstance(g, dict) and g.get("llm")],
                 "elapsed_s": result.get("elapsed_s")}
     if kind == "round_robin":
-        return {"ranking": result.get("ranking", [])}
+        return {"ranking": result.get("ranking", []),
+                "llm_matches": [_extract_summary("match", m) for m in result.get("matches", [])
+                                if any(g.get("llm") for g in m.get("games", []))]}
     # tuner / regression / generic: store everything JSON-safe
     try:
         json.dumps(result, ensure_ascii=False, default=str)
@@ -184,7 +192,8 @@ def _extract_model_rows(kind: str, result: dict) -> List[dict]:
         for s in result.get("summary", []):
             rows.append({"model_id": s.get("model"), "model_name": s.get("model_name"),
                          "accuracy": s.get("accuracy"), "avg_ms": s.get("avg_ms"),
-                         "extra": {"correct": s.get("correct"), "total": s.get("total")}})
+                         "extra": {"correct": s.get("correct"), "total": s.get("total"),
+                                   "llm_counts": s.get("llm_counts"), "actual_models": s.get("actual_models"), "tokens": s.get("tokens")}})
     elif kind == "match":
         n = max(1, (result.get("a_wins") or 0) + (result.get("b_wins") or 0))
         rows.append({"model_id": "A", "model_name": (result.get("a") or {}).get("id"),
@@ -195,8 +204,8 @@ def _extract_model_rows(kind: str, result: dict) -> List[dict]:
                      "accuracy": round(100.0 * (result.get("b_wins") or 0) / n, 1)})
     elif kind == "round_robin":
         for r in result.get("ranking", []):
-            rows.append({"model_id": (r.get("model") or {}).get("id"),
-                         "model_name": (r.get("model") or {}).get("id"),
+            rows.append({"model_id": _model_label(r.get("model")),
+                         "model_name": _model_label(r.get("model")),
                          "elo": r.get("rating"), "wins": r.get("wins"),
                          "losses": r.get("losses")})
     return rows
@@ -237,7 +246,9 @@ def list_runs(kind: Optional[str] = None, limit: int = 50,
                         "extra": json.loads(m[7]) if m[7] else {},
                     } for m in models],
                 })
-            return out
+        for run in out:
+            run["rules_era"] = rules_era(run["git_commit"], run["params"].get("rules_version"))
+        return out
     except Exception as e:
         try:
             game_logger.warning("eval_store_read_failed", error=str(e))
@@ -268,6 +279,7 @@ def get_run(run_id: int, db_path: Optional[str] = None) -> Optional[dict]:
             "seed": row[4],
             "summary": json.loads(row[5]) if row[5] else {},
             "git_commit": row[6], "notes": row[7],
+            "rules_era": rules_era(row[6], (json.loads(row[3]) if row[3] else {}).get("rules_version")),
             "models": [{
                 "model_id": m[0], "model_name": m[1], "accuracy": m[2],
                 "elo": m[3], "wins": m[4], "losses": m[5], "avg_ms": m[6],
@@ -391,6 +403,10 @@ def _model_label(profile) -> Optional[str]:
         return profile.strip() or None
     if not isinstance(profile, dict):
         return None
+    from ..ai.llm.identity import profile_identity
+    identity = profile_identity(profile)
+    if identity:
+        return identity
     base = None
     for key in ("label", "model_name", "name", "id", "model"):
         v = profile.get(key)

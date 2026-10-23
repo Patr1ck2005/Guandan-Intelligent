@@ -44,8 +44,8 @@ class TestLLMConfig:
         cfg = LLMConfig()
         assert cfg.model == "deepseek-reasoner"
         assert cfg.mode == "candidate"
-        assert cfg.max_tokens == 1024
-        assert cfg.max_retries == 2
+        assert cfg.max_tokens == 8192
+        assert cfg.max_retries == 1
         assert cfg.fallback_agent == "heuristic"
 
     def test_override(self):
@@ -76,7 +76,7 @@ class TestTokenTracker:
         tt.record({"prompt_tokens": 500, "completion_tokens": 20, "total_tokens": 520}, "deepseek-chat")
         assert tt.call_count == 1
         assert tt.game_total.total_tokens == 520
-        assert tt.game_total.cost_usd > 0
+        assert tt.game_total.cost_usd is None
 
     def test_reset_game(self):
         tt = TokenTracker()

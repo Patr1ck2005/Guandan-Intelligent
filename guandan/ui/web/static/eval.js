@@ -86,6 +86,8 @@ function modelDefaults(id) {
 // ==================================================================
 async function init() {
   try {
+    const llm = await LLMUI.ready;
+    MODEL_PARAMS.llm = LLMUI.fields(llm).map(f => ({...f, opts:f.opts ? Object.keys(f.opts) : undefined}));
     const r = await fetch('/api/eval/scenarios');
     const d = await r.json();
     const c = d.counts || {};
@@ -139,6 +141,9 @@ function renderModelPicker() {
         // hint = the measured verdict for this knob (teaching text), shown on
         // hover; a knob whose measurements are negative says so here.
         const tip = f.hint ? ` title="${escapeHtml(f.hint)}"` : '';
+        if (f.type === 'text') {
+          return `<label>${f.label}<input type="text" value="${LLMUI.escape(m.params[f.key] || '')}" onchange="upModelParam(${i},'${f.key}',this.value)"></label>`;
+        }
         if (f.opts) {
           const o = f.opts.map(v => `<option value="${v}"${String(m.params[f.key]) === v ? ' selected' : ''}>${v}</option>`).join('');
           return `<label${tip}>${f.label}<select onchange="upModelParam(${i},'${f.key}',this.value)">${o}</select></label>`;
@@ -173,8 +178,10 @@ function rmModel(i) {
 function upModel(i, k, v) { E.models[i][k] = v; renderModelPicker(); }
 function upModelParam(i, k, v) { E.models[i].params[k] = v; }
 function chgModel(i, id) {
+  if (E.models[i].label.toLowerCase() === E.models[i].id.toLowerCase()) E.models[i].label = id === 'llm' ? 'LLM' : id;
   E.models[i].id = id;
   E.models[i].params = modelDefaults(id);
+  if (id === 'llm') { E.timeoutMs = Math.max(E.timeoutMs, 75000); renderParamPanel(); }
   renderModelPicker();
 }
 
@@ -277,6 +284,11 @@ function renderBenchmark(d) {
     }).join('') + '</tr>';
   }
   h += '</table>';
+  for (const s of sum.filter(s=>s.llm_counts)) {
+    const c = s.llm_counts;
+    h += `<p>${escapeHtml(s.model_name)} · 实际模型 ${escapeHtml((s.actual_models||[]).join(', '))} · 真实LLM ${c.llm} · 缓存 ${c.cache} · 回退/失败 ${c.fallback} · 强制过牌 ${c.forced} · ${s.tokens} tokens · 费用未知</p>`;
+  }
+  h += res.filter(r=>r.metrics?.provider).map(r=>`<details><summary>${escapeHtml(r.scenario_name)} · ${r.elapsed_ms}ms</summary>${LLMUI.metrics(r.metrics)}</details>`).join('');
   document.getElementById('eval-result').innerHTML = h;
 }
 
@@ -757,6 +769,10 @@ function renderMatch(m) {
   const bName = (m.b && (m.b.label || m.b.id)) || 'B';
   let h = `<h3>自对弈结果</h3><div>${escapeHtml(aName)} ${aw} : ${bw} ${escapeHtml(bName)}（${n} 局，${m.elapsed_s}s）</div>`;
   h += '<div style="color:#888;font-size:0.78em">真实参数：' + escapeHtml(JSON.stringify({ a: m.a, b: m.b, n_games: n })) + '</div>';
+  for (const g of (m.games || [])) for (const a of (g.llm || [])) {
+    h += `<p>种子 ${g.seed} / P${a.player_id} · ${escapeHtml(a.config.provider)} / ${escapeHtml(a.calls.map(c=>c.model).filter((v,i,s)=>s.indexOf(v)===i).join(', '))} · 真实LLM ${a.success} · 缓存 ${a.cache_hits} · 回退 ${a.fallback} · 失败 ${a.failures} · ${a.usage.total_tokens} tokens · 费用未知</p>`;
+    h += `<details><summary>逐决策延迟与归属</summary>${a.decisions.map(d=>`<p>${escapeHtml(d.decision_id)} · ${d.elapsed_ms}ms</p>${LLMUI.metrics(d)}`).join('')}</details>`;
+  }
   h += '<table class="ev"><tr><th>#</th><th>种子</th><th>胜方</th><th>局数</th></tr>' +
     (m.games || []).map((g, i) => `<tr><td>${i + 1}</td><td>${g.seed}</td><td>${g.winning_team === 0 ? escapeHtml(aName) : g.winning_team === 1 ? escapeHtml(bName) : '<span style="color:#e67e22">出错</span>'}</td><td>${g.rounds_played}</td></tr>`).join('') + '</table>';
   document.getElementById('eval-result').innerHTML = h;
@@ -936,7 +952,7 @@ function histMetricPreview(r) {
 
 function renderEloTrend(runs) {
   // Chronological round_robin runs; one polyline per model (by model_id).
-  const rr = runs.filter(r => r.kind === 'round_robin').slice().reverse();
+  const rr = runs.filter(r => r.kind === 'round_robin' && r.rules_era === 'current').slice().reverse();
   const byModel = {};
   rr.forEach(r => (r.models || []).forEach(m => {
     if (m.elo == null) return;
@@ -944,7 +960,7 @@ function renderEloTrend(runs) {
   }));
   const modelIds = Object.keys(byModel);
   if (rr.length < 2 || !modelIds.length) {
-    return '<div class="emp">至少两次循环赛后显示 Elo 走势</div>';
+    return '<div class="emp">仅当前规则：至少两次循环赛后显示 Elo 走势；旧规则和未知结果不接入此曲线。</div>';
   }
   const W = 640, H = 160, PAD = 28;
   const all = modelIds.flatMap(k => byModel[k]);

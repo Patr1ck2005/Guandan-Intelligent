@@ -80,6 +80,8 @@ class InteractiveGame:
         # polls plus button POSTs used to race the state machine (double AI
         # steps, double settlement). One lock serializes every entry point.
         self._lock = threading.RLock()
+        self.llm_decisions = {}
+        self.llm_usage = []
         # Action log — memory module
         from ..ai.action_log import ActionLog
         self.action_log = ActionLog()
@@ -273,6 +275,8 @@ class InteractiveGame:
     # ------------------------------------------------------------------
 
     def _start_round(self) -> dict:
+        self.llm_decisions.clear()
+        self.llm_usage.clear()
         self.round_number += 1
         self._acc_trick_history = []  # reset accumulated history for new round
         # Reset per-round interaction state: a stale tribute banner or a
@@ -533,6 +537,11 @@ class InteractiveGame:
                     executor.shutdown(wait=True)
             else:
                 play_cards = agent.choose_play(view)
+            if getattr(agent, "last_decision", None) and play_cards is not None:
+                self.llm_decisions[player_id] = dict(agent.last_decision)
+                self.llm_usage.append(dict(agent.last_decision))
+            else:
+                self.llm_decisions.pop(player_id, None)
         except Exception as e:
             game_logger.warning("agent_error", player=player_id, error=str(e)[:200])
             play_cards = None

@@ -142,6 +142,8 @@ def run_regression_suite(progress_cb=None, live_cb=None,
     baseline_run = store.get_baseline("regression")
     if baseline_run is None:
         compare = {"verdict": "no-baseline", "breaches": [], "metrics_checked": 0}
+    elif baseline_run.get("rules_era") != "current":
+        compare = {"verdict": "incompatible-rules", "breaches": [], "metrics_checked": 0}
     else:
         baseline_metrics = (baseline_run.get("summary") or {}).get("metrics") or {}
         compare = compare_metrics(current, baseline_metrics)

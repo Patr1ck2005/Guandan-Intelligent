@@ -12,3 +12,9 @@
 - Git 动态只表示代码提交活动，项目计划与验收仍以原项目文档为准。
 
 统一入口使用 8766，保留原有局域网访问范围和单进程部署，不使用自动端口递增或 Flask reloader。
+
+LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。服务端进程需具备 `BAI_API_KEY`（兼容既有 `.env` 加载）；界面只填写环境变量名，不填写密钥。DeepSeek 官方使用 `DEEPSEEK_API_KEY`，旧配置继续兼容。变更环境变量后通过 `start_web.bat restart` 重启，确保 Project Hub 控制器启动的进程已继承该变量。
+
+游戏「AI设置」、竞技场模型参数和评估实验室共用服务配置 schema；输出显示实际模型、延迟、用量和回退状态。游戏/竞技场右下角「分析此局面 · 教练」先冻结玩家视角，再发送问题和追问。界面区分引擎事实、算法估计和生成解释，不会自动落子。换局面时可重新冻结；旧追问仍绑定旧快照。
+
+本轮验收记录及已知失败见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。

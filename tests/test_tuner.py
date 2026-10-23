@@ -155,11 +155,8 @@ def test_tuner_apply_endpoint(tmp_path, monkeypatch):
     from guandan.eval import store
     from guandan.ui.web.app import app
 
-    # temp store (the DB is redirected); the endpoint itself writes the
-    # REAL project config.json, so seed it with a known baseline instead of
-    # depending on whatever the production config happens to contain —
-    # a concurrent e2e run swaps deciders in that same file and used to
-    # make the expected diff values a coin flip.
+    # Both database and config path are isolated. Seed a known baseline
+    # without reading or modifying the production configuration.
     cfg = {"decider": {"default_model": "blind",
                        "model_params": {"blind": {"tempo_weight": 8.0}}},
            "inner_model": {"model_params": {"blind": {}}},

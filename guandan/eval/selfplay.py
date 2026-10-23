@@ -28,6 +28,7 @@ from typing import List, Optional, Tuple
 from ..game import Game
 from ..ai.registry import create_agent_for_player
 from .elo import update as elo_update
+from ..ai.llm.config import public_config
 
 
 def build_player_agent(profile: dict):
@@ -39,7 +40,7 @@ def build_player_agent(profile: dict):
     ISMCTSDecider / LLMAgent).
     """
     model_id = profile.get("id", "blind")
-    decider_params = {k: v for k, v in profile.items()
+    decider_params = {k: v for k, v in public_config({**profile, **(profile.get("params") or {})}).items()
                       if k not in ("id", "label")}
 
     inner_id = decider_params.get("inner", "informed")
@@ -72,6 +73,12 @@ class GameRecord:
     winning_team: int   # 0 = model A (seats 0/2), 1 = model B (seats 1/3), -1 = error
     rounds_played: int
     error: str = ""
+    llm: list = field(default_factory=list)
+
+
+def _llm_stats(agents):
+    return [{"player_id": p, **agent.usage_summary()}
+            for p, agent in enumerate(agents) if hasattr(agent, "usage_summary")]
 
 
 class JobInterrupted(Exception):
@@ -110,7 +117,7 @@ def _play_one_process(args: tuple) -> GameRecord:
         return GameRecord(seed=seed, winning_team=-1, rounds_played=0,
                           error=f"{type(e).__name__}: {e}")
     return GameRecord(seed=seed, winning_team=result.winning_team,
-                      rounds_played=result.rounds_played)
+                      rounds_played=result.rounds_played, llm=_llm_stats(agents))
 
 
 @dataclass
@@ -126,14 +133,14 @@ class MatchResult:
 
     def to_dict(self) -> dict:
         return {
-            "a": self.a,
-            "b": self.b,
+            "a": public_config(self.a),
+            "b": public_config(self.b),
             "n_games": self.n_games,
             "a_wins": self.a_wins,
             "b_wins": self.b_wins,
             "errors": self.errors,
             "games": [{"seed": g.seed, "winning_team": g.winning_team,
-                       "rounds_played": g.rounds_played, "error": g.error}
+                       "rounds_played": g.rounds_played, "error": g.error, "llm": g.llm}
                       for g in self.games],
             "elapsed_s": round(self.elapsed_s, 2),
         }
@@ -238,7 +245,7 @@ def run_match(profile_a: dict, profile_b: dict, n_games: int = 10,
             return GameRecord(seed=seed, winning_team=-1, rounds_played=0,
                               error=f"{type(e).__name__}: {e}")
         return GameRecord(seed=seed, winning_team=result.winning_team,
-                          rounds_played=result.rounds_played)
+                          rounds_played=result.rounds_played, llm=_llm_stats(agents))
 
     def _record_completion(rec: GameRecord, completed: int, label: str):
         games.append(rec)

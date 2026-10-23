@@ -1,0 +1,58 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.0.3, pluggy-1.6.0
+rootdir: D:\Dev\Projects\Personal\Guandan-Intelligent
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.15.0, cov-7.1.0
+collected 516 items
+
+tests\test_agent_bomb_legality.py ....                                   [  0%]
+tests\test_ai.py ................                                        [  3%]
+tests\test_arena_stabilization.py .......................                [  8%]
+tests\test_coop_veto.py ......                                           [  9%]
+tests\test_core.py ...........................................           [ 17%]
+tests\test_endgame_solver_minimax.py ............                        [ 20%]
+tests\test_eval.py ...........................                           [ 25%]
+tests\test_eval_history_api.py ...                                       [ 25%]
+tests\test_eval_jobs.py ......                                           [ 27%]
+tests\test_eval_stabilization.py ......................                  [ 31%]
+tests\test_eval_store.py ........                                        [ 32%]
+tests\test_exact_leaf.py ......                                          [ 34%]
+tests\test_exact_leaf_wiring.py ..                                       [ 34%]
+tests\test_external_bots.py ............................................ [ 43%]
+                                                                         [ 43%]
+tests\test_fast_policy.py ....                                           [ 43%]
+tests\test_fusion_depth.py ......                                        [ 44%]
+tests\test_hotpath_cache.py .....                                        [ 45%]
+tests\test_interactive_guardrails.py ..................                  [ 49%]
+tests\test_lead_len_penalty.py ....                                      [ 50%]
+tests\test_lead_space.py .....                                           [ 51%]
+tests\test_llm_agent.py ..........................                       [ 56%]
+tests\test_llm_service.py .................................              [ 62%]
+tests\test_mc_budget_fallback.py .....                                   [ 63%]
+tests\test_nn_value.py ..........                                        [ 65%]
+tests\test_opening_small_lead.py .....                                   [ 66%]
+tests\test_opp_modeling.py .......                                       [ 67%]
+tests\test_params_reach_weights.py ...                                   [ 68%]
+tests\test_partner_exit.py ........                                      [ 69%]
+tests\test_random_baseline.py ....                                       [ 70%]
+tests\test_registry_fallbacks.py .......                                 [ 72%]
+tests\test_registry_param_forwarding.py ...............                  [ 75%]
+tests\test_regression.py .......                                         [ 76%]
+tests\test_response_harness.py .                                         [ 76%]
+tests\test_reward_graded.py ........                                     [ 78%]
+tests\test_sampler_seats.py ............                                 [ 80%]
+tests\test_score_terms.py .......                                        [ 81%]
+tests\test_search_upgrade.py ....                                        [ 82%]
+tests\test_selectors.py ........                                         [ 84%]
+tests\test_selfplay_mp.py .....                                          [ 85%]
+tests\test_sim_core.py ........                                          [ 86%]
+tests\test_structure_guard.py .......                                    [ 87%]
+tests\test_teammate_heuristics.py .......                                [ 89%]
+tests\test_tribute.py ....................                               [ 93%]
+tests\test_tuner.py .........                                            [ 94%]
+tests\test_ui_static.py ...                                              [ 95%]
+tests\test_unified_scorer.py .............                               [ 98%]
+tests\test_web_api.py ..........                                         [100%]
+
+======================= 516 passed in 258.05s (0:04:18) =======================

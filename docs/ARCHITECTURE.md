@@ -148,7 +148,22 @@ score = W.tempo  × 轮次节省
 ## 9. 已知边界
 
 - `blind` 基线行为已重定义：跨重构的历史胜率不可直接比较（CI 与配对种子可比）；
-- 统一后盲评内层使用 `estimate_rounds`，比旧的纯算术启发式慢
-  （已按决策缓存 before 手估计）；如需提速见"性能"待办；
-- 超时后 agent 线程仍会运行到自然结束（`cancel_futures` 不杀线程），
-  因此常驻 executor 在超时时被弃用重建，避免卡死后续决策。
+- 统一后盲评内层使用 `estimate_rounds`，比旧的纯算术启发式慢（已按决策缓存 before 手估计）；
+- 通用 agent 超时后线程仍会运行到自然结束；LLM HTTP 自身另有 60 秒总预算。常驻 executor 超时时弃用重建，避免卡死后续决策。
+
+## 10. LLM 公共层与固定局面教学（2026-10-24）
+
+`ai/llm/config.py → transport.py → agent.py / coach.py` 共用现有 httpx 的 Chat Completions 协议。`client.DeepSeekAPIClient` 保留为兼容导入。游戏沿用 `choose_play(PlayerView)`，竞技场与评测沿用 `AnalyzeResult`。新界面通过 `/api/llm/profiles` 和 registry 读取同一份服务、模型和参数 schema，不维护三份 LLM 参数表。
+
+- 新配置默认 B.AI：`https://api.b.ai/v1`、`deepseek-v4.1-flash`、`high`、8192 输出 token。DeepSeek 官方和自定义基础地址也可配置。缺少 provider 的旧配置仍解释为 DeepSeek；自定义地址原样作为 API 前缀，客户端追加 `/chat/completions`。
+- 密钥只在服务端从 `api_key_env` 指定的进程环境解析，兼容既有 dotenv 加载；没有新增 Windows 注册表读取。API、存储和缓存均不序列化密钥，配置只公开环境变量名。
+- HTTP 总预算最多 60 秒，包含重试和等待。最多重试一次，仅网络暂时故障、429、5xx；401/403、其他请求错误和截断不重试。空 SSE 心跳、空 choices、usage-only 事件均可处理；缺少最终文本/结束原因或 `length` 截断作为失败。推理片段不充当最终答案。
+- 候选与自由模式的最终动作（包括过牌）都过 RulesEngine；失败采用配置的回退策略（默认启发式），回退动作再校验。缓存键包括服务地址、模型、完整消息和参数，只有业务校验成功才写缓存；命中不会再次计费或记为真实 LLM 成功。
+- 结果包含实际模型、决策/快照 ID、来源（llm/cache/fallback/forced）、延迟、finish reason、usage 和错误类别。用量缺失时保持未知；汇总为已知 token 数，价格无可靠来源时费用为 null。评测保存逐调用与对局归属，公开配置参与模型身份；历史图表按规则版本隔离，旧/未知规则不连入当前规则 Elo 曲线。
+- 游戏解释保存在当前浏览器游戏对象中，并关联轮次、墩、快照、决策与实际动作；新轮清空。界面将最终回答中的简短解释标为“模型生成解释”，不拼接按玩家编号查询的全局日志。
+
+教学接口：`POST /api/coach/sessions` 接收 `source=game|arena`、竞技场 `sim_id`、`perspective` 和公共 `config`，返回会话 ID、快照 ID、引擎事实与经过校验的启发式候选。游戏只允许本人 P0；竞技场可选玩家视角。`POST /api/coach/sessions/<id>/messages` 接收 `question`，返回回答、候选引用、实际模型、延迟与用量。教练不执行动作、不读取对手手牌；事实、算法估计和生成解释分别展示，未知胜率保持未知。
+
+快照在游戏/模拟器锁内复制，算法分析和 HTTP 在锁外执行。追问只使用创建时的快照及本会话历史；局面变化返回 stale 提示。会话绑定浏览器 cookie，30 分钟过期，最多 128 个并存、每会话最多 20 轮；服务重启后消失，不写长期聊天记录。部署仍为单进程。
+
+运行与验收见 [WEB_ENTRY](../WEB_ENTRY.md) 和 [RESEARCH_NOTES](RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。

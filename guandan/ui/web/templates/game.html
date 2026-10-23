@@ -26,7 +26,7 @@
       <span class="badge team0">我方 Lv<strong id="info-team0">2</strong></span>
       <span class="badge team1">对方 Lv<strong id="info-team1">2</strong></span>
       <button id="btn-debug" onclick="toggleDebug()">隐藏牌面</button>
-      <button id="btn-llm-think" onclick="toggleLLMBubbles()" style="background:#9b59b6;color:#fff">LLM思考</button>
+      <button id="btn-llm-think" onclick="toggleLLMBubbles()" style="background:#9b59b6;color:#fff">LLM解释</button>
       <button id="btn-ai-debug" onclick="toggleAIDebug()">AI日志</button>
       <button id="btn-config" onclick="toggleConfig()" style="background:#444;color:#fff">AI设置</button>
     </div>
@@ -192,6 +192,8 @@
 
 <script src="/static/lib/api.js"></script>
 <script>window.__INITIAL_STATE__ = {{ initial_state|safe }};</script>
+<script src="/static/llm-ui.js"></script>
 <script src="/static/game.js"></script>
+<script src="/static/coach.js"></script>
 </body>
 </html>

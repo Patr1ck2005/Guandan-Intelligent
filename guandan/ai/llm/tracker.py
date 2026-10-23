@@ -11,45 +11,38 @@ class TokenUsage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
-    cost_usd: float = 0.0
+    cost_usd: float | None = None
 
     def __add__(self, other: TokenUsage) -> TokenUsage:
         return TokenUsage(
             prompt_tokens=self.prompt_tokens + other.prompt_tokens,
             completion_tokens=self.completion_tokens + other.completion_tokens,
             total_tokens=self.total_tokens + other.total_tokens,
-            cost_usd=self.cost_usd + other.cost_usd,
+            cost_usd=None,
         )
 
 
 class TokenTracker:
     """Tracks token usage and cost per game and across all games."""
 
-    PRICING = {
-        "deepseek-chat": {"input": 0.27, "output": 1.10},
-        "deepseek-reasoner": {"input": 0.55, "output": 2.19},
-    }
-
     def __init__(self):
         self._call_count: int = 0
         self._game_usage = TokenUsage()
         self._total_usage = TokenUsage()
+        self.calls = []
 
-    def record(self, usage: dict, model: str):
-        prompt = usage.get("prompt_tokens", 0)
-        completion = usage.get("completion_tokens", 0)
-        total = usage.get("total_tokens", prompt + completion)
-
-        price = self.PRICING.get(model, self.PRICING["deepseek-chat"])
-        cost = (prompt / 1_000_000) * price["input"] + (
-            completion / 1_000_000
-        ) * price["output"]
+    def record(self, usage: dict, model: str, provider: str = "deepseek"):
+        usage = usage or {}
+        prompt = int(usage.get("prompt_tokens") or 0)
+        completion = int(usage.get("completion_tokens") or 0)
+        total = int(usage.get("total_tokens") or (prompt + completion))
+        self.calls.append({"provider": provider, "model": model, "usage": dict(usage), "usage_known": bool(usage), "cost_usd": None})
 
         entry = TokenUsage(
             prompt_tokens=prompt,
             completion_tokens=completion,
             total_tokens=total,
-            cost_usd=cost,
+            cost_usd=None,
         )
         self._game_usage += entry
         self._total_usage += entry
@@ -70,13 +63,14 @@ class TokenTracker:
     def reset_game(self):
         self._game_usage = TokenUsage()
         self._call_count = 0
+        self.calls = []
 
     def summary(self) -> str:
         g = self._game_usage
         t = self._total_usage
         return (
-            f"LLM tokens — Game: {g.total_tokens} tokens / ${g.cost_usd:.4f} in {self._call_count} calls | "
-            f"All-time: {t.total_tokens} tokens / ${t.cost_usd:.4f}"
+            f"LLM tokens — Game: {g.total_tokens} tokens / cost unknown in {self._call_count} calls | "
+            f"All-time: {t.total_tokens} tokens / cost unknown"
         )
 
 

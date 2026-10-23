@@ -25,6 +25,8 @@ from flask import Flask, jsonify, render_template, request, session
 from ..interactive import InteractiveGame
 from .arena_api import arena_bp
 from ...eval.eval_api import eval_bp
+from ...ai.llm.config import public_config
+from .coach_api import coach_bp
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent.parent.parent / "config.json"
 
@@ -33,6 +35,7 @@ app.jinja_env.auto_reload = True
 app.secret_key = os.environ.get("GUANDAN_SECRET", os.urandom(24))
 app.register_blueprint(arena_bp)
 app.register_blueprint(eval_bp)
+app.register_blueprint(coach_bp)
 
 _games: dict = {}  # {sid: (InteractiveGame, last_access_timestamp)}
 _GAME_TTL = 30 * 60  # 30 minutes
@@ -79,13 +82,19 @@ def _normalize_config(config: dict):
     players = config.get("players")
     if isinstance(players, dict):
         config["players"] = {int(k): v for k, v in players.items()}
+        for value in players.values():
+            if isinstance(value, dict) and value.get("decider") == "llm":
+                value.setdefault("params", {}).setdefault("provider", "deepseek")
+    old_llm = config.get("decider", {}).get("model_params", {}).get("llm")
+    if isinstance(old_llm, dict):
+        old_llm.setdefault("provider", "deepseek")
 
 
 def _load_saved_config(game) -> None:
     """Apply the on-disk saved config to a freshly created game."""
     try:
         if _CONFIG_PATH.exists():
-            saved = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
+            saved = public_config(json.loads(_CONFIG_PATH.read_text(encoding="utf-8")))
             _normalize_config(saved)
             game.config.update(saved)
     except (OSError, json.JSONDecodeError, ValueError):
@@ -254,86 +263,18 @@ def api_ai_log_clear():
 
 @app.route("/api/llm_reasoning")
 def api_llm_reasoning():
-    """Return LLM reasoning + decision + fallback events per player."""
-    from ...logging import game_logger
-    entries = game_logger.query(category="ai", count=500)
-    reasoning = {}   # pid -> {reasoning, ...}
-    decisions = {}   # pid -> [{choice, cards, ...}]
-    fallbacks = []   # [{player, error, elapsed_ms}]
-
-    for e in entries:
-        etype = e.get("type", "")
-        pid = e.get("player", -1)
-        data = e.get("data", {})
-
-        if etype == "llm_reasoning":
-            reasoning[pid] = {
-                "player": pid,
-                "reasoning": data.get("reasoning", ""),
-            }
-        elif etype == "llm_decision_end":
-            decisions.setdefault(pid, []).append({
-                "player": pid,
-                "choice": data.get("choice", "?"),
-                "cards": data.get("cards", []),
-                "elapsed_ms": data.get("elapsed_ms", 0),
-                "tokens": data.get("tokens", 0),
-                "mode": data.get("mode", "?"),
-                "model": data.get("model", "?"),
-                "success_count": data.get("success_count", 0),
-                "fallback_count": data.get("fallback_count", 0),
-            })
-        elif etype == "llm_fallback":
-            fallbacks.append({
-                "player": pid,
-                "error": data.get("error_msg", "")[:200],
-                "elapsed_ms": data.get("elapsed_ms", 0),
-                "fallback_count": data.get("fallback_count", 0),
-            })
-
-    # Merge reasoning with their matching decisions
-    entries_out = []
-    for pid, r in reasoning.items():
-        entry = dict(r)
-        decs = decisions.get(pid, [])
-        if decs:
-            last = decs[-1]
-            entry["choice"] = last["choice"]
-            entry["cards"] = last["cards"]
-            entry["elapsed_ms"] = last["elapsed_ms"]
-            entry["tokens"] = last["tokens"]
-            entry["mode"] = last["mode"]
-            entry["model"] = last["model"]
-            entry["success_count"] = last["success_count"]
-            entry["fallback_count"] = last["fallback_count"]
-        entries_out.append(entry)
-    entries_out.sort(key=lambda x: x["player"])
-
-    # Include decisions with no reasoning (e.g. fast V3 responses)
-    for pid, decs in decisions.items():
-        if pid not in reasoning:
-            entry = decs[-1].copy()
-            entry["reasoning"] = ""
-            entries_out.append(entry)
-
-    # Filter: if llm_fallback exists but no success, show that
-    for fb in fallbacks:
-        pid = fb["player"]
-        if pid not in [e["player"] for e in entries_out]:
-            entries_out.append({
-                "player": pid,
-                "reasoning": "",
-                "choice": f'FALLBACK: {fb["error"]}',
-                "cards": [],
-                "elapsed_ms": fb["elapsed_ms"],
-                "fallback_count": fb["fallback_count"],
-            })
-
-    entries_out.sort(key=lambda x: x["player"])
-    return jsonify({
-        "entries": entries_out,
-        "has_llm_activity": len(entries_out) > 0 or len(fallbacks) > 0,
-    })
+    """Decisions belong to this browser game and its current round."""
+    game = _get_game()
+    with game._lock:
+        entries = [dict(v, player=p, reasoning=v.get("explanation", ""),
+                        session_id=session.get("game_id"))
+                   for p, v in game.llm_decisions.items()]
+        decisions = list(game.llm_usage)
+    return jsonify(entries=entries, has_llm_activity=bool(entries),
+                   round_usage={"decisions": len(decisions),
+                                "tokens": sum(d.get("tokens", 0) for d in decisions),
+                                "fallbacks": sum(bool(d.get("fallback")) for d in decisions),
+                                "cost_usd": None})
 
 
 def _strip_nones(obj):
@@ -357,7 +298,7 @@ def api_config():
     """Get or update AI configuration."""
     game = _get_game()
     if request.method == "POST":
-        data = request.get_json(silent=True)
+        data = public_config(request.get_json(silent=True))
         if data:
             if "decider" in data:
                 game.config["decider"] = _strip_nones(data["decider"])
@@ -395,7 +336,7 @@ def api_config():
                     pass
     from ...ai.registry import get_schema
     schema = get_schema()
-    return jsonify({"config": game.config, "schema": schema})
+    return jsonify({"config": public_config(game.config), "schema": schema})
 
 
 @app.route("/api/suggest")
@@ -416,12 +357,16 @@ def api_suggest():
     table_combo = table.current_combo
 
     # Use configured agent (default: MCDecider with FullEnumerator)
-    view = PlayerView(game.state, pid, game.action_log)
+    view = PlayerView(game.state, pid, game.action_log, game._tribute_records)
     agent = create_agent_for_player(game.config, pid)
+    metrics = {}
 
     # Try analyze() first (MCDecider/ISMCTSDecider), fallback to choose_play()
     if hasattr(agent, 'analyze'):
         result = agent.analyze(view)
+        metrics = result.metrics
+        if result.choice and not any(c.card_ids == result.choice.card_ids for c in result.candidates):
+            result.candidates.append(result.choice)
         results = []
         for c in result.candidates:
             entry = {
@@ -431,7 +376,8 @@ def api_suggest():
                 "cards": c.cards,
                 "length": len(c.card_ids),
                 "is_bomb": c.combo_type in ("NORMAL_BOMB", "ROCKET"),
-                "win_rate": c.win_rate or 0,
+                "win_rate": c.win_rate,
+                "chosen": bool(result.choice and c.card_ids == result.choice.card_ids),
                 "score": c.score,
             }
             results.append(entry)
@@ -455,16 +401,17 @@ def api_suggest():
                 "cards": [x.display for x in c.cards],
                 "length": c.length,
                 "is_bomb": c.is_bomb,
-                "win_rate": 0,
+                "win_rate": None,
                 "score": None,
             })
 
-    results.sort(key=lambda c: c.get("win_rate", 0), reverse=True)
+    results.sort(key=lambda c: (bool(c.get("chosen")), c.get("win_rate") if c.get("win_rate") is not None else -1), reverse=True)
 
     return jsonify({
         "candidates": results,
         "hand_size": len(hand),
         "message": f"分析了 {len(results)} 个候选",
+        "metrics": metrics,
     })
 
 

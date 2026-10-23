@@ -67,4 +67,4 @@ Flask 按单进程运行：对局、评估任务和锁保存在进程内。本�
 原有历史与详细旧用法见 [文档历史](docs/README-history.md)。公开基线未声明仓库整体的开源许可证。`third_party/danlm_bots` 自带的来源和许可单独适用，不能据此推定整个仓库的许可。
 
 
-Local managed entry: `start_web.bat` / `stop_web.bat`, http://127.0.0.1:8766/ ([details](WEB_ENTRY.md)). The generic Python command above is for a standalone installation. Current architecture and development evidence: [ARCHITECTURE](docs/ARCHITECTURE.md), [RESEARCH_NOTES](docs/RESEARCH_NOTES.md).
+本机统一入口：`start_web.bat` / `stop_web.bat`，http://127.0.0.1:8766/（[使用说明](WEB_ENTRY.md)）。上方 Python 命令用于独立安装。本机 LLM 默认预设为 B.AI `deepseek-v4.1-flash`，游戏、竞技场和评测共用配置；游戏与竞技场提供固定局面的教练解释和追问。密钥只在服务端解析。当前架构与验收证据：[ARCHITECTURE](docs/ARCHITECTURE.md)、[RESEARCH_NOTES](docs/RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。

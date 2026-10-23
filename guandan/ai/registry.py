@@ -98,18 +98,24 @@ _builder.param(_ism, "enumerator", "ref", "full", label="候选枚举", ref_cate
 
 # LLM
 _llm = _builder.model("decider", "llm", "LLM 大模型",
-    description="DeepSeek API 端到端决策。API Key 从 DEEPSEEK_API_KEY 环境变量读取。")
-_builder.param(_llm, "model", "select", "deepseek-reasoner", label="模型",
-               options={"deepseek-chat": "DeepSeek V3", "deepseek-reasoner": "DeepSeek R1 (思考模式)"})
+    description="Chat Completions 公共层；密钥仅在服务端通过环境变量解析。")
+_builder.param(_llm, "provider", "select", "bai", label="服务",
+               options={"bai": "B.AI", "deepseek": "DeepSeek 官方", "custom": "自定义"})
+_builder.param(_llm, "model", "text", "", label="模型（空=服务默认）")
+_builder.param(_llm, "api_base_url", "text", "", label="基础地址（空=默认）")
+_builder.param(_llm, "api_key_env", "text", "", label="密钥环境变量名（非密钥）")
+_builder.param(_llm, "reasoning_effort", "select", "high", label="推理档位",
+               options={"high": "high", "low": "low", "max": "max", "none": "关闭"})
 _builder.param(_llm, "mode", "select", "candidate", label="模式",
                options={"candidate": "候选模式(LLM选候选)", "free": "自由模式(LLM直接选牌)"})
 _builder.param(_llm, "candidate_order", "select", "natural", label="候选排序",
                options={"natural": "自然顺序", "by_length_desc": "多牌优先"})
 _builder.param(_llm, "max_candidates", "int", 200, label="最大候选数")
 _builder.param(_llm, "temperature", "float", 0.6, label="温度", step=0.05)
-_builder.param(_llm, "max_tokens", "int", 1024, label="最大Token")
-_builder.param(_llm, "timeout_s", "float", 45.0, label="超时(秒)", step=1.0)
-_builder.param(_llm, "max_retries", "int", 2, label="最大重试")
+_builder.param(_llm, "max_tokens", "int", 8192, label="最大输出Token")
+_builder.param(_llm, "timeout_s", "float", 60.0, label="总预算(秒)", step=1.0)
+_builder.param(_llm, "max_retries", "int", 1, label="重试(最多1次)")
+_builder.param(_llm, "use_cache", "select", "True", label="已验证响应缓存", options={"True": "开", "False": "关"})
 _builder.param(_llm, "fallback_agent", "select", "heuristic", label="降级策略",
                options={"heuristic": "HeuristicAgent", "mc": "MonteCarloAgent", "pass": "直接过牌"})
 
@@ -367,6 +373,10 @@ def create_agent_for_player(config: dict, player_id: int):
         llm_fields = {f.name for f in LLMConfig.__dataclass_fields__.values()}
         llm_params = {k: v for k, v in params.items()
                       if k in llm_fields and v is not None}
+        llm_params.pop("api_key", None)
+        for key in ("use_cache", "track_tokens", "stream"):
+            if key in llm_params and isinstance(llm_params[key], str):
+                llm_params[key] = llm_params[key].lower() == "true"
         return LLMAgent(config=LLMConfig(**llm_params))
     elif decider_id == "danlm-bot":
         from .external.danlm_bot import DanLMBotAgent

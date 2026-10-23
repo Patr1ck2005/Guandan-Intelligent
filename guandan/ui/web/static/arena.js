@@ -269,7 +269,9 @@ function _renderParamGrid(params, prof, prefix) {
     // hint carries this knob's MEASURED verdict (including documented
     // negative results) so the panel teaches instead of just exposing knobs.
     const tip = p.hint ? ` title="${String(p.hint).replace(/"/g,'&quot;')}"` : '';
-    if (p.type === 'select') {
+    if (p.type === 'text') {
+      html += `<div class="param-row"><span class="pk">${p.label}</span><input type="text" value="${LLMUI.escape(val)}" onchange="updatePanelParam('${pkey}',this.value)"></div>`;
+    } else if (p.type === 'select') {
       const opts = p.opts || {};
       html += `<div class="param-row"${tip}><span class="pk">${p.label}</span><select onchange="updatePanelParam('${pkey}',this.value)">`;
       for (const [v,label] of Object.entries(opts)) {
@@ -430,6 +432,8 @@ function resetPanelParams() {
 // ==================================================================
 async function init() {
   try {
+    const llm = await LLMUI.ready;
+    MODEL_INFO.llm = {name:'LLM 大模型', desc:'共用服务配置；空字段采用服务默认值。', flow:'合法候选 → LLM → 规则校验 → 必要时启发式回退', params:LLMUI.fields(llm)};
     const [mr, sr] = await Promise.all([fetch('/api/arena/models'), fetch('/api/arena/scenarios')]);
     const md = await mr.json(), sd = await sr.json();
   schema = {decider:{},inner_model:{},enumerator:{}};
@@ -613,7 +617,7 @@ function setProfsP() {
 }
 function addProfP() { P.profs.push({id:'informed',label:'New'}); renderProfsP(); }
 function rmProfP(i) { P.profs.splice(i,1); renderProfsP(); }
-function upProfP(i,k,v) { P.profs[i][k]=v; renderProfsP(); }
+function upProfP(i,k,v) { P.profs[i][k]=v; if(k==='id' && v==='llm') for(const f of MODEL_INFO.llm.params) P.profs[i][f.key]=f.dflt; renderProfsP(); }
 
 function _paramPreview(prof) {
   const info = MODEL_INFO[prof.id];
@@ -622,7 +626,7 @@ function _paramPreview(prof) {
   for (const p of info.params) {
     const val = prof[p.key];
     if (val !== undefined && val !== p.dflt) {
-      parts.push(`${p.label}=${val}`);
+      parts.push(`${p.label}=${LLMUI.escape(val)}`);
     }
   }
   // Include inner model params for MC/ISMCTS
@@ -642,7 +646,7 @@ function _paramPreview(prof) {
 }
 
 function renderProfsP() {
-  const ids = ['informed','round','exact','blind'];
+  const ids = ['informed','round','exact','blind','llm'];
   const opts = ids.map(id=>`<option value="${id}">${(MODEL_INFO[id]||{}).name||id}</option>`).join('');
   document.getElementById('profs-p').innerHTML = P.profs.map((p,i)=>{
     const sel = opts.replace(`value="${p.id}"`,`value="${p.id}" selected`);
@@ -843,7 +847,7 @@ function renderResP() {
     let cdHtml = cds.length?`<details class="mcand"${openAttr}><summary>候选 (${cds.length})</summary>`+cds.map((c,i)=>{const best=i===0;const cad=c.card_ids||[];const isCp=c.combo_type==='PASS';
       const detHtml = _renderDetail(c.detail, r.model_id);
       return `<div class="crow${best?' best':''}"><div class="cr-main">${isCp?'<span style="color:#e67e22;font-weight:bold">过牌</span>':`<span class="combo-tag" style="background:#daa520;color:#222;padding:1px 2px;border-radius:2px;font-size:0.62em">${c.combo_type||'?'}</span> ${(c.cards||[]).join(' ')}`}<span style="color:#aaa;font-size:0.78em;margin-left:auto">${c.score!=null?c.score.toFixed(1):''}${c.win_rate!=null?' | '+(c.win_rate*100).toFixed(1)+'%':''}</span><button class="btn btn-gn btn-sm" onclick="stepP(${JSON.stringify(cad)},${isCp})" style="margin-left:4px;font-size:0.65em;padding:1px 5px">执行</button></div>${detHtml?`<div class="cr-detail">${detHtml}</div>`:''}</div>`}).join('')+'</details>':'';
-    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${ch&&ch.score!=null?`<span class="mw">${ch.score.toFixed(1)}</span>`:''} ${ch&&ch.win_rate!=null?`<span class="mw">${(ch.win_rate*100).toFixed(1)}%</span>`:''} ${stepBtn}</div>${cdHtml}</div>`;
+    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${ch&&ch.score!=null?`<span class="mw">${ch.score.toFixed(1)}</span>`:''} ${ch&&ch.win_rate!=null?`<span class="mw">${(ch.win_rate*100).toFixed(1)}%</span>`:''} ${stepBtn}</div>${LLMUI.metrics(m)}${cdHtml}</div>`;
   }).join('');
 }
 
@@ -859,10 +863,10 @@ function setProfsT() {
 }
 function addProfT() { T.profs.push({id:'mc',label:'New',num_samples:100,time_limit_ms:8000,inner:'informed',enumerator:'full',sampler:'random'}); renderProfsT(); }
 function rmProfT(i) { T.profs.splice(i,1); renderProfsT(); }
-function upProfT(i,k,v) { T.profs[i][k]=v; renderProfsT(); }
+function upProfT(i,k,v) { T.profs[i][k]=v; if(k==='id' && v==='llm') for(const f of MODEL_INFO.llm.params) T.profs[i][f.key]=f.dflt; renderProfsT(); }
 
 function renderProfsT() {
-  const dOpts = ['mc','ismcts','blind'].map(id=>`<option value="${id}">${(MODEL_INFO[id]||{}).name||id}</option>`).join('');
+  const dOpts = ['mc','ismcts','blind','llm'].map(id=>`<option value="${id}">${(MODEL_INFO[id]||{}).name||id}</option>`).join('');
   document.getElementById('profs-t').innerHTML = T.profs.map((p,i)=>{
     const sel = dOpts.replace(`value="${p.id}"`,`value="${p.id}" selected`);
     const isMC = p.id==='mc'||p.id==='ismcts';
@@ -1135,7 +1139,7 @@ function renderResT() {
     const mn = r.model_name||r.model_id;
     const openAttr = openModels.has(mn) ? ' open' : '';
     let cdHtml = cds.length?`<details class="mcand"${openAttr}><summary>候选 (${cds.length})</summary>`+cds.map((c,i)=>{const best=i===0;const cwr=c.win_rate!=null?Math.round(c.win_rate*100):0;const detHtml=_renderDetail(c.detail,r.model_id);return `<div class="crow${best?' best':''}"><div class="cr-main">${c.combo_type==='PASS'?'<span style="color:#e67e22;font-weight:bold">过牌</span>':`<span class="combo-tag" style="background:#daa520;color:#222;padding:1px 2px;border-radius:2px;font-size:0.62em">${c.combo_type||'?'}</span> ${(c.cards||[]).join(' ')}`}<span class="cwr">${cwr?`<span class="wbar" style="width:${Math.max(cwr,1)}px"></span><span class="wtxt">${cwr}%</span>`:''}</span></div>${detHtml?`<div class="cr-detail">${detHtml}</div>`:''}</div>`}).join('')+'</details>':'';
-    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${wr?`<span class="mw">${wr}</span>`:''}</div>${cdHtml}</div>`;
+    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${wr?`<span class="mw">${wr}</span>`:''}</div>${LLMUI.metrics(m)}${cdHtml}</div>`;
   }).join('');
   teachT();
 }
@@ -1678,10 +1682,10 @@ function setProfsC() {
 }
 function addProfC() { C.profs.push({id:'informed',label:'New'}); renderProfsC(); }
 function rmProfC(i) { C.profs.splice(i,1); renderProfsC(); }
-function upProfC(i,k,v) { C.profs[i][k]=v; renderProfsC(); }
+function upProfC(i,k,v) { C.profs[i][k]=v; if(k==='id' && v==='llm') for(const f of MODEL_INFO.llm.params) C.profs[i][f.key]=f.dflt; renderProfsC(); }
 
 function renderProfsC() {
-  const ids = ['informed','round','exact','blind'];
+  const ids = ['informed','round','exact','blind','llm'];
   const opts = ids.map(id=>`<option value="${id}">${(MODEL_INFO[id]||{}).name||id}</option>`).join('');
   document.getElementById('profs-c').innerHTML = C.profs.map((p,i)=>{
     const sel = opts.replace(`value="${p.id}"`,`value="${p.id}" selected`);
@@ -2164,7 +2168,7 @@ function renderResC() {
     let cdHtml = cds.length?`<details class="mcand"${openAttr}><summary>候选 (${cds.length})</summary>`+cds.map((c,i)=>{const best=i===0;const cad=c.card_ids||[];const isCp=c.combo_type==='PASS';
       const detHtml = _renderDetail(c.detail, r.model_id);
       return `<div class="crow${best?' best':''}"><div class="cr-main">${isCp?'<span style="color:#e67e22;font-weight:bold">过牌</span>':`<span class="combo-tag" style="background:#daa520;color:#222;padding:1px 2px;border-radius:2px;font-size:0.62em">${c.combo_type||'?'}</span> ${(c.cards||[]).join(' ')}`}<span style="color:#aaa;font-size:0.78em;margin-left:auto">${c.score!=null?c.score.toFixed(1):''}${c.win_rate!=null?' | '+(c.win_rate*100).toFixed(1)+'%':''}</span><button class="btn btn-gn btn-sm" onclick="stepC(${JSON.stringify(cad)},${isCp})" style="margin-left:4px;font-size:0.65em;padding:1px 5px">执行</button></div>${detHtml?`<div class="cr-detail">${detHtml}</div>`:''}</div>`}).join('')+'</details>':'';
-    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${ch&&ch.score!=null?`<span class="mw">${ch.score.toFixed(1)}</span>`:''} ${ch&&ch.win_rate!=null?`<span class="mw">${(ch.win_rate*100).toFixed(1)}%</span>`:''} ${stepBtn}</div>${cdHtml}</div>`;
+    return `<div class="mres"><div class="mh"><span class="mn">${mn}</span><span class="mt">${m.elapsed_ms!=null?m.elapsed_ms.toFixed(0)+'ms':''}${m.timed_out?' ⚠':''}</span></div><div class="mc">${chH} ${ch&&ch.score!=null?`<span class="mw">${ch.score.toFixed(1)}</span>`:''} ${ch&&ch.win_rate!=null?`<span class="mw">${(ch.win_rate*100).toFixed(1)}%</span>`:''} ${stepBtn}</div>${LLMUI.metrics(m)}${cdHtml}</div>`;
   }).join('');
 }
 

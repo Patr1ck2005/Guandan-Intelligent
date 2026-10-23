@@ -33,11 +33,23 @@ arena_bp = Blueprint('arena_api', __name__)
 # ==================================================================
 
 import copy
+from functools import wraps
+from ...ai.action_log import ActionLog
+
+
+def _sim_locked(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return wrapped
 
 class Simulator:
     """Drives step-by-step game simulation. Stores GameState + RulesEngine."""
 
     def __init__(self, scenario):
+        self.lock = threading.RLock()
+        self.action_log = ActionLog()
         self.level = scenario.level
         self.rules = RulesEngine(scenario.level)
         self._acc_trick_history = []
@@ -89,6 +101,7 @@ class Simulator:
             finished_positions=finished,
         )
 
+    @_sim_locked
     def apply_play(self, player_id: int, card_ids: list) -> str:
         """Validate and apply a play. Returns error string or empty on success.
 
@@ -96,6 +109,8 @@ class Simulator:
         silently dropped (playing [5, 999] acted as [5]) — reject instead.
         """
         hand = self.state.hands[player_id]
+        if player_id != self.state.current_player:
+            return "不是该玩家的回合"
         hand_ids = {c.id for c in hand}
         requested = set(card_ids)
         if not requested.issubset(hand_ids):
@@ -118,6 +133,7 @@ class Simulator:
         )
         self.state.played_cards.extend(cards)
         self.state.table.record_play(player_id, result.resolved_combo)
+        self.action_log.record_play(self.state.trick_number, player_id, cards, result.resolved_combo)
         self.state.current_player = (player_id + 1) % 4
         if not new_hand:
             self.state.finished_positions.append(player_id)
@@ -125,11 +141,13 @@ class Simulator:
         self._check_trick_end()
         return ""
 
+    @_sim_locked
     def apply_pass(self, player_id: int) -> str:
         """Apply a pass. Returns error string or empty on success."""
-        if not self.rules.can_pass(self.state.table, player_id):
+        if player_id != self.state.current_player or not self.rules.can_pass(self.state.table, player_id):
             return "你是首家，不能过"
         self.state.table.record_pass(player_id)
+        self.action_log.record_pass(self.state.trick_number, player_id, self.state.table.current_combo)
         self.state.current_player = (player_id + 1) % 4
         self._check_trick_end()
         return ""
@@ -147,6 +165,8 @@ class Simulator:
             level: game level (2-14)
         """
         sim = cls.__new__(cls)
+        sim.lock = threading.RLock()
+        sim.action_log = ActionLog()
         sim.level = level
         sim.rules = RulesEngine(level)
         sim._acc_trick_history = []
@@ -200,6 +220,7 @@ class Simulator:
             self.state.trick_number += 1
             self.state.current_player = leader
 
+    @_sim_locked
     def get_state(self) -> dict:
         """Serialize complete game state for frontend."""
         s = self.state
@@ -345,6 +366,7 @@ def _serialize_analyze_result(result: "AnalyzeResult", level: int, model_id: str
         "pass_chosen": result.pass_chosen,
         "candidates": [_serialize_candidate(c, level) for c in (result.candidates or [])],
         "metrics": {
+            **result.metrics,
             "elapsed_ms": result.metrics.get("elapsed_ms", elapsed_ms),
             "timed_out": result.metrics.get("timed_out", False),
             "iterations": result.metrics.get("iterations", 0),
@@ -756,14 +778,10 @@ def sim_analyze():
     if not isinstance(model_profiles, list) or not model_profiles:
         # models:null used to TypeError → 500; align with analyze_scenario.
         return jsonify({"error": "models must be a non-empty list"}), 400
-    state = sim.state
-    level = state.level
-    current_pid = state.current_player
-
-    # Build PlayerView for the current player
-    from ...ai.action_log import ActionLog
-    action_log = ActionLog()
-    view = PlayerView(state, current_pid, action_log)
+    with sim.lock:
+        level = sim.state.level
+        current_pid = sim.state.current_player
+        view = copy.deepcopy(PlayerView(sim.state, current_pid, sim.action_log))
 
     # Run models
     schema = get_schema()

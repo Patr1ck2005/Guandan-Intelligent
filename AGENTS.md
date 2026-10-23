@@ -15,7 +15,7 @@ Python-first Guandan card game engine + pluggable AI decision system + Flask web
 
 ```bash
 pip install -r requirements.txt        # install deps
-python -m guandan.ui.web.app           # start web server (http://localhost:8765)
+start_web.bat                         # managed local server (http://localhost:8766)
 pytest                                  # run all tests
 pytest tests/test_llm_agent.py -v      # run LLM-specific tests
 ```
@@ -51,7 +51,8 @@ Eval Lab (guandan/eval/)    — benchmark / selfplay / Elo / tuner / regression
   metrics.py, elo.py, scenario_bank.py
 
 LLM Module (guandan/ai/llm/)  — end-to-end LLM-driven decisions
-  config.py → client.py → prompts.py → parser.py → agent.py
+  config.py → transport.py (client.py compatibility) → prompts.py → parser.py → agent.py
+  context.py / coach.py → coach_api.py — frozen PlayerView teaching sessions
 
 Web UI (guandan/ui/web/)
   app.py (Flask routes) + arena_api.py + eval_api.py (Flask blueprints)
@@ -81,19 +82,24 @@ algorithm.
 | `HeuristicAgent` / `BlindAgent` | `blind` | Unified blind-perspective scoring (fast, no simulation); BlindAgent adds the stochastic rollout-diversity pass |
 | `MCDecider` | `mc` | **Flagship**: determinized sampling + CRN paired comparison over candidates |
 | `ISMCTSDecider` | `ismcts` | 1-level UCB candidate evaluation; `rollout_depth` uses the heuristic leaf (value net removed) |
-| `LLMAgent` | `llm` | DeepSeek API end-to-end decision (candidate or free mode) |
+| `LLMAgent` | `llm` | B.AI / DeepSeek / custom Chat Completions (candidate or free mode) |
 | inner: `fast` / `informed` / `blind` / `round` / `exact` | — | Simulation policies; `exact` = optional endgame minimax |
 
 ### LLM Agent Setup
 
 ```bash
-export DEEPSEEK_API_KEY="sk-..."
+export BAI_API_KEY="your-key"
 # Then select "LLM 大模型" in the frontend config panel for any player.
-# Without the env var, LLMAgent falls back to HeuristicAgent automatically.
+# New UI default: B.AI / deepseek-v4.1-flash / high / 8192 output tokens.
+# Legacy DeepSeek profiles still use DEEPSEEK_API_KEY.
+# Without credentials, LLMAgent records a failure and legally falls back.
 ```
 
 Candidate mode (default): pre-computes legal combos, LLM picks the best index — safe, token-efficient.
-Free mode: LLM selects raw card IDs — more creative, needs RulesEngine validation pass.
+Free mode: LLM selects raw card IDs. Both modes and all passes go through RulesEngine.
+Each request has a 60-second total budget including at most one transient retry.
+Only validated decisions enter the response cache. Unknown price/usage stays unknown.
+Game and Arena offer frozen-snapshot coaching; it never applies moves. See docs/ARCHITECTURE.md §10.
 
 ## Test Patterns
 

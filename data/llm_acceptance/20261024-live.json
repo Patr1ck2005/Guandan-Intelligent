@@ -1,0 +1,1510 @@
+{
+  "purpose": "runtime acceptance, not playing-strength evidence",
+  "seed": 20261024,
+  "revision": "5d520cf4d30742ee467f5a519d902cc49d7de096",
+  "dirty_worktree": true,
+  "llm_config": {
+    "provider": "bai",
+    "api_base_url": "https://api.b.ai/v1",
+    "api_key_env": "BAI_API_KEY",
+    "model": "deepseek-v4.1-flash",
+    "reasoning_effort": "high",
+    "mode": "candidate",
+    "max_candidates": 200,
+    "candidate_order": "natural",
+    "temperature": 0.6,
+    "max_tokens": 8192,
+    "stream": true,
+    "timeout_s": 60.0,
+    "max_retries": 1,
+    "fallback_agent": "heuristic",
+    "track_tokens": true,
+    "use_cache": false
+  },
+  "status": "passed",
+  "legal": 19,
+  "illegal": 0,
+  "other_players": {
+    "id": "mc",
+    "num_samples": 8,
+    "time_limit_ms": 2000,
+    "inner": "fast",
+    "enumerator": "top_n"
+  },
+  "initial_player_snapshot": {
+    "player_id": 0,
+    "teammate_id": 2,
+    "level": 2,
+    "round": 1,
+    "trick": 1,
+    "current_player": 3,
+    "hand": [
+      {
+        "id": 49,
+        "display": "SQ"
+      },
+      {
+        "id": 80,
+        "display": "H2"
+      },
+      {
+        "id": 59,
+        "display": "C7"
+      },
+      {
+        "id": 38,
+        "display": "HA"
+      },
+      {
+        "id": 68,
+        "display": "D3"
+      },
+      {
+        "id": 6,
+        "display": "C8"
+      },
+      {
+        "id": 54,
+        "display": "C2"
+      },
+      {
+        "id": 91,
+        "display": "HK"
+      },
+      {
+        "id": 30,
+        "display": "H6"
+      },
+      {
+        "id": 69,
+        "display": "D4"
+      },
+      {
+        "id": 107,
+        "display": "BJ"
+      },
+      {
+        "id": 21,
+        "display": "D10"
+      },
+      {
+        "id": 10,
+        "display": "CQ"
+      },
+      {
+        "id": 86,
+        "display": "H8"
+      },
+      {
+        "id": 45,
+        "display": "S8"
+      },
+      {
+        "id": 82,
+        "display": "H4"
+      },
+      {
+        "id": 87,
+        "display": "H9"
+      },
+      {
+        "id": 13,
+        "display": "D2"
+      },
+      {
+        "id": 8,
+        "display": "C10"
+      },
+      {
+        "id": 81,
+        "display": "H3"
+      },
+      {
+        "id": 100,
+        "display": "S9"
+      },
+      {
+        "id": 77,
+        "display": "DQ"
+      },
+      {
+        "id": 14,
+        "display": "D3"
+      },
+      {
+        "id": 1,
+        "display": "C3"
+      },
+      {
+        "id": 28,
+        "display": "H4"
+      },
+      {
+        "id": 48,
+        "display": "SJ"
+      },
+      {
+        "id": 16,
+        "display": "D5"
+      }
+    ],
+    "other_hand_sizes": {
+      "1": 27,
+      "2": 21,
+      "3": 23
+    },
+    "finished": [],
+    "played_cards": [
+      17,
+      84,
+      85,
+      18,
+      97,
+      5,
+      89,
+      102,
+      9,
+      22
+    ],
+    "table": {
+      "combo": {
+        "type": "NORMAL_BOMB",
+        "cards": [
+          89,
+          102,
+          9,
+          22
+        ]
+      },
+      "last_player": 3,
+      "leader": 2,
+      "passes": 0
+    },
+    "actions": [
+      {
+        "seq": 0,
+        "trick": 1,
+        "player": 2,
+        "type": "play",
+        "cards": [
+          17,
+          84,
+          85,
+          18,
+          97,
+          5
+        ],
+        "passed_on": null
+      },
+      {
+        "seq": 1,
+        "trick": 1,
+        "player": 3,
+        "type": "play",
+        "cards": [
+          89,
+          102,
+          9,
+          22
+        ],
+        "passed_on": null
+      }
+    ],
+    "tribute": []
+  },
+  "llm": {
+    "success": 10,
+    "fallback": 3,
+    "total": 19,
+    "cache_hits": 0,
+    "failures": 3,
+    "api_calls": 13,
+    "forced": 6,
+    "usage": {
+      "prompt_tokens": 36397,
+      "completion_tokens": 35718,
+      "total_tokens": 72115,
+      "cost_usd": null
+    },
+    "calls": [
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 1646,
+          "completion_tokens": 973,
+          "total_tokens": 2619,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 967
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 2367,
+          "completion_tokens": 1939,
+          "total_tokens": 4306,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1933
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 2577,
+          "completion_tokens": 6512,
+          "total_tokens": 9089,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 6506
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3311,
+          "completion_tokens": 8192,
+          "total_tokens": 11503,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 8192
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3097,
+          "completion_tokens": 1701,
+          "total_tokens": 4798,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1694
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3504,
+          "completion_tokens": 4719,
+          "total_tokens": 8223,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 4686
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3587,
+          "completion_tokens": 794,
+          "total_tokens": 4381,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 787
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3654,
+          "completion_tokens": 642,
+          "total_tokens": 4296,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 636
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3823,
+          "completion_tokens": 7296,
+          "total_tokens": 11119,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 7290
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 3915,
+          "completion_tokens": 1053,
+          "total_tokens": 4968,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1046
+          }
+        },
+        "cost_usd": null
+      },
+      {
+        "provider": "bai",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "prompt_tokens": 4916,
+          "completion_tokens": 1897,
+          "total_tokens": 6813,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1890
+          }
+        },
+        "cost_usd": null
+      }
+    ],
+    "config": {
+      "provider": "bai",
+      "api_base_url": "https://api.b.ai/v1",
+      "api_key_env": "BAI_API_KEY",
+      "model": "deepseek-v4.1-flash",
+      "reasoning_effort": "high",
+      "mode": "candidate",
+      "max_candidates": 200,
+      "candidate_order": "natural",
+      "temperature": 0.6,
+      "max_tokens": 8192,
+      "stream": true,
+      "timeout_s": 60.0,
+      "max_retries": 1,
+      "fallback_agent": "heuristic",
+      "track_tokens": true,
+      "use_cache": false
+    },
+    "decisions": [
+      {
+        "elapsed_ms": 10307.7,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 2619,
+        "usage": {
+          "prompt_tokens": 1646,
+          "completion_tokens": 973,
+          "total_tokens": 2619,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 967
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 1,
+        "fallback_count": 0,
+        "decision_id": "946a82d7f3dc494d9f187e1a6b68ab5e",
+        "snapshot_id": "222c041ed5113ea80d0d",
+        "player_id": 0,
+        "round": 1,
+        "trick": 1,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 0.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 1,
+        "fallback_count": 0,
+        "decision_id": "25a395a3f1fc49f498001671f6a1b199",
+        "snapshot_id": "c44352604a9a6c4af1da",
+        "player_id": 0,
+        "round": 1,
+        "trick": 1,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 0.5,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 1,
+        "fallback_count": 0,
+        "decision_id": "26b8632e79744e17be5027e7d2bde2e4",
+        "snapshot_id": "36a43641c9104a5d83dd",
+        "player_id": 0,
+        "round": 1,
+        "trick": 2,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 18941.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 4306,
+        "usage": {
+          "prompt_tokens": 2367,
+          "completion_tokens": 1939,
+          "total_tokens": 4306,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1933
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 2,
+        "fallback_count": 0,
+        "decision_id": "18a6c1fc3fa64549bc1cfb1d65ba6e85",
+        "snapshot_id": "1196fd1ad5fff6c0803b",
+        "player_id": 0,
+        "round": 1,
+        "trick": 3,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 48879.2,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 9089,
+        "usage": {
+          "prompt_tokens": 2577,
+          "completion_tokens": 6512,
+          "total_tokens": 9089,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 6506
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 3,
+        "fallback_count": 0,
+        "decision_id": "4a970667ce344e2f83ed2904e9ba131f",
+        "snapshot_id": "996b1ccfe32726880fbb",
+        "player_id": 0,
+        "round": 1,
+        "trick": 4,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 60028.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "fallback",
+        "error_category": "timeout",
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": true,
+        "success_count": 3,
+        "fallback_count": 1,
+        "decision_id": "1ca299f072ed4c49aaf3cb1a8d9a624a",
+        "snapshot_id": "0fc78d07c7e623ca7c07",
+        "player_id": 0,
+        "round": 1,
+        "trick": 5,
+        "card_ids": [
+          49,
+          10,
+          77,
+          80
+        ],
+        "cards": [
+          "SQ",
+          "CQ",
+          "DQ",
+          "H2"
+        ],
+        "choice": "NORMAL_BOMB"
+      },
+      {
+        "elapsed_ms": 56824.4,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "fallback",
+        "error_category": "incomplete_output",
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": true,
+        "success_count": 3,
+        "fallback_count": 2,
+        "decision_id": "f5b021d363634ea09fcaeb47fe0c9174",
+        "snapshot_id": "6933c0dab1615590e0fb",
+        "player_id": 0,
+        "round": 1,
+        "trick": 6,
+        "card_ids": [
+          69,
+          82
+        ],
+        "cards": [
+          "D4",
+          "H4"
+        ],
+        "choice": "PAIR"
+      },
+      {
+        "elapsed_ms": 15611.5,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 4798,
+        "usage": {
+          "prompt_tokens": 3097,
+          "completion_tokens": 1701,
+          "total_tokens": 4798,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1694
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 4,
+        "fallback_count": 2,
+        "decision_id": "1e19072f93b843e58a8ce17167723a7c",
+        "snapshot_id": "1cc3089a5ef2989d1978",
+        "player_id": 0,
+        "round": 1,
+        "trick": 6,
+        "card_ids": [
+          54,
+          13
+        ],
+        "cards": [
+          "C2",
+          "D2"
+        ],
+        "choice": "PAIR"
+      },
+      {
+        "elapsed_ms": 35970.1,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 8223,
+        "usage": {
+          "prompt_tokens": 3504,
+          "completion_tokens": 4719,
+          "total_tokens": 8223,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 4686
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "先出8-9-10连对，一次走6张并保留3333炸弹作为控制，效率最高。",
+        "fallback": false,
+        "success_count": 5,
+        "fallback_count": 2,
+        "decision_id": "bfe54a8246624258af64212a61fa1823",
+        "snapshot_id": "7d697b4d53e742e949f0",
+        "player_id": 0,
+        "round": 1,
+        "trick": 7,
+        "card_ids": [
+          6,
+          86,
+          87,
+          100,
+          21,
+          8
+        ],
+        "cards": [
+          "C8",
+          "H8",
+          "H9",
+          "S9",
+          "D10",
+          "C10"
+        ],
+        "choice": "CONSECUTIVE_PAIRS"
+      },
+      {
+        "elapsed_ms": 60025.7,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "fallback",
+        "error_category": "timeout",
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": true,
+        "success_count": 5,
+        "fallback_count": 3,
+        "decision_id": "71d6e61e66054d4b98ab85d73dacaef1",
+        "snapshot_id": "d3299c67dafa5c553a2e",
+        "player_id": 0,
+        "round": 1,
+        "trick": 8,
+        "card_ids": [
+          68,
+          81,
+          14,
+          1
+        ],
+        "cards": [
+          "D3",
+          "H3",
+          "D3",
+          "C3"
+        ],
+        "choice": "NORMAL_BOMB"
+      },
+      {
+        "elapsed_ms": 8706.8,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 4381,
+        "usage": {
+          "prompt_tokens": 3587,
+          "completion_tokens": 794,
+          "total_tokens": 4381,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 787
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 6,
+        "fallback_count": 3,
+        "decision_id": "1646b62938994dcfae6aef95b0f670b9",
+        "snapshot_id": "272afc2d7ed2664cab61",
+        "player_id": 0,
+        "round": 1,
+        "trick": 9,
+        "card_ids": [
+          28,
+          16,
+          30,
+          59,
+          45
+        ],
+        "cards": [
+          "H4",
+          "D5",
+          "H6",
+          "C7",
+          "S8"
+        ],
+        "choice": "STRAIGHT"
+      },
+      {
+        "elapsed_ms": 8788.6,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 4296,
+        "usage": {
+          "prompt_tokens": 3654,
+          "completion_tokens": 642,
+          "total_tokens": 4296,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 636
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 7,
+        "fallback_count": 3,
+        "decision_id": "20381a21e7094171bfda0d4405de60bd",
+        "snapshot_id": "fdf4ab46b0aba2d9cf05",
+        "player_id": 0,
+        "round": 1,
+        "trick": 10,
+        "card_ids": [
+          48
+        ],
+        "cards": [
+          "SJ"
+        ],
+        "choice": "SINGLE"
+      },
+      {
+        "elapsed_ms": 54241.9,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 11119,
+        "usage": {
+          "prompt_tokens": 3823,
+          "completion_tokens": 7296,
+          "total_tokens": 11119,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 7290
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 8,
+        "fallback_count": 3,
+        "decision_id": "cd1ab17aa8844c3d89b52a01e3d96b7f",
+        "snapshot_id": "f483c16c4364e847674d",
+        "player_id": 0,
+        "round": 1,
+        "trick": 10,
+        "card_ids": [
+          107
+        ],
+        "cards": [
+          "BJ"
+        ],
+        "choice": "SINGLE"
+      },
+      {
+        "elapsed_ms": 10504.1,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 4968,
+        "usage": {
+          "prompt_tokens": 3915,
+          "completion_tokens": 1053,
+          "total_tokens": 4968,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1046
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 9,
+        "fallback_count": 3,
+        "decision_id": "1946a42e3e2f40119cd6cbda66c67e27",
+        "snapshot_id": "dc7231dbdd928e1a7590",
+        "player_id": 0,
+        "round": 1,
+        "trick": 11,
+        "card_ids": [
+          91
+        ],
+        "cards": [
+          "HK"
+        ],
+        "choice": "SINGLE"
+      },
+      {
+        "elapsed_ms": 0.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 9,
+        "fallback_count": 3,
+        "decision_id": "e4393175d9b7452ea412a0bac6af0f64",
+        "snapshot_id": "99dfbc88d4061477ba69",
+        "player_id": 0,
+        "round": 1,
+        "trick": 11,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 0.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 9,
+        "fallback_count": 3,
+        "decision_id": "d6651f40b57a48d79baf64360a41e951",
+        "snapshot_id": "d64f0f25a61278325ccb",
+        "player_id": 0,
+        "round": 1,
+        "trick": 12,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 0.8,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 9,
+        "fallback_count": 3,
+        "decision_id": "b7a8603ca57042ada5d0659e22b888cb",
+        "snapshot_id": "9d43535aa0bf30ecdabd",
+        "player_id": 0,
+        "round": 1,
+        "trick": 13,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 0.0,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 0,
+        "usage": {},
+        "cache_hit": false,
+        "decision_source": "forced",
+        "error_category": null,
+        "finish_reason": null,
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 9,
+        "fallback_count": 3,
+        "decision_id": "7533c95890e5460eba2739de7e4b1ce0",
+        "snapshot_id": "c2449f394987af55cf28",
+        "player_id": 0,
+        "round": 1,
+        "trick": 14,
+        "card_ids": [],
+        "cards": [],
+        "choice": "PASS"
+      },
+      {
+        "elapsed_ms": 17947.5,
+        "model": "deepseek-v4.1-flash",
+        "provider": "bai",
+        "config": {
+          "provider": "bai",
+          "api_base_url": "https://api.b.ai/v1",
+          "api_key_env": "BAI_API_KEY",
+          "model": "deepseek-v4.1-flash",
+          "reasoning_effort": "high",
+          "mode": "candidate",
+          "max_candidates": 200,
+          "candidate_order": "natural",
+          "temperature": 0.6,
+          "max_tokens": 8192,
+          "stream": true,
+          "timeout_s": 60.0,
+          "max_retries": 1,
+          "fallback_agent": "heuristic",
+          "track_tokens": true,
+          "use_cache": false
+        },
+        "mode": "candidate",
+        "tokens": 6813,
+        "usage": {
+          "prompt_tokens": 4916,
+          "completion_tokens": 1897,
+          "total_tokens": 6813,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 1890
+          }
+        },
+        "cache_hit": false,
+        "decision_source": "llm",
+        "error_category": null,
+        "finish_reason": "stop",
+        "cost_usd": null,
+        "explanation_kind": "generated_explanation",
+        "explanation": "",
+        "fallback": false,
+        "success_count": 10,
+        "fallback_count": 3,
+        "decision_id": "9521aae17b334e4985a7831fc12c3492",
+        "snapshot_id": "d43ee595bc1fe9858974",
+        "player_id": 0,
+        "round": 1,
+        "trick": 15,
+        "card_ids": [
+          38
+        ],
+        "cards": [
+          "HA"
+        ],
+        "choice": "SINGLE"
+      }
+    ]
+  },
+  "round_result": {
+    "positions": [
+      0,
+      1,
+      3,
+      2
+    ],
+    "winning_team": 0,
+    "level_change": 1
+  },
+  "public_actions": 89,
+  "round_elapsed_s": 409.2970000000023,
+  "round_complete": true,
+  "latency_ms": {
+    "p50": 18941.0,
+    "p95": 60028.0
+  },
+  "fallback_rate": 0.15789473684210525,
+  "coach_snapshot_id": "222c041ed5113ea80d0d",
+  "coach": [
+    {
+      "session_id": "bbb5cb5aa67d40ca8435946cd398489a",
+      "snapshot_id": "222c041ed5113ea80d0d",
+      "answer": "在P0视角，核心取舍是立即用含万能牌的Q炸弹抢回节奏，还是过牌保留资源并让搭档P2处理。公开动作显示P2先出6张，P3用普通炸弹压过；随后P2剩21张、P3剩23张，P0与P1各27张。P2是搭档且牌数较少，这是过牌、保留炸弹纪律与万能牌的理由；但行动顺序上P1在P0与P2之间，过牌不保证马上让P2接管，P3的炸弹可能获得连续出牌。候选0（SQ、CQ、DQ、H2）是合法普通炸弹响应，H2为级牌红桃2万能牌；它可立即夺节奏并一次走4张，代价是消耗万能牌和三张Q，后续组牌与控制弹性下降。其估算分27.28，明细为tempo 24.0、usage 1.28、bomb 2.0、team 0.0、control 0.0，属于启发式分，不是胜率，且团队与控制项未体现。候选2过牌保留资源、等待搭档或更优时机，但可能让P3维持牌权；其估算0.0只是过牌基线，同样是启发式，不是概率。对手炸弹的具体有效rank未在可见快照中以display给出，不能从ID推断；候选0既列为合法候选，表示按引擎它是可用的响应选择。未提供胜率，win_rate为null，实际胜率未知。",
+      "candidate_ids": [
+        0,
+        2
+      ],
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "usage": {
+        "prompt_tokens": 1728,
+        "completion_tokens": 4178,
+        "total_tokens": 5906,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3835
+        }
+      },
+      "elapsed_ms": 32891.0,
+      "cost_usd": null
+    },
+    {
+      "session_id": "bbb5cb5aa67d40ca8435946cd398489a",
+      "snapshot_id": "222c041ed5113ea80d0d",
+      "answer": "保留炸弹的价值主要在于“控制权储备”：炸弹是稀缺的夺回牌权手段，越到残局越能用于截停对手、保护搭档或收尾。候选0会用掉SQ、CQ、DQ加万能牌H2，等于同时消耗三张Q和一张灵活的红桃级牌；万能牌本可参与其他组合，提前打掉会降低后续组牌弹性。当前搭档P2只剩21张，少于P0的27张，保留炸弹也可能用于配合P2的节奏，而不是现在与P3的炸弹硬换。代价是候选2过牌可能让P3继续掌握牌权，且P1会在P2之前行动，所以并非无条件保留。候选0的27.28和候选2的0.0都是启发式分，不是胜率；本快照win_rate为null，实际胜率未知。",
+      "candidate_ids": [
+        0,
+        2
+      ],
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "usage": {
+        "prompt_tokens": 2090,
+        "completion_tokens": 857,
+        "total_tokens": 2947,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 660
+        }
+      },
+      "elapsed_ms": 9984.0,
+      "cost_usd": null
+    }
+  ],
+  "elapsed_s": 452.1720000000023
+}

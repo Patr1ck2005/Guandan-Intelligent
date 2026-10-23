@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import time
+import json
+import uuid
+from dataclasses import asdict
 from typing import List, Tuple
 
 from ...card import Card
@@ -33,6 +36,7 @@ from .prompts import SYSTEM_PROMPT, build_user_message
 from .parser import ResponseParser, ResponseParseError
 from .tracker import TokenTracker, get_token_tracker
 from .cache import get_response_cache
+from .context import public_snapshot, snapshot_id
 
 
 class LLMAgent(BaseAgent):
@@ -50,13 +54,13 @@ class LLMAgent(BaseAgent):
     """
 
     name = "LLMAgent"
-    description = "LLM-driven: DeepSeek API end-to-end decisions"
+    description = "LLM-driven: configurable Chat Completions decisions"
 
     def __init__(self, config: LLMConfig | None = None, **kwargs):
         if config is not None:
             self.llm_config = config
         else:
-            merged = {**DEFAULT_LLM_CONFIG.__dict__}
+            merged = {}
             # Filter out non-LLMConfig params that might slip through
             valid_keys = {f.name for f in LLMConfig.__dataclass_fields__.values()}
             filtered = {k: v for k, v in {**merged, **kwargs}.items() if k in valid_keys}
@@ -64,9 +68,11 @@ class LLMAgent(BaseAgent):
 
         self._client = DeepSeekAPIClient(self.llm_config)
         self._fallback = self._create_fallback()
-        self._tracker = get_token_tracker() if self.llm_config.track_tokens else None
+        self._tracker = TokenTracker()
         self._cache = get_response_cache() if self.llm_config.use_cache else None
-        self._stats = {"success": 0, "fallback": 0, "total": 0}
+        self._stats = {"success": 0, "fallback": 0, "total": 0, "cache_hits": 0, "failures": 0, "api_calls": 0, "forced": 0}
+        self.last_decision = None
+        self.decisions = []
 
     # ------------------------------------------------------------------
     # BaseAgent interface
@@ -85,6 +91,19 @@ class LLMAgent(BaseAgent):
     # ------------------------------------------------------------------
 
     def analyze(self, view: PlayerView) -> AnalyzeResult:
+        self._cache_hit = False
+        self._error_category = None
+        self._response = None
+        result = self._analyze(view)
+        snap = public_snapshot(view)
+        result.metrics.update(decision_id=uuid.uuid4().hex, snapshot_id=snapshot_id(snap),
+                              player_id=view.player_id, round=view.round_number, trick=view.trick_number)
+        self.last_decision = {**result.metrics, "card_ids": result.choice.card_ids,
+                              "cards": result.choice.cards, "choice": result.choice.combo_type}
+        self.decisions.append(self.last_decision)
+        return result
+
+    def _analyze(self, view: PlayerView) -> AnalyzeResult:
         """Run one LLM decision and return a full AnalyzeResult."""
         self._stats["total"] += 1
         pid = view.player_id
@@ -101,6 +120,8 @@ class LLMAgent(BaseAgent):
             candidates = self._precompute_candidates(view)
             candidates = self._order_candidates(candidates)
             if not candidates:
+                self._validate_against_rules([], view)
+                self._stats["forced"] += 1
                 # No legal play — pass if allowed, else nothing. Skip the API call.
                 return self._build_result(
                     [], candidates, can_pass, t0, fallback=False, response=None, level=level
@@ -123,6 +144,8 @@ class LLMAgent(BaseAgent):
             can_pass=can_pass,
         )
 
+        user_msg += "\nPublic player-view snapshot (hidden hands unknown):\n" + json.dumps(public_snapshot(view), ensure_ascii=False, sort_keys=True)
+
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_msg},
@@ -132,32 +155,22 @@ class LLMAgent(BaseAgent):
         cache_key = None
         response = None
         if self._cache is not None:
-            cache_key = self._cache.make_key(
-                self.llm_config.model,
-                self.llm_config.mode,
-                self.llm_config.temperature,
-                self.llm_config.max_tokens,
-                user_msg,
-            )
+            cache_key = self._cache.request_key(self.llm_config, messages)
             response = self._cache.get(cache_key)
+            self._cache_hit = response is not None
+            if self._cache_hit:
+                self._stats["cache_hits"] += 1
         if response is None:
             try:
+                self._stats["api_calls"] += 1
                 response = self._client.chat(messages, self._tracker)
             except Exception as e:
+                self._response = getattr(e, "response", None)
                 return self._handle_fallback(view, e, t0)
-            if self._cache is not None and cache_key is not None:
-                self._cache.set(cache_key, response)
+        self._response = response
 
-        # Log reasoning if available (deepseek-reasoner)
-        reasoning = response.get("reasoning", "")
-        if reasoning:
-            ai_log(pid, "llm_reasoning", reasoning=reasoning[:2000])
-
-        # Parse response — try content first, fallback to reasoning
+        # Only final assistant content is an answer; reasoning fragments are not.
         raw = response["content"]
-        if not raw.strip() and reasoning:
-            # Some reasoner models put the final answer in reasoning_content
-            raw = reasoning
 
         try:
             if self.llm_config.mode == "candidate":
@@ -174,14 +187,16 @@ class LLMAgent(BaseAgent):
             cards = []
 
         # Validate via RulesEngine
-        if cards:
-            try:
-                self._validate_against_rules(cards, view)
-            except ResponseParseError as e:
-                return self._handle_fallback(view, e, t0)
+        try:
+            self._validate_against_rules(cards, view)
+        except ResponseParseError as e:
+            return self._handle_fallback(view, e, t0)
+        if self._cache is not None and cache_key is not None and not self._cache_hit:
+            self._cache.set(cache_key, response)
 
         elapsed = (time.time() - t0) * 1000
-        self._stats["success"] += 1
+        if not self._cache_hit:
+            self._stats["success"] += 1
         ai_log(
             pid,
             "llm_decision_end",
@@ -190,7 +205,7 @@ class LLMAgent(BaseAgent):
             choice=("pass" if not cards else f"{len(cards)} cards"),
             cards=[c.display for c in cards],
             elapsed_ms=round(elapsed, 1),
-            tokens=response.get("usage", {}).get("total_tokens", 0),
+            tokens=(response.get("usage") or {}).get("total_tokens", 0),
             success_count=self._stats["success"],
             fallback_count=self._stats["fallback"],
         )
@@ -215,9 +230,21 @@ class LLMAgent(BaseAgent):
         choice = self._choice_result(cards, level, fallback)
         metrics = {
             "elapsed_ms": round(elapsed, 1),
-            "model": self.llm_config.model,
+            "model": (response or {}).get("model", self.llm_config.model),
+            "provider": self.llm_config.provider,
+            "config": self.llm_config.public(),
             "mode": self.llm_config.mode,
-            "tokens": (response or {}).get("usage", {}).get("total_tokens", 0),
+            "tokens": 0 if self._cache_hit else ((response or {}).get("usage") or {}).get("total_tokens", 0),
+            "usage": {} if self._cache_hit else ((response or {}).get("usage") or {}),
+            "usage_known": self._cache_hit or (not response and not fallback) or bool((response or {}).get("usage")),
+            "cache_hit": self._cache_hit,
+            "decision_source": "fallback" if fallback else ("cache" if self._cache_hit else ("llm" if response else "forced")),
+            "error_category": self._error_category,
+            "finish_reason": (response or {}).get("finish_reason"),
+            "attempts": 0 if self._cache_hit or (not response and not fallback) else self._client.attempts,
+            "cost_usd": None,
+            "explanation_kind": "generated_explanation",
+            "explanation": self._explanation(response) if not fallback else "",
             "fallback": fallback,
             "success_count": self._stats["success"],
             "fallback_count": self._stats["fallback"],
@@ -312,6 +339,8 @@ class LLMAgent(BaseAgent):
 
     def _validate_against_rules(self, cards: List[Card], view: PlayerView):
         """Validate the LLM's chosen cards against the RulesEngine."""
+        if len({c.id for c in cards}) != len(cards):
+            raise ResponseParseError("Duplicate card IDs")
         rules = RulesEngine(view.level)
         result = rules.validate_play(
             cards=cards,
@@ -341,33 +370,39 @@ class LLMAgent(BaseAgent):
         self, view: PlayerView, error: Exception, t0: float
     ) -> AnalyzeResult:
         self._stats["fallback"] += 1
+        self._stats["failures"] += 1
+        self._error_category = getattr(error, "category", "invalid_decision" if isinstance(error, ResponseParseError) else "internal")
         elapsed = (time.time() - t0) * 1000
         ai_log(
             view.player_id,
             "llm_fallback",
             error_type=type(error).__name__,
-            error_msg=str(error)[:300],
+            error_category=self._error_category,
             elapsed_ms=round(elapsed, 1),
             success_count=self._stats["success"],
             fallback_count=self._stats["fallback"],
         )
         cards = self._fallback.choose_play(view)
+        try:
+            self._validate_against_rules(cards, view)
+        except ResponseParseError:
+            legal = self._precompute_candidates(view)
+            cards = list(legal[0].cards) if legal else []
+            self._validate_against_rules(cards, view)
         can_pass = not view.table.is_empty and view.table.last_played_player != view.player_id
-        crs = self._candidate_results(None, can_pass)
-        choice = self._choice_result(cards, view.level, fallback=True)
-        return AnalyzeResult(
-            candidates=crs,
-            choice=choice,
-            pass_chosen=(len(cards) == 0),
-            metrics={
-                "elapsed_ms": round(elapsed, 1),
-                "fallback": True,
-                "error": str(error)[:200],
-                "success_count": self._stats["success"],
-                "fallback_count": self._stats["fallback"],
-            },
-            model_name="LLMAgent",
-        )
+        return self._build_result(cards, None, can_pass, t0, True, self._response, view.level)
+
+    @staticmethod
+    def _explanation(response):
+        try:
+            return str(ResponseParser._extract_json(None, (response or {}).get("content", "")).get("reason", ""))[:2000]
+        except ResponseParseError:
+            return ""
+
+    def usage_summary(self):
+        return {**self._stats, "usage": asdict(self._tracker.game_total),
+                "calls": list(self._tracker.calls), "config": self.llm_config.public(),
+                "decisions": list(self.decisions)}
 
 
 class _PassAgent(BaseAgent):

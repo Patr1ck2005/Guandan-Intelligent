@@ -755,13 +755,13 @@ function renderLLMReasoning(data) {
     }
     if (!llmThinkingOpen) continue;
     bubble.style.display = 'block';
-    bubble.classList.remove('stale');
+    bubble.classList.toggle('stale', gameState && (gameState.round !== e.round || gameState.trick !== e.trick));
 
     const choice = e.choice || '?';
     const cards = (e.cards || []).join(' ');
     const elapsed = e.elapsed_ms ? (e.elapsed_ms / 1000).toFixed(1) + 's' : '';
     const reasoning = e.reasoning || '';
-    const isFallback = choice.startsWith('FALLBACK');
+    const isFallback = e.fallback;
     const shortReasoning = reasoning.length > 80 ? reasoning.slice(0, 80) + '...' : reasoning;
     const sc = e.success_count != null ? ' ok' + e.success_count + '/fb' + (e.fallback_count||0) : '';
 
@@ -776,7 +776,7 @@ function renderLLMReasoning(data) {
       const full = reasoning.length > 1500 ? reasoning.slice(0, 1500) + '\n\n... (truncated)' : reasoning;
       html += '<div class="bubble-reason" data-full="' + escapeAttr(full) + '" data-short="' + escapeAttr(shortReasoning) + '">' + escapeHtml(shortReasoning) + '</div>';
     }
-    html += '<div class="bubble-meta">' + elapsed + ' ' + sc + '</div>';
+    html += '<div class="bubble-meta">' + elapsed + ' · 第' + e.round + '局 / 第' + e.trick + '墩</div>' + LLMUI.metrics(e);
     bubble.innerHTML = html;
 
     // Click to expand/collapse reasoning
@@ -990,9 +990,9 @@ async function aiSuggest() {
   if (hasOnlyPass) {
     if (d.candidates && d.candidates.length === 1 && d.candidates[0].type === 'PASS') {
       // Show pass win rate
-      const wr = (d.candidates[0].win_rate * 100).toFixed(1);
+      const wr = d.candidates[0].win_rate == null ? '未知' : (d.candidates[0].win_rate * 100).toFixed(1) + '%';
       content.innerHTML = '<span style="color:#e67e22">手牌中没有任何能压过牌桌的牌型</span>' +
-        '<br><span style="font-size:0.85em;color:#f1c40f">过牌胜率: ' + wr + '%</span>' +
+        '<br><span style="font-size:0.85em;color:#f1c40f">过牌胜率: ' + wr + '</span>' +
         '<br><button onclick="passTurn()" style="background:#e67e22;color:#fff;border:none;padding:2px 12px;border-radius:4px;cursor:pointer;font-size:0.8em;margin-top:4px">过牌</button>';
       return;
     }
@@ -1003,15 +1003,15 @@ async function aiSuggest() {
     return;
   }
 
-  let html = '<table style="width:100%;font-size:0.82em;border-collapse:collapse">';
+  let html = LLMUI.metrics(d.metrics) + '<table style="width:100%;font-size:0.82em;border-collapse:collapse">';
   html += '<tr style="color:#999"><th>牌型</th><th>牌面</th><th style="text-align:right">胜率</th><th></th></tr>';
   let bestRate = d.candidates[0]?.win_rate || 0;
   let rowIdx = 0;
   for (const c of d.candidates.slice(0, 8)) {
-    const isBest = c.win_rate === bestRate;
+    const isBest = c.chosen ?? (c.win_rate != null && c.win_rate === bestRate);
     const bg = isBest ? 'background:rgba(39,174,96,0.15)' : '';
     const color = isBest ? 'color:#27ae60' : 'color:#ccc';
-    const rate = (c.win_rate * 100).toFixed(1) + '%';
+    const rate = c.win_rate == null ? '未知' : (c.win_rate * 100).toFixed(1) + '%';
     const cardsStr = (c.cards || []).join(',');
     const isPass = c.type === 'PASS';
     if (isPass) {
@@ -1235,7 +1235,7 @@ function saveToConfig(playerId) {
   for (const [k, pdef] of Object.entries(deciderDef.params || {})) {
     const el = document.getElementById('cfg-' + prefix + 'd-' + k);
     if (!el) continue;
-    const val = (pdef.type === 'select' || pdef.type === 'ref') ? el.value : parseFloat(el.value);
+    const val = ['select', 'ref', 'text'].includes(pdef.type) ? el.value : parseFloat(el.value);
     if (playerId === null) {
       if (!currentConfig.decider.model_params[deciderId]) currentConfig.decider.model_params[deciderId] = {};
       currentConfig.decider.model_params[deciderId][k] = val;
@@ -1258,7 +1258,7 @@ function saveToConfig(playerId) {
       for (const [k, pdef] of Object.entries(innerDef.params || {})) {
         const el = document.getElementById('cfg-' + prefix + 'i-' + k);
         if (!el) continue;
-        const val = (pdef.type === 'select' || pdef.type === 'ref') ? el.value : parseFloat(el.value);
+        const val = ['select', 'ref', 'text'].includes(pdef.type) ? el.value : parseFloat(el.value);
         currentConfig.inner_model.model_params[innerId][k] = val;
       }
     }
@@ -1269,7 +1269,9 @@ function renderParam(k, pdef, prefix, curVal, section) {
   const label = pdef.label || k;
   const sec = section || 'd';   // 'd' = decider params, 'i' = inner params
   let inputHtml;
-  if (pdef.type === 'select') {
+  if (pdef.type === 'text') {
+    inputHtml = `<input type="text" value="${escapeAttr(curVal || '')}" id="cfg-${prefix}${sec}-${k}" onchange="cfgChanged()" style="width:210px">`;
+  } else if (pdef.type === 'select') {
     const opts = pdef.options || {};
     inputHtml = `<select id="cfg-${prefix}${sec}-${k}" onchange="cfgChanged()" style="background:#222;color:#ddd;border:1px solid #555;padding:4px 8px;border-radius:4px;font-size:0.95em;width:160px">
       ${Object.entries(opts).map(([v,l]) => `<option value="${v}" ${curVal==v?'selected':''}>${l}</option>`).join('')}</select>`;

@@ -66,3 +66,5 @@ Original project history and detailed earlier usage are linked in [documentation
 
 
 Local managed entry: `start_web.bat` / `stop_web.bat`, http://127.0.0.1:8766/ ([details](WEB_ENTRY.md)). The generic Python command above is for a standalone installation. Current architecture and development evidence: [ARCHITECTURE](docs/ARCHITECTURE.md), [RESEARCH_NOTES](docs/RESEARCH_NOTES.md).
+
+The configurable Chat Completions layer supports B.AI, DeepSeek and custom services. New UI profiles default to B.AI `deepseek-v4.1-flash` with `high` reasoning; legacy DeepSeek profiles remain readable. Game and Arena coaching freezes one player's visible position for explanations and follow-up questions without applying moves. Actual model, known usage, latency, cache hits and legal fallbacks are reported; [runtime acceptance and limitations](docs/RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24) are recorded separately from playing-strength claims.

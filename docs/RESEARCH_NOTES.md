@@ -1994,3 +1994,27 @@ The 72-seed rule-fix artifacts were already completed by DS but not incorporated
 Rule identity is now recorded explicitly for new evaluations. Historical records are classified from their recorded Git ancestry relative to `67eec29`; missing/unresolvable identities stay unknown. Dates do not determine rule identity. Charts select one rules era at a time.
 
 The audit exposed test-storage leakage: three synthetic runs (418–420) were created while testing. They were backed up with the full SQLite database under `.git/task-backups/20261024-baseline/` and moved to `quarantined_runs`, retaining 405 real history rows. Per-test storage isolation and the non-reentrant-lock regression were repaired before baseline acceptance. The original worktree remains recoverable in Git stash `pre-baseline-20261024 recovery snapshot` and the same backup folder.
+
+## LLM framework acceptance — 2026-10-24
+
+本地基线：`8cb1e63` 合并远端展示文档，保留原有历史；`d27b75c` 以 `ai:deepseek-v4.1-flash-dsh` 存档 DS 原始结果；`5d520cf` 收尾测试隔离、规则分期与 Project Hub。新增框架与接续修复由 `gpt-6-astra-codex` 完成，使用 `ai-assisted` 来源。本轮不推送远端。
+
+协议依据：[B.AI API](https://docs.b.ai/llmservice/api/) 与 [DeepSeek V4.1 Flash 模型说明](https://docs.b.ai/llmservice/models/deepseek-v4-1-flash/)。只使用现有 httpx，没有新增 SDK 或协议路线。配置、接口和信息边界见 [ARCHITECTURE §10](ARCHITECTURE.md#10-llm-公共层与固定局面教学2026-10-24)。
+
+实际回执在 `data/llm_acceptance/`：`20261024-live.json`（完整一轮及两次教练问答）、`20261024-ui.json`（浏览器真实调用与配置入口）、`20261024-eval.json`（独立临时库中的真实 Eval Lab 任务）。它们记录请求配置、实际模型、用量和延迟，不包含密钥。真实轮次开始时 HEAD 为基线 `5d520cf`、工作区有本次功能修改，回执明确保留 dirty 标记；随后对统计、配置兼容及界面作了补充修复。因此这批数据用于运行验收，不是按最终提交锁定的确定性对弈基准。
+
+| 运行项目 | 已观测结果 |
+|---|---|
+| 完整一轮 | seed 20261024，P0=B.AI，其余三席 MC-fast（8 samples，2000ms，top_n）；27 张起手，89 次公开行动，名次 `[0,1,3,2]`，已结算 |
+| LLM 决策来源 | 共 19 次：真实 LLM 10、强制过牌 6、回退 3、缓存 0；13 次逻辑请求 |
+| 合法性与回退 | 最终动作 19/19 合法；回退占全部决策 3/19=15.79%，占请求 3/13=23.08% |
+| 延迟 | 对局 409.30s；非强制决策 p50 18.94s、p95 60.03s；含两次教学验收共 452.17s |
+| 用量 | 对局已知 72,115 tokens（输入 36,397，输出 35,718）；两次教学分别 5,906 / 2,947 tokens。超时请求可能没有 usage，未计入已知数；费用未知 |
+| 浏览器 | 游戏与竞技场各完成创建快照、真实解释和追问；竞技场真实出牌分析；游戏/竞技场/Eval Lab 三处公共配置可编辑；无页面脚本错误 |
+| Eval Lab 实际链路 | 1 条场景、1 次真实 LLM 决策，实际模型 deepseek-v4.1-flash，15,966ms，2,891 tokens；任务完成并存入独立临时库，归属及统计可读回 |
+| Project Hub | 统一入口启动、打开、重启与停止通过；固定端口 8766；验收结束保持已停止，端口无监听 |
+| 数据隔离 | 正式 runs 405 条、quarantined_runs 3 条；全量测试与网页验收后，runs 内容和 config.json SHA256 均与隔离后基准一致 |
+
+自动化验证：最终全量 **516 passed，258.05s**。新增覆盖竞技场公开历史、游戏解释会话归属、评测配置身份、旧配置读取，以及提示面板不将未知胜率变成 0%。最终全量输出保存在 `data/llm_acceptance/final-pytest.txt`。程序入口：`tools/verify_llm_live.py --paid --output ...`、`tools/verify_llm_eval.py --paid --output ...`、`node tools/verify_llm_ui.js`（后者会调用真实服务）。pytest 不进行真实付费请求，使用临时数据库、配置、题库、缓存和日志。
+
+未通过与边界：真实对局有两次 60 秒超时和一次输出截断，已合法回退；未达到零回退或低延迟体验，不能宣传为纯 LLM 无故障对战。只实际验证 B.AI；DeepSeek 官方及自定义地址通过配置/协议测试，未使用真实凭证调用。所有胜负仅为运行验收，DS 的 4/72→8/72 和本次单轮胜负均不构成胜率提升结论。价格未知、不持久化聊天以及单进程部署属于本期明确范围。

@@ -65,6 +65,8 @@ class ResponseParser:
 
         # Resolve card IDs
         cards = []
+        if any(type(cid) is not int for cid in play) or len(set(play)) != len(play):
+            raise ResponseParseError("Card IDs must be distinct integers")
         for cid in play:
             if not isinstance(cid, int):
                 raise ResponseParseError(f"Card ID must be integer, got {cid}")
@@ -85,7 +87,10 @@ class ResponseParser:
         text = text.strip()
         # Try direct parse first
         try:
-            return json.loads(text)
+            result = json.loads(text)
+            if not isinstance(result, dict):
+                raise ResponseParseError("Expected a JSON object")
+            return result
         except json.JSONDecodeError:
             pass
 
@@ -109,10 +114,7 @@ class ResponseParser:
 
     @staticmethod
     def _get_int(data: dict, key: str) -> int | None:
+        if not isinstance(data, dict):
+            return None
         val = data.get(key)
-        if val is None:
-            return None
-        try:
-            return int(val)
-        except (ValueError, TypeError):
-            return None
+        return val if type(val) is int else None

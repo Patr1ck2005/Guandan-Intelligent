@@ -1,0 +1,172 @@
+{
+  "status": "passed",
+  "base": "http://127.0.0.1:8766",
+  "errors": [],
+  "checks": [
+    "game provider/model text configuration without saving",
+    "game frozen coaching and followup",
+    "arena shared configuration and actual analysis",
+    "arena frozen coaching and followup",
+    "eval shared configuration; no persisted evaluation created"
+  ],
+  "coach": [
+    {
+      "answer": "候选0是合法领出：用C7、H7、S8、H8、C9、D9打连续对子（778899），一次走6张，减手效率高，牌型也连贯。主要取舍在于它会消耗C9、D9，拆掉手牌中四个9的潜在炸弹，换取首攻节奏；如果更重视保留炸弹控制，就应谨慎。该候选10.92只是启发式评分，不是胜率，也不能据此推断隐藏牌。",
+      "candidate_ids": [
+        0
+      ],
+      "cost_usd": null,
+      "elapsed_ms": 11297,
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "session_id": "d035c398bda94223b92ce5c06115334a",
+      "snapshot_id": "67bb76c1218f414f95e9",
+      "stale": false,
+      "usage": {
+        "completion_tokens": 1064,
+        "completion_tokens_details": {
+          "reasoning_tokens": 944
+        },
+        "prompt_tokens": 4133,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 5197
+      }
+    },
+    {
+      "answer": "同一快照下，候选0（778899连续对子）能一次出6张、减手快，且牌型连贯；代价是占用C9、D9，削弱四个9成炸的潜力。若更看重保留炸弹控制，可比较候选1（101010+J对）等整手组合；其10.6也仅是启发式评分，不是胜率，不能外推隐藏牌或实际胜率。",
+      "candidate_ids": [
+        0,
+        1
+      ],
+      "cost_usd": null,
+      "elapsed_ms": 4234,
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "session_id": "d035c398bda94223b92ce5c06115334a",
+      "snapshot_id": "67bb76c1218f414f95e9",
+      "stale": false,
+      "usage": {
+        "completion_tokens": 189,
+        "completion_tokens_details": {
+          "reasoning_tokens": 79
+        },
+        "prompt_tokens": 4272,
+        "prompt_tokens_details": {
+          "cached_tokens": 4096
+        },
+        "total_tokens": 4461
+      }
+    },
+    {
+      "answer": "候选0是首出「对3（C3+D3）」：优点是作为领出可直接甩掉两张低牌，一次减少手数，并保留AA高对作为后续控制；在队友和对手都只剩3～4张的残局里，快速减牌有节奏价值。提供的启发式分为9.64，其中tempo=8.0、control=1.0，说明该估计偏好在抢节奏的同时保留高对控制。缺点是3在当前级牌2环境下牌力很低，对子容易被对手更高对子压住而丢掉牌权；对手只剩3～4张时，一旦被接走可能让对方快速走完，而自己剩AA虽强但后续可调整空间变小。需要强调：该9.64只是启发式评分，不是胜率；该候选的win_rate为null，胜率未知，不能据此断言它实际最优。",
+      "candidate_ids": [
+        0
+      ],
+      "cost_usd": null,
+      "elapsed_ms": 10500,
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "session_id": "2be1b0e924214d338f3515965d35317f",
+      "snapshot_id": "6bece4198c7b991ac2a4",
+      "stale": false,
+      "usage": {
+        "completion_tokens": 976,
+        "completion_tokens_details": {
+          "reasoning_tokens": 777
+        },
+        "prompt_tokens": 1737,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 2713
+      }
+    },
+    {
+      "answer": "取舍主要在候选0「对3」与候选1「对A」之间：两者都能一次减两张，但方向相反。候选0保留AA作后续控制，符合残局先出低牌的节奏，启发式分9.64且control=1.0；缺点是3对牌力弱，作为领出容易被对手更高对子接走，尤其对手手数已少时有丢牌权风险。候选1直接用AA抢控制、分9.14，但消耗掉高对后只剩33，后续更容易受制。单牌候选2、3减牌效率较低。需要说明：这些都是启发式评分，不是概率；候选0和候选1的win_rate均为null，胜率未知，不应据此断言实际胜率高低。",
+      "candidate_ids": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "cost_usd": null,
+      "elapsed_ms": 6891,
+      "explanation_kind": "generated_explanation",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "session_id": "2be1b0e924214d338f3515965d35317f",
+      "snapshot_id": "6bece4198c7b991ac2a4",
+      "stale": false,
+      "usage": {
+        "completion_tokens": 497,
+        "completion_tokens_details": {
+          "reasoning_tokens": 322
+        },
+        "prompt_tokens": 1955,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "total_tokens": 2452
+      }
+    }
+  ],
+  "arena": {
+    "attempts": 1,
+    "cache_hit": false,
+    "config": {
+      "api_base_url": "https://api.b.ai/v1",
+      "api_key_env": "BAI_API_KEY",
+      "candidate_order": "natural",
+      "fallback_agent": "heuristic",
+      "max_candidates": 200,
+      "max_retries": 1,
+      "max_tokens": 8192,
+      "mode": "candidate",
+      "model": "deepseek-v4.1-flash",
+      "provider": "bai",
+      "reasoning_effort": "high",
+      "stream": true,
+      "temperature": 0.6,
+      "timeout_s": 60,
+      "track_tokens": true,
+      "use_cache": true
+    },
+    "cost_usd": null,
+    "decision_id": "547600cd5fd84cc1a55e3006ac2564a8",
+    "decision_source": "llm",
+    "elapsed_ms": 19747.7,
+    "error_category": null,
+    "explanation": "",
+    "explanation_kind": "generated_explanation",
+    "fallback": false,
+    "fallback_count": 0,
+    "finish_reason": "stop",
+    "iterations": 0,
+    "mode": "candidate",
+    "model": "deepseek-v4.1-flash",
+    "player_id": 0,
+    "provider": "bai",
+    "round": 1,
+    "snapshot_id": "6bece4198c7b991ac2a4",
+    "success_count": 1,
+    "timed_out": false,
+    "tokens": 3598,
+    "trick": 1,
+    "usage": {
+      "completion_tokens": 2306,
+      "completion_tokens_details": {
+        "reasoning_tokens": 2300
+      },
+      "prompt_tokens": 1292,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 3598
+    }
+  }
+}

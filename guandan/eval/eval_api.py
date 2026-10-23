@@ -14,6 +14,7 @@ import time
 import uuid
 
 from flask import Blueprint, jsonify, request
+from ..ai.llm.config import public_config
 
 from .common import _build_view, _make_arena_agent
 from .metrics import agreement_rate, is_correct, wilson_interval
@@ -258,7 +259,7 @@ def list_scenarios():
 
 @eval_bp.route("/api/eval/scenarios/generate", methods=["POST"])
 def generate_scenarios():
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     n = _to_int(data.get("n", 50), 50, lo=1, hi=500)
     level = _to_int(data.get("level", 2), 2, lo=2, hi=14)
     max_cards = _to_int(data.get("max_cards", 4), 4, lo=1, hi=8)
@@ -284,7 +285,7 @@ def generate_scenarios():
 
 @eval_bp.route("/api/eval/benchmark", methods=["POST"])
 def benchmark():
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     model_profiles = data.get("models", [{"id": "blind"}])
     if not isinstance(model_profiles, list) or not model_profiles:
         return jsonify({"error": "models must be a non-empty list"}), 400
@@ -314,7 +315,7 @@ def benchmark():
 
 @eval_bp.route("/api/eval/match", methods=["POST"])
 def match():
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     profile_a = data.get("a")
     profile_b = data.get("b")
     if not isinstance(profile_a, dict) or not isinstance(profile_b, dict):
@@ -340,7 +341,7 @@ def match():
 
 @eval_bp.route("/api/eval/round_robin", methods=["POST"])
 def round_robin():
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     profiles = data.get("models")
     if not isinstance(profiles, list) or len(profiles) < 2:
         return jsonify({"error": "循环赛至少需要两个模型"}), 400
@@ -574,7 +575,7 @@ def _h(v) -> str:
 @eval_bp.route("/api/eval/regression", methods=["POST"])
 def run_regression():
     from .regression import run_regression_suite
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     match_n = _to_int(data.get("match_n_games", 3), 3, lo=1, hi=10)
     base_seed = _to_int(data.get("seed", 4242), 4242)
 
@@ -606,7 +607,7 @@ def regression_latest():
 @eval_bp.route("/api/eval/regression/baseline", methods=["POST"])
 def regression_save_baseline():
     from .store import get_run, save_baseline
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     run_id = _to_int(data.get("run_id", 0), 0)
     if not run_id:
         return jsonify({"error": "run_id required"}), 400
@@ -630,7 +631,7 @@ def regression_save_baseline():
 @eval_bp.route("/api/eval/tuner", methods=["POST"])
 def tuner():
     from .tuner import TunerBudget, run_tuner
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     budget = TunerBudget(
         max_candidates=_to_int(data.get("max_candidates", 12), 12, lo=1, hi=60),
         games_per_candidate=_to_int(data.get("games_per_candidate", 8), 8, lo=1, hi=60),
@@ -688,7 +689,7 @@ def tuner_apply():
     import tempfile
     from .store import list_runs, get_run
     from .tuner import SEARCH_SPACE
-    data = request.get_json(silent=True) or {}
+    data = public_config(request.get_json(silent=True) or {})
     run_id = data.get("run_id")
     weights = data.get("weights")
     if not weights and run_id:
@@ -770,6 +771,10 @@ def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
             label = entry.get("label") if isinstance(entry, dict) else None
             agent, name = _make_arena_agent(entry if isinstance(entry, dict) else {"id": mid})
             name = label or name or mid
+            if mid == "llm":
+                from ..ai.llm.identity import profile_identity
+                mid = profile_identity(entry)
+                name = f"{name} · {mid}"
 
             if agent is None:
                 results.append({"scenario_id": scenario.id, "scenario_name": scenario.name,
@@ -798,6 +803,7 @@ def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
                         "pass_chosen": r.pass_chosen, "correct": correct,
                         "elapsed_ms": r.metrics.get("elapsed_ms", elapsed),
                         "fallback": bool(r.metrics.get("fallback", False)),
+                        "metrics": r.metrics,
                         "difficulty": scenario.difficulty,
                     })
 
@@ -805,6 +811,11 @@ def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
                     s["correct"] += int(correct)
                     s["total"] += 1
                     s["ms"] += elapsed
+                    if r.metrics.get("provider"):
+                        counts = s.setdefault("llm_counts", {"llm": 0, "cache": 0, "fallback": 0, "forced": 0})
+                        counts[r.metrics["decision_source"]] += 1
+                        s["tokens"] = s.get("tokens", 0) + r.metrics.get("tokens", 0)
+                        s.setdefault("actual_models", set()).add(r.metrics["model"])
 
             done += 1
             if progress_cb:
@@ -846,6 +857,8 @@ def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
                                if s.get("labels") else None),
             "avg_ms": round(s["ms"] / s["total"], 1) if s["total"] else 0,
             "correct": s["correct"], "total": s["total"],
+            "llm_counts": s.get("llm_counts"), "tokens": s.get("tokens"),
+            "actual_models": sorted(s.get("actual_models", [])), "cost_usd": None,
         })
     summary.sort(key=lambda x: x["accuracy"], reverse=True)
     return {"results": results, "summary": summary}

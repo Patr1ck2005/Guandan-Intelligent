@@ -89,7 +89,8 @@ class GameLogger:
         # and the default handler then dumps a full traceback per log record
         # — thousands of lines of noise that can bury the real log. Swallow
         # the failure and keep appending to the existing file instead.
-        os.makedirs("logs", exist_ok=True)
+        log_dir = os.environ.get("GUANDAN_LOG_DIR", "logs")
+        os.makedirs(log_dir, exist_ok=True)
 
         class _BestEffortRotatingFileHandler(RotatingFileHandler):
             def doRollover(self):       # pragma: no cover - IO race
@@ -99,7 +100,7 @@ class GameLogger:
                     self.stream = None  # re-open the current file on next emit
 
         self._file = _BestEffortRotatingFileHandler(
-            "logs/guandan.log", maxBytes=5 * 1024 * 1024, backupCount=3,
+            os.path.join(log_dir, "guandan.log"), maxBytes=5 * 1024 * 1024, backupCount=3,
             encoding="utf-8", delay=True,
         )
         self._file.setLevel(logging.DEBUG)

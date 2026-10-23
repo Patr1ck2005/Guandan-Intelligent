@@ -1,0 +1,297 @@
+{
+  "status": {
+    "detail": {
+      "done": 1,
+      "last_correct": true,
+      "last_ms": 15965.3,
+      "matrix": [
+        [
+          true,
+          null
+        ]
+      ],
+      "mi": 1,
+      "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+      "n_models": 1,
+      "n_scenarios": 1,
+      "partial_summary": [
+        {
+          "accuracy": 100.0,
+          "avg_ms": 15966.3,
+          "correct": 1,
+          "model": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "total": 1,
+          "wilson": [
+            20.7,
+            100.0
+          ]
+        }
+      ],
+      "scenario_name": "队友可接盘一对",
+      "si": 1,
+      "total": 1
+    },
+    "detail_truncated": false,
+    "error": null,
+    "finished_at": 1792776488.2085865,
+    "job_id": "60e0098d16d54201a3827996111bcf91",
+    "kind": "benchmark",
+    "message": "完成",
+    "progress": 1.0,
+    "result": {
+      "results": [
+        {
+          "category": "deduction",
+          "choice_type": "PAIR",
+          "chosen_cards": [
+            "C8",
+            "D8"
+          ],
+          "correct": true,
+          "difficulty": "",
+          "elapsed_ms": 15965.3,
+          "fallback": false,
+          "metrics": {
+            "attempts": 1,
+            "cache_hit": false,
+            "config": {
+              "api_base_url": "https://api.b.ai/v1",
+              "api_key_env": "BAI_API_KEY",
+              "candidate_order": "natural",
+              "fallback_agent": "heuristic",
+              "max_candidates": 200,
+              "max_retries": 1,
+              "max_tokens": 8192,
+              "mode": "candidate",
+              "model": "deepseek-v4.1-flash",
+              "provider": "bai",
+              "reasoning_effort": "high",
+              "stream": true,
+              "temperature": 0.6,
+              "timeout_s": 60.0,
+              "track_tokens": true,
+              "use_cache": false
+            },
+            "cost_usd": null,
+            "decision_id": "c81d1a01a18e452d885597bdd8d0b9da",
+            "decision_source": "llm",
+            "elapsed_ms": 15965.3,
+            "error_category": null,
+            "explanation": "",
+            "explanation_kind": "generated_explanation",
+            "fallback": false,
+            "fallback_count": 0,
+            "finish_reason": "stop",
+            "mode": "candidate",
+            "model": "deepseek-v4.1-flash",
+            "player_id": 0,
+            "provider": "bai",
+            "round": 1,
+            "snapshot_id": "df9abaddc60dc1cadae4",
+            "success_count": 1,
+            "tokens": 2891,
+            "trick": 1,
+            "usage": {
+              "completion_tokens": 1596,
+              "completion_tokens_details": {
+                "reasoning_tokens": 1590
+              },
+              "prompt_tokens": 1295,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "total_tokens": 2891
+            },
+            "usage_known": true
+          },
+          "model": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "pass_chosen": false,
+          "scenario_id": "deduce_pair_teammate",
+          "scenario_name": "队友可接盘一对"
+        }
+      ],
+      "summary": [
+        {
+          "accuracy": 100.0,
+          "actual_models": [
+            "deepseek-v4.1-flash"
+          ],
+          "agreement_rate": null,
+          "avg_ms": 15966.3,
+          "correct": 1,
+          "cost_usd": null,
+          "llm_counts": {
+            "cache": 0,
+            "fallback": 0,
+            "forced": 0,
+            "llm": 1
+          },
+          "model": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "tokens": 2891,
+          "total": 1,
+          "wilson": [
+            20.7,
+            100.0
+          ]
+        }
+      ]
+    },
+    "run_id": 1,
+    "started_at": 1792776471.9976945,
+    "status": "done"
+  },
+  "persisted": {
+    "id": 1,
+    "ts_utc": "2026-10-23 17:28:07",
+    "kind": "benchmark",
+    "params": {
+      "models": [
+        {
+          "id": "llm",
+          "label": "B.AI runtime acceptance",
+          "provider": "bai",
+          "use_cache": false
+        }
+      ],
+      "category": null,
+      "source": null,
+      "difficulty": null,
+      "max_scenarios": 1,
+      "rules_version": "sequences-bombs-20261015"
+    },
+    "seed": null,
+    "summary": {
+      "summary": [
+        {
+          "model": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "accuracy": 100.0,
+          "wilson": [
+            20.7,
+            100.0
+          ],
+          "agreement_rate": null,
+          "avg_ms": 15966.3,
+          "correct": 1,
+          "total": 1,
+          "llm_counts": {
+            "llm": 1,
+            "cache": 0,
+            "fallback": 0,
+            "forced": 0
+          },
+          "tokens": 2891,
+          "actual_models": [
+            "deepseek-v4.1-flash"
+          ],
+          "cost_usd": null
+        }
+      ],
+      "llm_decisions": [
+        {
+          "scenario_id": "deduce_pair_teammate",
+          "scenario_name": "队友可接盘一对",
+          "category": "deduction",
+          "model": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+          "choice_type": "PAIR",
+          "chosen_cards": [
+            "C8",
+            "D8"
+          ],
+          "pass_chosen": false,
+          "correct": true,
+          "elapsed_ms": 15965.3,
+          "fallback": false,
+          "metrics": {
+            "elapsed_ms": 15965.3,
+            "model": "deepseek-v4.1-flash",
+            "provider": "bai",
+            "config": {
+              "provider": "bai",
+              "api_base_url": "https://api.b.ai/v1",
+              "api_key_env": "BAI_API_KEY",
+              "model": "deepseek-v4.1-flash",
+              "reasoning_effort": "high",
+              "mode": "candidate",
+              "max_candidates": 200,
+              "candidate_order": "natural",
+              "temperature": 0.6,
+              "max_tokens": 8192,
+              "stream": true,
+              "timeout_s": 60.0,
+              "max_retries": 1,
+              "fallback_agent": "heuristic",
+              "track_tokens": true,
+              "use_cache": false
+            },
+            "mode": "candidate",
+            "tokens": 2891,
+            "usage": {
+              "prompt_tokens": 1295,
+              "completion_tokens": 1596,
+              "total_tokens": 2891,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 1590
+              }
+            },
+            "usage_known": true,
+            "cache_hit": false,
+            "decision_source": "llm",
+            "error_category": null,
+            "finish_reason": "stop",
+            "attempts": 1,
+            "cost_usd": null,
+            "explanation_kind": "generated_explanation",
+            "explanation": "",
+            "fallback": false,
+            "success_count": 1,
+            "fallback_count": 0,
+            "decision_id": "c81d1a01a18e452d885597bdd8d0b9da",
+            "snapshot_id": "df9abaddc60dc1cadae4",
+            "player_id": 0,
+            "round": 1,
+            "trick": 1
+          },
+          "difficulty": ""
+        }
+      ],
+      "n_results": 1
+    },
+    "git_commit": "5d520cf",
+    "notes": null,
+    "rules_era": "current",
+    "models": [
+      {
+        "model_id": "llm:bai/deepseek-v4.1-flash@4e3135008c",
+        "model_name": "B.AI runtime acceptance · llm:bai/deepseek-v4.1-flash@4e3135008c",
+        "accuracy": 100.0,
+        "elo": null,
+        "wins": null,
+        "losses": null,
+        "avg_ms": 15966.3,
+        "extra": {
+          "correct": 1,
+          "total": 1,
+          "llm_counts": {
+            "llm": 1,
+            "cache": 0,
+            "fallback": 0,
+            "forced": 0
+          },
+          "actual_models": [
+            "deepseek-v4.1-flash"
+          ],
+          "tokens": 2891
+        }
+      }
+    ]
+  },
+  "isolated_database": "C:\\Users\\35311\\AppData\\Local\\Temp\\guandan-llm-eval-mqyqr0s9\\eval.sqlite"
+}

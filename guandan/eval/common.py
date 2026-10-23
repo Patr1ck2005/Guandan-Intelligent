@@ -105,7 +105,11 @@ def _make_arena_agent(profile: dict):
     if model_id == "llm":
         from ..ai.llm import LLMAgent, LLMConfig
         llm_fields = {f.name for f in LLMConfig.__dataclass_fields__.values()}
-        llm_params = {k: v for k, v in profile.items() if k in llm_fields}
+        source = {**profile, **(profile.get("params") or {})}
+        llm_params = {k: v for k, v in source.items() if k in llm_fields and k != "api_key"}
+        for key in ("use_cache", "stream", "track_tokens"):
+            if isinstance(llm_params.get(key), str):
+                llm_params[key] = llm_params[key].lower() == "true"
         return LLMAgent(config=LLMConfig(**llm_params)), label or "LLM"
 
     # Non-MC deciders — use TestableModel directly, pass all profile params

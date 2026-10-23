@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import threading
+import copy
 from typing import Optional
 
 
@@ -45,6 +46,14 @@ class LLMResponseCache:
             pass  # cache is best-effort; never block on a write failure
 
     @staticmethod
+    def request_key(config, messages):
+        # Includes the full system prompt and all generation parameters; never credentials.
+        settings = config.public()
+        settings.pop("api_key_env", None)
+        return hashlib.sha256(json.dumps({"version": 2, "config": settings,
+            "messages": messages}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+    @staticmethod
     def make_key(
         model: str, mode: str, temperature: float, max_tokens: int, user_msg: str
     ) -> str:
@@ -63,12 +72,12 @@ class LLMResponseCache:
     def get(self, key: str) -> Optional[dict]:
         with self._lock:
             self._load()
-            return self._data.get(key)
+            return copy.deepcopy(self._data.get(key))
 
     def set(self, key: str, response: dict):
         with self._lock:
             self._load()
-            self._data[key] = response
+            self._data[key] = copy.deepcopy(response)
             self._save()
 
     def clear(self):
