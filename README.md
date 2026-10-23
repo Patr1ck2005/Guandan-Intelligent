@@ -63,3 +63,6 @@ Run the Flask application as a single process: game sessions, jobs and locks are
 ## Source and license
 
 Original project history and detailed earlier usage are linked in [documentation history](docs/README-history.md). No repository-wide open-source license is declared in the public baseline. The separately vendored `third_party/danlm_bots` retains its own notices and license; it does not license this whole repository.
+
+
+Local managed entry: `start_web.bat` / `stop_web.bat`, http://127.0.0.1:8766/ ([details](WEB_ENTRY.md)). The generic Python command above is for a standalone installation. Current architecture and development evidence: [ARCHITECTURE](docs/ARCHITECTURE.md), [RESEARCH_NOTES](docs/RESEARCH_NOTES.md).

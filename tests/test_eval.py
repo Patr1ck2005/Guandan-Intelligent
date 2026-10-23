@@ -398,7 +398,7 @@ class TestBenchmarkChartsAPI:
         client, db_path = chart_env
         # Bootstrap the schema with one (empty) request, then write broken rows
         # straight into SQLite — store_run only ever writes valid JSON.
-        assert client.get("/api/eval/benchmark/summary").status_code == 200
+        assert client.get("/api/eval/benchmark/summary?era=unknown").status_code == 200
         import sqlite3
         conn = sqlite3.connect(db_path)
         conn.executemany(
@@ -422,7 +422,7 @@ class TestBenchmarkChartsAPI:
         conn.commit()
         conn.close()
 
-        d = client.get("/api/eval/benchmark/summary").get_json()
+        d = client.get("/api/eval/benchmark/summary?era=unknown").get_json()
         assert d["runs_scanned"] == 3
         assert d["ladder"] == [] and d["matchups"] == []
         # The two structurally-broken rows are skipped; the parseable-but-

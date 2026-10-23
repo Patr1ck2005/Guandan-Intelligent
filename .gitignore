@@ -42,3 +42,6 @@ tools/_audit_shots/
 tools/_audit_shots_eval/
 
 data/
+
+# Shared Project Hub launch contract
+!/PROJECT_WEB.json

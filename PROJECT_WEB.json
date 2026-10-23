@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "label": "掼蛋主界面",
+  "url": "http://127.0.0.1:8766/",
+  "ports": [
+    8766
+  ],
+  "startup_timeout": 90,
+  "required_paths": [
+    ".venv/Scripts/python.exe",
+    "guandan/ui/web/app.py"
+  ],
+  "prepare": [],
+  "processes": [
+    {
+      "argv": [
+        "{venv_python}",
+        "-m",
+        "flask",
+        "--app",
+        "guandan.ui.web.app:app",
+        "run",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8766",
+        "--no-reload",
+        "--no-debugger"
+      ],
+      "cwd": ".",
+      "env": {
+        "FLASK_DEBUG": "0",
+        "FLASK_SKIP_DOTENV": "1",
+        "GUANDAN_NO_BROWSER": "1"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "url": "http://127.0.0.1:8766/",
+      "contains": "掼蛋"
+    }
+  ]
+}

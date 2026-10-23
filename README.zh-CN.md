@@ -65,3 +65,6 @@ Flask 按单进程运行：对局、评估任务和锁保存在进程内。本�
 ## 来源与许可
 
 原有历史与详细旧用法见 [文档历史](docs/README-history.md)。公开基线未声明仓库整体的开源许可证。`third_party/danlm_bots` 自带的来源和许可单独适用，不能据此推定整个仓库的许可。
+
+
+Local managed entry: `start_web.bat` / `stop_web.bat`, http://127.0.0.1:8766/ ([details](WEB_ENTRY.md)). The generic Python command above is for a standalone installation. Current architecture and development evidence: [ARCHITECTURE](docs/ARCHITECTURE.md), [RESEARCH_NOTES](docs/RESEARCH_NOTES.md).

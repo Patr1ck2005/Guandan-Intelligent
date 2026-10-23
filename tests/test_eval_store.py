@@ -108,6 +108,24 @@ def test_elo_history_for_trend(tmp_db):
     print("  PASS elo trend series")
 
 
+def test_rules_era_tags_keep_pre_fix_runs_visible(tmp_db):
+    from guandan.eval import store as s
+    assert s.rules_era("8f8b1d4") == "pre-fix"
+    assert s.rules_era("78b7a59") == "current"
+    assert s.rules_era(None) == "unknown"
+    p = {"a": {"id": "mc"}, "b": {"id": "danlm-bot", "bot": "fin-caiji"}}
+    res = {"n_games": 4, "a_wins": 1, "b_wins": 3, "errors": 0}
+    old = s.store_run("match", dict(p, rules_version="pre-fix"), res, seed=1)
+    new = s.store_run("match", p, res, seed=2)
+    unknown = s.store_run("match", dict(p, rules_version="unknown"), res, seed=3)
+    for era, rid in (("pre-fix", old), ("current", new), ("unknown", unknown)):
+        out = s.benchmark_summary(era=era)
+        assert [r["id"] for r in out["timeline"]] == [rid]
+        assert out["matchups"][0]["games"] == 4
+        assert out["matchups"][0]["eras"] in ([era], [])
+        assert sum(out["available_eras"].values()) == 3
+
+
 def test_bot_opponents_keep_distinct_labels(tmp_db):
     """Bot rows must not collapse into one 'danlm-bot' matchup.
 

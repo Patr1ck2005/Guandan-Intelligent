@@ -1985,3 +1985,12 @@ Windows rename 失败会**每条日志打一次完整回溯**，把真实输出�
 在长期给出错误结果**"。它们不是被基准测出来的，而是被**一条告警 + 一个不变量 +
 一次独立交叉验证**逼出来的。可观测性与不变量测试的投入产出比，在本轮远高于任何
 新算法。
+
+
+## Development baseline closure — 2026-10-24
+
+The 72-seed rule-fix artifacts were already completed by DS but not incorporated into the narrative. Preserved originals and provenance: `data/bench/rules-fix-20261015/` (24 and 72 seeds, seed base 190000). Before: 4/72 wins; after: 8/72. Paired win delta +0.0556, 95% bootstrap interval [-0.0278, +0.1389]; level delta +0.5556 [-0.7222, +1.8333]. Neither establishes an improvement. The first 24 games of the expanded runs differ from the previous batch despite identical profiles; time-limited execution and revision/dirty-state fidelity were not established. These remain exploratory evidence, not a deterministic regression baseline.
+
+Rule identity is now recorded explicitly for new evaluations. Historical records are classified from their recorded Git ancestry relative to `67eec29`; missing/unresolvable identities stay unknown. Dates do not determine rule identity. Charts select one rules era at a time.
+
+The audit exposed test-storage leakage: three synthetic runs (418–420) were created while testing. They were backed up with the full SQLite database under `.git/task-backups/20261024-baseline/` and moved to `quarantined_runs`, retaining 405 real history rows. Per-test storage isolation and the non-reentrant-lock regression were repaired before baseline acceptance. The original worktree remains recoverable in Git stash `pre-baseline-20261024 recovery snapshot` and the same backup folder.

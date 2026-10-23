@@ -5,7 +5,7 @@ Python-first Guandan card game engine + pluggable AI decision system + Flask web
 ## Tech Stack
 
 - **Python 3.11+** — core engine, AI, Flask server
-- **Flask + Gunicorn** — web server (port 8765)
+- **Flask + Gunicorn** — web server (managed local port 8766)
 - **Vanilla JS** — frontend (no framework; ES6 modules in `static/lib/`)
 - **pytest** — test suite
 - **httpx** — HTTP client for LLM API calls
@@ -30,19 +30,24 @@ Game Engine (game.py)       — round/trick loop, ThreadPoolExecutor timeout
   ├─ TableState             — per-trick state (current combo, pass count, history)
   └─ ActionLog              — per-round public action memory, passed into PlayerView
 
-AI System (guandan/ai/)     — layered, pluggable via registry + config.json
+AI System (guandan/ai/)     — pluggable via registry + config.json
+  sim_core.py            — ★ the ONLY rollout: determinize/apply_action/playout
+  unified_scorer.py      — ★ ONE scoring formula + Weights(6) + fixed sub-structures
+  params.py              — AIParams = the 6 weight knobs + mechanism/logging
   Layer 0: hand_eval.py, action_log.py   — analysis + opponent tracking
   Layer 1: candidate_enum.py, combo_finder — candidate generation
-  Layer 2: scorer.py, models/*           — heuristic scoring (teammate_context_score = 2v2 public-info heuristics)
-  Layer 3: agent.py, mc_decider.py, ismcts.py — decision agents
-  Layer 4: registry.py, params.py        — config + factory (AIParams includes teammate/opp-model weights, default 0)
+  Layer 2: unified_scorer.py (views: blind=estimate_rounds / informed=real hands)
+  Layer 3: mc_decider.py (flagship, CRN), ismcts.py (variant), agent.py (blind/informed)
+  Layer 4: registry.py   — schema + factory (+ arena.js/eval.js UI metadata)
+  research/              — archived research (nn_value value net; negative result)
+  See docs/ARCHITECTURE.md for the contracts every algorithm must uphold.
 
 Eval Lab (guandan/eval/)    — benchmark / selfplay / Elo / tuner / regression
   eval_api.py               — job API (heartbeat, stall watchdog, detail caps, auto-persist)
   selfplay.py               — matches; max_workers>1 = ProcessPoolExecutor, per-seed deterministic
   store.py                  — SQLite history (data/eval_history.db, WAL)
   regression.py             — standard suite vs saved baseline (±10pp acc / ±15pp win)
-  tuner.py                  — AIParams random search + refinement, hard budget
+  tuner.py                  — Weights random search + refinement, hard budget
   metrics.py, elo.py, scenario_bank.py
 
 LLM Module (guandan/ai/llm/)  — end-to-end LLM-driven decisions
@@ -67,12 +72,17 @@ Web UI (guandan/ui/web/)
 
 ## AI Agent Types
 
+See **docs/ARCHITECTURE.md** for the simulation/state contracts, the unified
+scoring formula, the 6-knob weight vector, and the checklist for adding an
+algorithm.
+
 | Agent | Decider ID | Description |
 |-------|-----------|-------------|
-| `HeuristicAgent` | `blind` | Greedy AIParams-weighted scoring (fast, no simulation) |
-| `MonteCarloAgent` | `mc` | Sample opponent hands → simulate → vote by win rate |
-| `ISMCTSDecider` | `ismcts` | UCB candidate evaluation: per-candidate win-rate simulation, robust-child pick (current implementation is 1-level UCB, no deep tree expansion) |
-| `LLMAgent` | `llm` | **NEW** DeepSeek API end-to-end decision (candidate or free mode) |
+| `HeuristicAgent` / `BlindAgent` | `blind` | Unified blind-perspective scoring (fast, no simulation); BlindAgent adds the stochastic rollout-diversity pass |
+| `MCDecider` | `mc` | **Flagship**: determinized sampling + CRN paired comparison over candidates |
+| `ISMCTSDecider` | `ismcts` | 1-level UCB candidate evaluation; `rollout_depth` uses the heuristic leaf (value net removed) |
+| `LLMAgent` | `llm` | DeepSeek API end-to-end decision (candidate or free mode) |
+| inner: `fast` / `informed` / `blind` / `round` / `exact` | — | Simulation policies; `exact` = optional endgame minimax |
 
 ### LLM Agent Setup
 
@@ -160,5 +170,12 @@ Tests use `Card.from_id(n)` to construct hands. Mock external services (HTTP) in
   validates weight keys against the search space for this reason.
 - The frontend uses **no framework** — all DOM manipulation is vanilla JS. Templates are Jinja2.
 - `@dataclass(frozen=True, slots=True)` is the standard pattern for value objects.
-- AI is timeboxed: 30s default per turn in game loop, configurable per agent.
+- AI is timeboxed: 75s default per turn in game loop, configurable per agent.
 - `state_utils.py` has shared helpers used by both `Game` and simulation code — be careful when modifying.
+
+
+<!-- project-hub:integration:start -->
+## 项目总览接入
+
+请同时读取根目录 [AGENTS.md](AGENTS.md) 的项目总览接入约定；总览读取 Git，无需维护额外状态摘要。
+<!-- project-hub:integration:end -->

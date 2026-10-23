@@ -1115,13 +1115,13 @@ function externalRefsPanel(matchups) {
   return h;
 }
 
-async function renderBenchmarkCharts() {
+async function renderBenchmarkCharts(era = "current") {
   const el = document.getElementById('eval-result');
   if (!el) return;
   el.innerHTML = '<div class="emp">加载基准图表…</div>';
   let d;
   try {
-    const r = await fetch('/api/eval/benchmark/summary?limit=200');
+    const r = await fetch('/api/eval/benchmark/summary?limit=200&era=' + encodeURIComponent(era));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     d = await r.json();
   } catch (e) {
@@ -1143,6 +1143,9 @@ function chartPanel(d) {
     <span class="mono chart-meta">扫描 ${d.runs_scanned || 0} 条运行 · 生成于 ${escapeHtml(d.generated_at || '')}</span>
     <button class="btn btn-gy" onclick="renderBenchmarkCharts()" title="重新拉取 /api/eval/benchmark/summary">↻ 刷新</button>
   </div>`;
+  h += '<label>规则版本 <select onchange="renderBenchmarkCharts(this.value)">' +
+    Object.keys({current:0, ...d.available_eras}).map(e => `<option value="${escapeHtml(e)}" ${e === d.rules_era ? 'selected' : ''}>${escapeHtml(e)} (${(d.available_eras || {})[e] || 0})</option>`).join('') + '</select></label>';
+  h += `<p class="chart-meta">${escapeHtml(d.rules_era_note || '')}</p>`;
   // Bad rows are reported instead of silently disappearing from the charts.
   if ((unk.total || 0) > 0) {
     const samples = (unk.samples || []).map(s => '#' + s.run_id + ' ' + s.reason).join('；');

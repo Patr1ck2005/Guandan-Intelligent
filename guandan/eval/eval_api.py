@@ -439,7 +439,7 @@ def benchmark_charts():
         limit = min(int(request.args.get("limit", 200)), 2000)
     except (TypeError, ValueError):
         limit = 200
-    return jsonify(benchmark_summary(limit=max(1, limit)))
+    return jsonify(benchmark_summary(limit=max(1, limit), era=request.args.get("era", "current")))
 
 
 # ------------------------------------------------------------------

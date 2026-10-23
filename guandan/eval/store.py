@@ -19,6 +19,8 @@ import json
 import os
 import sqlite3
 import threading
+import re
+from functools import lru_cache
 import time
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -59,13 +61,14 @@ _DEFAULT_DB = os.path.join(
     "data", "eval_history.db")
 _conn: Optional[sqlite3.Connection] = None
 _lock = threading.Lock()
+_TEST_DB: Optional[str] = None
 
 
 def _get_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     global _conn
     with _lock:
         if _conn is None:
-            path = db_path or os.environ.get("GUANDAN_EVAL_DB") or _DEFAULT_DB
+            path = db_path or os.environ.get("GUANDAN_EVAL_DB") or _TEST_DB or _DEFAULT_DB
             os.makedirs(os.path.dirname(path), exist_ok=True)
             _conn = sqlite3.connect(path, check_same_thread=False)
             _conn.execute("PRAGMA journal_mode=WAL")
@@ -87,6 +90,8 @@ def reset_for_tests(db_path: Optional[str] = None):
         _conn = None
     if db_path:
         os.environ["GUANDAN_EVAL_DB"] = db_path
+    elif _TEST_DB:
+        os.environ["GUANDAN_EVAL_DB"] = _TEST_DB
     else:
         os.environ.pop("GUANDAN_EVAL_DB", None)
 
@@ -117,6 +122,7 @@ def store_run(kind: str, params: dict, result: dict,
     try:
         conn = _get_conn(db_path)
         ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        params = dict(params, rules_version=params.get("rules_version", CURRENT_RULES_VERSION))
         summary = _extract_summary(kind, result)
         git_sha = _git_commit()  # subprocess (≤5s) must not hold the DB lock
         with _lock:
@@ -300,6 +306,33 @@ def get_baseline(kind: str = "regression",
 # ------------------------------------------------------------------
 
 _BENCH_SCAN_MAX = 2000      # hard cap on rows scanned per request
+
+CURRENT_RULES_VERSION = "sequences-bombs-20261015"
+RULES_FIX_COMMIT = "67eec29"
+RULES_ERA_NOTE = "按规则版本分别汇总；历史记录依据 Git 提交分类，无法确认的独立显示。"
+
+
+@lru_cache(maxsize=512)
+def rules_era(git_commit: Optional[str], explicit: Optional[str] = None) -> str:
+    """Never infer rule identity from wall-clock dates or current HEAD."""
+    if explicit:
+        return "current" if explicit == CURRENT_RULES_VERSION else str(explicit)
+    if not git_commit or not re.fullmatch(r"[0-9a-fA-F]{7,40}", git_commit):
+        return "unknown"
+    import subprocess
+    root = os.path.dirname(_DEFAULT_DB).rsplit(os.sep, 1)[0]
+    try:
+        def ancestor(a, b):
+            return subprocess.run(["git", "merge-base", "--is-ancestor", a, b],
+                                  cwd=root, capture_output=True, timeout=5).returncode
+        if ancestor(RULES_FIX_COMMIT, git_commit) == 0:
+            return "current"
+        if ancestor(git_commit, RULES_FIX_COMMIT) == 0:
+            return "pre-fix"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "unknown"
+
 _UNKNOWN_SAMPLES = 5        # malformed rows echoed back (rest only counted)
 
 
@@ -395,7 +428,7 @@ def _warn(event: str, error) -> None:
 
 
 def benchmark_summary(limit: int = 200,
-                      db_path: Optional[str] = None) -> dict:
+                      db_path: Optional[str] = None, era: str = "current") -> dict:
     """Chart-ready aggregation of the persisted history (READ-ONLY).
 
     Buckets the stored runs into three series:
@@ -425,6 +458,9 @@ def benchmark_summary(limit: int = 200,
         "matchups": [],
         "timeline": [],
         "decision": [],
+        "rules_era": era,
+        "available_eras": {},
+        "rules_era_note": RULES_ERA_NOTE,
         "unknown": {"total": 0, "runs": 0, "match_rows": 0, "model_rows": 0,
                     "samples": []},
     }
@@ -436,7 +472,7 @@ def benchmark_summary(limit: int = 200,
         conn = _get_conn(db_path)
         with _lock:
             rows = conn.execute(
-                "SELECT id, ts_utc, kind, params_json, seed, result_summary_json"
+                "SELECT id, ts_utc, kind, params_json, seed, result_summary_json, git_commit"
                 " FROM runs ORDER BY id DESC LIMIT ?", (scan,)).fetchall()
     except Exception as e:
         _warn("eval_store_read_failed", e)
@@ -498,11 +534,12 @@ def benchmark_summary(limit: int = 200,
             mu = matchups[key] = {"a": first, "b": second, "a_wins": 0,
                                   "b_wins": 0, "games": 0, "seeds": [],
                                   "n_runs": 0, "reoriented": 0,
-                                  "last_ts_utc": None}
+                                  "last_ts_utc": None, "eras": set()}
         mu["a_wins"] += bw if flipped else aw
         mu["b_wins"] += aw if flipped else bw
         mu["games"] += games
         mu["n_runs"] += 1
+        mu["eras"].add(era)
         if flipped:
             mu["reoriented"] += 1
         if base_seed is not None and base_seed not in mu["seeds"]:
@@ -541,11 +578,16 @@ def benchmark_summary(limit: int = 200,
                 best = accuracy if best is None else max(best, accuracy)
         return best
 
-    for run_id, ts_utc, kind, params_raw, seed_col, result_raw in rows:
+    for run_id, ts_utc, kind, params_raw, seed_col, result_raw, commit in rows:
         params = _load_json_obj(params_raw)
         result = _load_json_obj(result_raw)
         if params is None or result is None:
             bump("runs", run_id, "params_json / result_summary_json 不是合法 JSON 对象")
+            continue
+        run_era = rules_era(commit, params.get("rules_version"))
+        counts = summary["available_eras"]
+        counts[run_era] = counts.get(run_era, 0) + 1
+        if run_era != era:
             continue
         base_seed = _as_int(params.get("seed"))
         if base_seed is None:
@@ -636,6 +678,7 @@ def benchmark_summary(limit: int = 200,
             "ts_utc": ts_utc,
             "kind": kind,
             "stage": _stage_tag(params),
+            "rules_era": run_era,
             "best_win_rate": round(best_wr, 4) if best_wr is not None else None,
             "best_accuracy": round(best_acc, 1) if best_acc is not None else None,
         })
@@ -682,6 +725,7 @@ def benchmark_summary(limit: int = 200,
             "seeds": sorted(mu["seeds"]),
             "n_runs": mu["n_runs"], "reoriented": mu["reoriented"],
             "last_ts_utc": mu["last_ts_utc"],
+            "eras": sorted(e for e in mu["eras"] if e and e != "unknown"),
         })
     summary["matchups"].sort(key=lambda m: (m["a"], m["b"]))
     timeline.reverse()   # rows arrive newest-first; charts need chronological

@@ -1,0 +1,31 @@
+{
+  "original_author": "deepseek-v4.1-flash-dsh",
+  "archived_by": "gpt-6-astra-codex",
+  "before_revision": "6bd4157",
+  "after_revision_24": "10fb595",
+  "after_revision_72": "78b7a59",
+  "seed_base": 190000,
+  "qualification": "Reported revision provenance; runtime dirty state and time-limited reproducibility are not established. 72-seed prefix differs from 24-seed runs. Exploratory only.",
+  "files": [
+    {
+      "source": "data/ab_before.json",
+      "file": "ab_before.json",
+      "sha256": "253ef7daccd861803278979c6a6ad723ea8c86de71ae746572411a509d15e81d"
+    },
+    {
+      "source": "data/ab_after.json",
+      "file": "ab_after.json",
+      "sha256": "4933f608429119b13296814f7fee361eeec7b7dd2dc0ccffe48da25d5614ad5b"
+    },
+    {
+      "source": "data/ab2_before.json",
+      "file": "ab2_before.json",
+      "sha256": "d709397bb64b2df39b720ed8d9acbb722d6ae5fecbbc0dddd0b4b86d8d37930e"
+    },
+    {
+      "source": "data/ab2_after.json",
+      "file": "ab2_after.json",
+      "sha256": "440c329e62318bb176c744150598c8b5f65e2eda993d33cb526cf3cb0fece659"
+    }
+  ]
+}

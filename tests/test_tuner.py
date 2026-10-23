@@ -164,7 +164,9 @@ def test_tuner_apply_endpoint(tmp_path, monkeypatch):
                        "model_params": {"blind": {"tempo_weight": 8.0}}},
            "inner_model": {"model_params": {"blind": {}}},
            "enumerator": {"model_params": {}}}
-    real_cfg = os.path.join(os.getcwd(), "config.json")
+    real_cfg = str(tmp_path / "config.json")
+    import guandan.eval.eval_api as eval_api
+    monkeypatch.setattr(eval_api, "_config_json_path", lambda: real_cfg)
     backup = None
     if os.path.exists(real_cfg):
         with open(real_cfg, "r", encoding="utf-8") as f:
