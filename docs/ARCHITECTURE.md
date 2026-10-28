@@ -191,3 +191,51 @@ score = W.tempo  × 轮次节省
 2. 恢复到生产前，仅停止 `guandan.service`；将当前应用/历史数据库及同名 WAL、SHM 移入本次恢复的可回退目录，再复制同批数据库与匹配的 `master.key/session.key`。数据库不能与另一批主密钥拼接。数据目录属主恢复为 guandan，密钥权限 0600；重启后验证登录、凭证解密和暂停牌桌，不自动重发旧调用。不要在活跃 WAL 库上直接覆盖主数据库文件。
 3. 轮换先完成上述备份并停止应用。在私有主密钥文件首行放入新 Fernet key，保留旧 key 行，以同目录临时文件原子替换；使用 `python -m guandan.service.manage rotate-database --data /var/lib/guandan` 重加密全部凭证。重启后重新备份和独立恢复验证，再按保留策略退役旧 key；旧数据库备份仍须保留对应旧 key。不要把生成的 key 打到终端、日志或提交消息。
 4. 仅回退代码时，核对目标发布包的 schema 与当前库兼容，再切换 `/opt/guandan/current` 并只重启本应用；不同时回退数据库而丢掉新用户/动作。若未来迁移不向后兼容，先停止服务并按配套数据库备份恢复，不能机械切链接。当前 schema 1 的回退/前进已实际验收，见研究记录。
+
+
+## 12. Backend contract v2 — modular monolith
+
+2026-10-28：从 `381ce6b` 在 `codex/backend-contract-v2` 收敛后端。当前实现与验收状态见研究记录的同名小节；§11 的 schema 1、两个逻辑 LLM 工作线程描述属于上一发布版本。
+
+依赖方向为前端 → HTTP → 业务服务 → 领域内核。Flask、SQLite、httpx、登录和加密组件保留，Pydantic 2.13.5 仅用于 API/配置边界。生产仍为单 Gunicorn worker、8 HTTP 线程、一个 CPU 进程、最多两个实际模型 HTTP 调用，同域 Cookie/CSRF 与轮询；不增加 Node 常驻服务、WebSocket 或新域名。
+
+### 12.1 领域与执行边界
+
+- `transitions.py` 统一合法动作提交、轮转、墩结束、进贡准备和结算；`match.py` 管理可持久化牌局。Game、多人 Rooms、私人 Simulator 共用转换。`service/match.py` 仅兼容导入。
+- `PlayerView` 不再保存原始 GameState 或对手手牌。它复制公开桌面与行动列表，行动记录不可变；`simulation_state()` 只产生本手牌及公开信息，MC/ISMCTS 先采样再构造对手状态。`ResearchView` 明确表示私人模拟器、离线研究或采样后的全信息能力；真人牌桌不能构造该能力，教练即使来自私人模拟器也使用公开投影。评分权重及 `sim_core` 终止检查顺序不变。
+- `Rooms`、`Arena`、`AnalysisService`、`Coaching`、`Evaluation` 接收显式依赖，可以脱离请求上下文调用。`arena/simulator.py`、`eval/benchmark.py` 不再依赖旧网页模块；服务不动态替换旧路由函数。旧 `/api` 与 `/api/v1` 调用同一套服务。
+- Jobs 的逻辑编排与实际 CPU/网络执行分开。CPU 按牌桌、交互、批处理优先级，同级按用户轮询；评测、回归、调参和题库生成在决策/求解边界交还工作进程。不可分片的纯计算提供 idle-only 排队和中断重排机制。模型 HTTP 用两席有序准入，每用户仍最多一个模型任务；排队不扣额度，发送前原子记账，内部重试共用一次额度。
+- 取消和提交在应用数据库写事务中竞争。提交先取得领域锁，再打开事务，动作/任务结果同事务保存，提交后才发布内存状态。取消先成功则不落子、不提交回答；提交先成功则取消返回 complete。账号停用取消在途任务，房主停用暂停牌桌。已经发出的调用保留账本，不伪称撤销费用。
+- 教练基于会话副本推理，回答校验并提交成功后才替换历史。消息必须携带 `message_id/session_revision`；相同消息返回同一任务，冲突或旧版本返回 409。会话 30 分钟过期，每用户最多 4 个，活跃任务不被清理；重启不恢复聊天。
+
+### 12.2 正式 API 与前端接入
+
+权威契约为 [OpenAPI](../contracts/openapi.json)，样例为 [examples](../contracts/examples.json)，算法参数目录为 [algorithms](../contracts/algorithms.json)，实际入口清单为 [routes](../contracts/routes.json)。由 `python tools/export_api_contract.py` 从运行路由和 Pydantic 模型生成；样例是 seed 47 的合成数据，不是生产数据或运行验收。
+
+`GET /api/v1/session` 返回身份及 CSRF token。登录/邀请/写请求统一带 `X-CSRFToken`；登录成功后使用新 token。普通用户不能访问 `/api/v1/admin` 和 `/api/v1/eval`。`GET /api/v1/catalog` 提供服务模型白名单、算法范围/默认值及能力；普通用户不能提交服务 URL、Key 环境变量或自定义地址。
+
+异步创建返回 202 和 task_id，轮询 `GET /api/v1/tasks/{tid}`。状态为 queued/running/complete/failed/cancelled/interrupted；`result.type` 区分 room_action、analysis、arena_analysis、coach_snapshot、coach_answer、evaluation。legacy 仅解释旧版本已保存的任务。`network_ms/compute_ms/queued_ms/commit_ms` 分列；模型费用未知仍为 null。`POST .../cancel` 返回最终状态，不能只凭 HTTP 200 把完成任务画成已取消。
+
+房间动作携带 `room_id/state_revision/command_id`，重复提交返回原回执。客户端收到房间或版本不匹配的响应应丢弃；409 后刷新状态并让用户核对，不能自动重放未知结果的出牌。重试轮询和心跳可退避，不能自动重试付费消息的新 ID。错误结构固定为 `error.code/message/request_id/fields`，UI 依据 code 而不是中文文本分支。
+
+前端重建仍由 Opus 负责：独立源码/构建产物，生产同域静态托管，桌面与手机等同验收。不得读取旧页面才能接入，不覆盖全局 fetch，不依赖 Jinja 注入或 HTML 改写，不复制规则、权限或收费计算。旧页面的 service-bridge 及 HTML 兼容改写仅供过渡，后端验收后才正式交接；新前端通过功能与用户视觉验收后再退役这些专用适配。
+
+### 12.3 配置、数据与诊断
+
+新牌桌冻结 execution_config；新分析读取保存的默认配置，运行中牌桌不跟随变动。调参保存的 blind 权重影响随后创建的 blind 配置及显式选择 blind 的内层，不能宣称它改变 fast 策略。任务记录规则/快照版本、实际参数及配置哈希；调用账本另外记录实际模型配置，不含 Key、完整提示词或凭证指纹。
+
+应用 schema 3 与牌局 snapshot_version 1、规则版本独立。迁移按顺序执行：完整性检查、逐条验证旧牌局、事务升级；未知未来版本或坏数据停止启动，不重建库。`RuntimeResources` 注入独立 history.sqlite、scenarios.json、cache.json，CLI 保留旧默认路径。测试可绑定多个资源集合而不切换全局环境变量。
+
+请求与任务诊断按 request/user/room/revision/task/call 关联，只记录允许的标量字段。服务运行时禁用原研究日志中的手牌/模型文本输出，研究工具仍可单独记录。任务大结果保留 24 小时，清理不删除状态、幂等回执、调用账本或研究历史。应用关闭依次停止牌桌调度、工作队列/进程、历史库连接。
+
+升级先使用 `tools/service_backup.py` 将数据库与密钥分别备份，并在独立目录实际恢复、迁移和解密验证。旧 schema 1 发布包不能直接读取 schema 3；代码回滚必须选数据库兼容的后端检查点。回到更早基线须在停止服务后恢复配套数据库备份，不能以直接切链接冒充无损回滚。
+
+### 12.4 Opus 接入材料与开发隔离
+
+后端交接门槛及固定提交见研究记录；材料就绪不等于已委派前端。Opus 只需读取本节、OpenAPI、examples 与 algorithms，无需阅读旧 HTML/JS。
+
+在独立开发数据目录运行 `.venv/Scripts/python.exe tools/prepare_frontend_dev.py --data instance/frontend-dev-v2`。目标已存在时拒绝覆盖；生成一个管理员、三个普通账号、独立加密/会话密钥，不导入生产数据、研究历史、个人 Key 或管理员邀请。账号密码仅在该目录 `private/development-accounts.json`，不可提交或放入前端包。本轮已生成该目录用于后续开发。
+
+开发副本沿 Project Hub 启动、打开、停止，端口仍为 8766；该副本的 `PROJECT_WEB.json` 将 `GUANDAN_SERVICE_DIR` 及历史/题库/缓存/日志路径指向独立开发目录，并同步 prepare 步骤的环境。切换前先停止原受管服务，同机不能同时占用 8766。当前主工作区仍使用原本机入口，未切换到开发库。开发依赖用 `pip install -r requirements-dev.txt`；生产只安装 deploy/requirements.lock。
+
+模拟模式直接消费合成 fixtures；真实模式先 `/api/v1/session`，再登录/兑换及目录查询。验收顺序为账号与过期会话、大厅/准备/开局、四视角动作和冲突、异步分析/取消、冻结教学/版本冲突、私人竞技场三个模式、设置/凭证/用量、管理员评测/配置。手机与桌面都实际操作；模拟回答明确标注，不能当作真实 LLM 验收。前端不得依据推测的对手牌或客户端计费结果驱动业务。

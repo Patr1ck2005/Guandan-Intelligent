@@ -9,18 +9,21 @@ Python-first Guandan card game engine + pluggable AI decision system + Flask web
 - **Vanilla JS** — frontend (no framework; ES6 modules in `static/lib/`)
 - **pytest** — test suite
 - **httpx** — HTTP client for LLM API calls
+- **Pydantic 2.13.5** — `/api/v1` contracts; see `docs/ARCHITECTURE.md` §12
 - **Playwright** (npm) — e2e UI verification scripts only
 
 ## Quick Commands
 
 ```bash
-pip install -r requirements.txt        # install deps
+pip install -r requirements-dev.txt    # runtime + all test deps
 start_web.bat                         # managed local server (http://localhost:8766)
 pytest                                  # run all tests
 pytest tests/test_llm_agent.py -v      # run LLM-specific tests
 ```
 
 ## Architecture
+
+Current public application: `guandan.service.web:create_app()`. New clients use `/api/v1` and `contracts/openapi.json`; legacy pages remain transitional. Shared domain transitions live in `transitions.py`/`match.py`, with explicit services, resources and bounded scheduling. `PlayerView` contains no full GameState; full-information research must explicitly use `ResearchView`. Database schema 3, snapshot version 1. See architecture §12 for the current contract.
 
 ```
 Game Engine (game.py)       — round/trick loop, ThreadPoolExecutor timeout

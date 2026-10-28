@@ -1,0 +1,939 @@
+[
+  {
+    "path": "/static/<path:filename>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "static",
+    "compatibility": false
+  },
+  {
+    "path": "/health",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "health",
+    "compatibility": false
+  },
+  {
+    "path": "/game",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "page",
+    "compatibility": false
+  },
+  {
+    "path": "/admin",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "page",
+    "compatibility": false
+  },
+  {
+    "path": "/settings",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "page",
+    "compatibility": false
+  },
+  {
+    "path": "/",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "page",
+    "compatibility": false
+  },
+  {
+    "path": "/login",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "page",
+    "compatibility": false
+  },
+  {
+    "path": "/api/session",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "me",
+    "compatibility": true
+  },
+  {
+    "path": "/api/login",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "sign_in",
+    "compatibility": true
+  },
+  {
+    "path": "/api/redeem",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "redeem",
+    "compatibility": true
+  },
+  {
+    "path": "/api/logout",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "sign_out",
+    "compatibility": true
+  },
+  {
+    "path": "/api/config",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "preferences",
+    "compatibility": true
+  },
+  {
+    "path": "/api/preferences",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "preferences",
+    "compatibility": true
+  },
+  {
+    "path": "/api/llm/profiles",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "profiles",
+    "compatibility": true
+  },
+  {
+    "path": "/api/credentials/<profile>",
+    "methods": [
+      "DELETE",
+      "PUT"
+    ],
+    "endpoint": "credential",
+    "compatibility": true
+  },
+  {
+    "path": "/api/credentials",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "credentials",
+    "compatibility": true
+  },
+  {
+    "path": "/api/usage",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "usage",
+    "compatibility": true
+  },
+  {
+    "path": "/api/tasks/<tid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "task",
+    "compatibility": true
+  },
+  {
+    "path": "/api/tasks/<tid>/cancel",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "cancel",
+    "compatibility": true
+  },
+  {
+    "path": "/api/admin/invites",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "new_invite",
+    "compatibility": true
+  },
+  {
+    "path": "/api/admin/users",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "users",
+    "compatibility": true
+  },
+  {
+    "path": "/api/admin/users/<uid>",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "user_update",
+    "compatibility": true
+  },
+  {
+    "path": "/api/admin/profiles",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "admin_profiles",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/models",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "arena_api.list_models",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/scenarios",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "arena_api.list_scenarios",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/scenarios/<scenario_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "arena_api.get_scenario",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/scenarios/<scenario_id>/perspectives",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "arena_api.get_perspectives",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/check_combo",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.check_combo",
+    "compatibility": true
+  },
+  {
+    "path": "/arena",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "arena_page",
+    "compatibility": false
+  },
+  {
+    "path": "/api/arena/sim/init",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.sim_init",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/sim/init_custom",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.sim_init_custom",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/sim/state",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.sim_state",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/sim/step",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.sim_step",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/sim/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.sim_analyze",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/analyze/scenario",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.analyze_scenario",
+    "compatibility": true
+  },
+  {
+    "path": "/api/arena/benchmark",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "arena_api.benchmark",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "tables",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms/join",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "join",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms/<rid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "table",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms/<rid>/presence",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "presence",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms/<rid>/commands",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "command",
+    "compatibility": true
+  },
+  {
+    "path": "/api/rooms/<rid>/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "table_analysis",
+    "compatibility": true
+  },
+  {
+    "path": "/api/coach/sessions",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "create_coach",
+    "compatibility": true
+  },
+  {
+    "path": "/api/coach/sessions/<sid>/messages",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "coach_message",
+    "compatibility": true
+  },
+  {
+    "path": "/api/coach/sessions/<sid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "coach_status",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/scenarios",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.list_scenarios",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/history",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.history",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/history/<int:run_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.history_detail",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/benchmark/summary",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.benchmark_charts",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/export/<int:run_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.export_run",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/regression/latest",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.regression_latest",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/regression/baseline",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.regression_save_baseline",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/tuner/best",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.tuner_best",
+    "compatibility": true
+  },
+  {
+    "path": "/eval",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_page",
+    "compatibility": false
+  },
+  {
+    "path": "/api/eval/scenarios/generate",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.generate_scenarios",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/benchmark",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.benchmark",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/match",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.match",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/round_robin",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.round_robin",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/regression",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.run_regression",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/tuner",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.tuner",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/jobs/<job_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "eval_api.job_status",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/jobs/<job_id>/cancel",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.cancel_job",
+    "compatibility": true
+  },
+  {
+    "path": "/api/eval/tuner/apply",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "eval_api.tuner_apply",
+    "compatibility": true
+  },
+  {
+    "path": "/api/v1/session",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.me",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/login",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.sign_in",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/redeem",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.redeem",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/logout",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.sign_out",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/preferences",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "v1.preferences",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/llm/profiles",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.profiles",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/credentials/<profile>",
+    "methods": [
+      "DELETE",
+      "PUT"
+    ],
+    "endpoint": "v1.credential",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/credentials",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.credentials",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/usage",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.usage",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/tasks/<tid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.task",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/tasks/<tid>/cancel",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.cancel",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/admin/invites",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.new_invite",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/admin/users",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.users",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/admin/users/<uid>",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.user_update",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/admin/profiles",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "v1.admin_profiles",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/models",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.arena_api.list_models",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/scenarios",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.arena_api.list_scenarios",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/scenarios/<scenario_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.arena_api.get_scenario",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/scenarios/<scenario_id>/perspectives",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.arena_api.get_perspectives",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/check_combo",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.check_combo",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/sim/init",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.sim_init",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/sim/init_custom",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.sim_init_custom",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/sim/state",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.sim_state",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/sim/step",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.sim_step",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/sim/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.sim_analyze",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/analyze/scenario",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.analyze_scenario",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/arena/benchmark",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.arena_api.benchmark",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "endpoint": "v1.tables",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms/join",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.join",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms/<rid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.table",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms/<rid>/presence",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.presence",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms/<rid>/commands",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.command",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/rooms/<rid>/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.table_analysis",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/coach/sessions",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.create_coach",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/coach/sessions/<sid>/messages",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.coach_message",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/coach/sessions/<sid>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.coach_status",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/scenarios",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.list_scenarios",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/history",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.history",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/history/<int:run_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.history_detail",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/benchmark/summary",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.benchmark_charts",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/export/<int:run_id>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.export_run",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/regression/latest",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.regression_latest",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/regression/baseline",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.regression_save_baseline",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/tuner/best",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.eval_api.tuner_best",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/scenarios/generate",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.generate_scenarios",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/benchmark",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.benchmark",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/match",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.match",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/round_robin",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.round_robin",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/regression",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.run_regression",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/tuner",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.tuner",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/eval/tuner/apply",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.eval_api.tuner_apply",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/openapi.json",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "api_contract",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/catalog",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "catalog",
+    "compatibility": false
+  }
+]

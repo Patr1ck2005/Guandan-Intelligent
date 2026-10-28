@@ -1,0 +1,649 @@
+{
+  "decider": {
+    "label": "决策器",
+    "description": "玩家直接使用的决策模型",
+    "models": {
+      "blind": {
+        "name": "Blind 盲评",
+        "description": "只看自己手牌，按AIParams权重打分",
+        "needs_full_info": false,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 8.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "control_preservation": {
+            "type": "float",
+            "default": 1.0,
+            "label": "control_preservation",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "sim_pass_prob": {
+            "type": "float",
+            "default": 0.15,
+            "label": "sim_pass_prob",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "partner_exit": {
+            "type": "float",
+            "default": 0.0,
+            "label": "协作出局(喂牌)",
+            "hint": "只用公开手牌数：不压即将出完的队友、领出时喂低牌。0=关闭(历史行为)。实测动机：双上率 1.4% vs 对手 30.4%",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "coop_veto": {
+            "type": "float",
+            "default": 0.0,
+            "label": "coop_veto",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "lead_len_penalty": {
+            "type": "float",
+            "default": 0.0,
+            "label": "lead_len_penalty",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "lead_space": {
+            "type": "float",
+            "default": 0,
+            "label": "lead_space",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "structure_guard": {
+            "type": "float",
+            "default": 0.0,
+            "label": "structure_guard",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "opening_small_lead": {
+            "type": "float",
+            "default": 0.0,
+            "label": "opening_small_lead",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "mc": {
+        "name": "MC 蒙特卡洛",
+        "description": "CRN公共随机数：所有候选用同一组确定性采样做配对胜率比较，支持两阶段评审",
+        "needs_full_info": false,
+        "is_mc": true,
+        "params": {
+          "num_samples": {
+            "type": "int",
+            "default": 8,
+            "label": "采样次数",
+            "hint": "8 = 面板验证配置 mc-fast-8；样本增多只收敛到 rollout 价值偏差，不提升",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "time_limit_ms": {
+            "type": "int",
+            "default": 10000,
+            "label": "时限(ms)",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "sampler": {
+            "type": "select",
+            "default": "random",
+            "label": "采样器",
+            "options": {
+              "random": "RandomSampler",
+              "constrained": "ConstrainedSampler"
+            }
+          },
+          "inner": {
+            "type": "ref",
+            "default": "fast",
+            "label": "内层模型",
+            "ref_category": "inner_model",
+            "hint": "fast = 面板 PASS 旗舰内层；informed 在响应决策上显著为害（27.2）"
+          },
+          "enumerator": {
+            "type": "ref",
+            "default": "top_n",
+            "label": "候选枚举",
+            "ref_category": "enumerator"
+          },
+          "crn_enabled": {
+            "type": "select",
+            "default": "True",
+            "label": "公共随机数CRN",
+            "options": {
+              "True": "开",
+              "False": "关"
+            }
+          },
+          "two_stage": {
+            "type": "select",
+            "default": "False",
+            "label": "两阶段评审",
+            "options": {
+              "True": "开",
+              "False": "关"
+            }
+          },
+          "refine_top_k": {
+            "type": "int",
+            "default": 8,
+            "label": "精评候选数",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "selector": {
+            "type": "select",
+            "default": "uniform",
+            "label": "候选分配",
+            "options": {
+              "uniform": "均匀(每候选等样本)",
+              "sequential_halving": "Sequential Halving(淘汰半区)"
+            },
+            "hint": "SH 在两个基准上都略优但不显著（残局 regret −0.11 [-0.32,+0.04]），保持可选"
+          },
+          "reward": {
+            "type": "select",
+            "default": "binary",
+            "label": "模拟收益",
+            "options": {
+              "binary": "本轮胜负(0/1)",
+              "graded": "升级数差(真实收益)"
+            },
+            "hint": "实测：graded 在残局200点与中局48点上逐点与 binary 完全相同（近乎排序等价），无实际差异"
+          },
+          "fusion_depth": {
+            "type": "int",
+            "default": 0,
+            "label": "公共信息rollout层数",
+            "hint": "实测中性偏负（中局 −0.003~−0.015），默认关闭",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "exact_below_cards": {
+            "type": "int",
+            "default": 0,
+            "label": "精确叶阈值(张)",
+            "hint": "已否定：残局 regret 虽降（0.645→0.345），外部面板 vs njupt 48 配对种子 delta −2.1pp ns（0/48 vs 1/48，margin/levels 均更差），默认关闭",
+            "minimum": 0,
+            "maximum": 108
+          },
+          "exact_time_limit_ms": {
+            "type": "int",
+            "default": 2000,
+            "label": "精确叶时限(ms)",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      },
+      "ismcts": {
+        "name": "IS-MCTS 树搜索",
+        "description": "UCB 候选评审：对候选逐个胜率模拟，按访问次数选优（1 层 UCB，支持 rollout 截断启发式叶）",
+        "needs_full_info": false,
+        "is_mc": true,
+        "params": {
+          "max_iterations": {
+            "type": "int",
+            "default": 500,
+            "label": "最大迭代",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "time_limit_ms": {
+            "type": "int",
+            "default": 10000,
+            "label": "时限(ms)",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "ucb_c": {
+            "type": "float",
+            "default": 1.4,
+            "label": "UCB探索常数",
+            "step": 0.1,
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "rollout_depth": {
+            "type": "int",
+            "default": 0,
+            "label": "Rollout截断(0=到底)",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "sampler": {
+            "type": "select",
+            "default": "random",
+            "label": "采样器",
+            "options": {
+              "random": "RandomSampler",
+              "constrained": "ConstrainedSampler"
+            }
+          },
+          "inner": {
+            "type": "ref",
+            "default": "informed",
+            "label": "内层模型",
+            "ref_category": "inner_model"
+          },
+          "enumerator": {
+            "type": "ref",
+            "default": "full",
+            "label": "候选枚举",
+            "ref_category": "enumerator"
+          }
+        }
+      },
+      "informed": {
+        "name": "Informed 控权评分",
+        "description": "利用已知四家手牌，统一公式 informed 视野",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 5.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "round": {
+        "name": "Round 轮次评分",
+        "description": "统一公式 blind 视野变体（保留对照）",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 8.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "control_preservation": {
+            "type": "float",
+            "default": 1.0,
+            "label": "control_preservation",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "exact": {
+        "name": "Exact 精确求解",
+        "description": "≤6牌minimax穷举，无权重纯搜索",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "max_depth": {
+            "type": "int",
+            "default": 20,
+            "label": "最大深度",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "max_cards": {
+            "type": "int",
+            "default": 6,
+            "label": "最大手牌数",
+            "minimum": 1,
+            "maximum": 27
+          },
+          "time_limit_ms": {
+            "type": "int",
+            "default": 1000,
+            "label": "计算预算 ms",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        }
+      }
+    }
+  },
+  "inner_model": {
+    "label": "内层模型",
+    "description": "MC模拟内部使用，需完全信息",
+    "models": {
+      "blind": {
+        "name": "Blind 盲评",
+        "description": "与外部Blind相同，模拟内每步评分",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 8.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "control_preservation": {
+            "type": "float",
+            "default": 1.0,
+            "label": "control_preservation",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "sim_pass_prob": {
+            "type": "float",
+            "default": 0.15,
+            "label": "sim_pass_prob",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "partner_exit": {
+            "type": "float",
+            "default": 0.0,
+            "label": "partner_exit",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "coop_veto": {
+            "type": "float",
+            "default": 0.0,
+            "label": "coop_veto",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "lead_len_penalty": {
+            "type": "float",
+            "default": 0.0,
+            "label": "lead_len_penalty",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "lead_space": {
+            "type": "float",
+            "default": 0,
+            "label": "lead_space",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "structure_guard": {
+            "type": "float",
+            "default": 0.0,
+            "label": "structure_guard",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "opening_small_lead": {
+            "type": "float",
+            "default": 0.0,
+            "label": "opening_small_lead",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "informed": {
+        "name": "Informed 控权评分",
+        "description": "利用已知四家手牌，统一公式 informed 视野",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 5.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "fast": {
+        "name": "Fast 极速 rollout",
+        "description": "最小可压/炸弹/过牌 + 最大非炸弹结构先出；比 informed 快一个量级以上",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "bomb_vs_opponent": {
+            "type": "select",
+            "default": "True",
+            "label": "对手领出时用炸弹",
+            "options": {
+              "True": "开",
+              "False": "关"
+            }
+          },
+          "beat_over_teammate": {
+            "type": "select",
+            "default": "min",
+            "label": "队友领出时",
+            "options": {
+              "min": "仍最小可压",
+              "pass_high": "高牌(≥K)改为过牌"
+            },
+            "hint": "实测响应价值更差（-0.125 vs min，bot 差距走阔至显著），默认 min"
+          }
+        }
+      },
+      "round": {
+        "name": "Round 轮次评分",
+        "description": "统一公式 blind 视野变体（保留对照）",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "tempo_weight": {
+            "type": "float",
+            "default": 8.0,
+            "label": "tempo_weight",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "bomb_discipline": {
+            "type": "float",
+            "default": 1.0,
+            "label": "bomb_discipline",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "team_support": {
+            "type": "float",
+            "default": 1.0,
+            "label": "team_support",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "control_preservation": {
+            "type": "float",
+            "default": 1.0,
+            "label": "control_preservation",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "pass_threshold": {
+            "type": "float",
+            "default": 0.0,
+            "label": "pass_threshold",
+            "minimum": -100000,
+            "maximum": 100000
+          }
+        }
+      },
+      "exact": {
+        "name": "Exact 精确求解",
+        "description": "≤6牌minimax穷举，无权重纯搜索",
+        "needs_full_info": true,
+        "is_mc": false,
+        "params": {
+          "max_depth": {
+            "type": "int",
+            "default": 20,
+            "label": "最大深度",
+            "minimum": 1,
+            "maximum": 60
+          },
+          "max_cards": {
+            "type": "int",
+            "default": 6,
+            "label": "最大手牌数",
+            "minimum": 1,
+            "maximum": 27
+          }
+        }
+      }
+    }
+  },
+  "enumerator": {
+    "label": "候选枚举",
+    "description": "MC候选生成策略",
+    "models": {
+      "full": {
+        "name": "全面枚举",
+        "description": "穷举所有同类型牌型+炸弹",
+        "needs_full_info": false,
+        "is_mc": false,
+        "params": {}
+      },
+      "memory": {
+        "name": "记忆感知枚举",
+        "description": "根据过牌历史调整候选顺序",
+        "needs_full_info": false,
+        "is_mc": false,
+        "params": {}
+      },
+      "top_n": {
+        "name": "预筛TopN",
+        "description": "预评分后取前N个候选",
+        "needs_full_info": false,
+        "is_mc": false,
+        "params": {
+          "top_n": {
+            "type": "int",
+            "default": 5,
+            "label": "保留数",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "pre_scorer": {
+            "type": "select",
+            "default": "blind",
+            "label": "预评分器",
+            "options": {
+              "blind": "Blind"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.0.3
+# Archived value-network tests; not a production dependency.
+numpy==2.4.6

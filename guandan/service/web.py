@@ -125,7 +125,8 @@ def create_app(config=None):
             value=response.get_json(silent=True) or {}
             if not isinstance(value.get('error'),dict):
                 code={400:'invalid_request',401:'unauthenticated',403:'forbidden',404:'not_found',
-                      409:'state_conflict',429:'rate_limited',503:'capacity_unavailable'}.get(response.status_code,'internal_error')
+                      405:'method_not_allowed',409:'state_conflict',413:'request_too_large',415:'unsupported_media_type',
+                      429:'rate_limited',503:'capacity_unavailable'}.get(response.status_code,'internal_error')
                 message=value.get('error') if isinstance(value.get('error'),str) else '请求未能完成'
                 response.set_data(json.dumps({'error':{'code':code,'message':message,
                     'request_id':g.request_id,'fields':[]}},ensure_ascii=False))
@@ -294,4 +295,6 @@ def create_app(config=None):
     install_rooms(app)
     from .eval_service import install as install_eval
     install_eval(app)
+    from .api_v1 import install as install_v1
+    install_v1(app)
     return app

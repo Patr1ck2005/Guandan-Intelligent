@@ -45,3 +45,4 @@ data/
 
 # Shared Project Hub launch contract
 !/PROJECT_WEB.json
+!/contracts/*.json

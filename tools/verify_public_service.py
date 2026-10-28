@@ -127,6 +127,7 @@ def capacity(args,clients,receipt):
     rooms=[new_table(c,'mc' if n==0 else 'blind') for n,c in enumerate(clients[:5])]
     receipt.update(room_ids=rooms,online_accounts=len(clients),target_seconds=args.seconds,samples=[],errors=[])
     started=time.monotonic();last_teach=0;completed_rounds=[0]*5;coaches=[];teaching_results={}
+    evaluations=[];active_eval=None
     def tick(pair):
         n,c=pair
         if n>=5:return c.call('/api/usage')
@@ -142,6 +143,19 @@ def capacity(args,clients,receipt):
         while time.monotonic()-started<args.seconds:
             outcomes=list(pool.map(tick,enumerate(clients)))
             elapsed=time.monotonic()-started
+            if args.background_eval:
+                admin=clients[0]
+                if active_eval:
+                    status=admin.call('/api/tasks/'+active_eval)
+                    if status['status'] in ('complete','failed','cancelled','interrupted'):
+                        evaluations[-1].update(status=status['status'],error=status.get('error'))
+                        assert status['status']=='complete',evaluations[-1]
+                        active_eval=None
+                if active_eval is None:
+                    active_eval=admin.call('/api/eval/match',dict(a={'id':'blind'},b={'id':'blind'},
+                        n_games=20,max_workers=1,seed=8000+len(evaluations)))['job_id']
+                    evaluations.append(dict(task_id=active_eval,status='running',started_elapsed=elapsed))
+                receipt['background_evaluations']=evaluations
             if elapsed-last_teach>120:
                 last_teach=elapsed
                 for n in range(5):
@@ -166,12 +180,16 @@ def capacity(args,clients,receipt):
             save(args.output,receipt);time.sleep(5)
     receipt['last_sample_elapsed_seconds']=receipt['elapsed_seconds']
     receipt['elapsed_seconds']=time.monotonic()-started
+    if active_eval:
+        clients[0].call('/api/tasks/'+active_eval+'/cancel',{})
+        evaluations[-1]['status']=clients[0].call('/api/tasks/'+active_eval)['status']
     for n,rid in enumerate(rooms):clients[n].command(rid,'close')
     assert not receipt['errors'];assert receipt['server_p95_ms']<500,receipt['server_p95_ms']
     receipt['status']='passed'
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('mode',choices=['live','capacity'])
+    p.add_argument('--background-eval',action='store_true',help='Keep a yielding administrative match job active during capacity')
     p.add_argument('--base',default='https://guandan.my1ab.fyi');p.add_argument('--users',required=True);p.add_argument('--invite');p.add_argument('--output',required=True);p.add_argument('--seconds',type=int,default=1800);p.add_argument('--paid',action='store_true')
     args=p.parse_args()
     if args.mode=='live' and not args.paid:raise SystemExit('--paid required')
