@@ -55,9 +55,17 @@ LLM Module (guandan/ai/llm/)  — end-to-end LLM-driven decisions
   context.py / coach.py → coach_api.py — frozen PlayerView teaching sessions
 
 Web UI (guandan/ui/web/)
-  app.py (Flask routes) + arena_api.py + eval_api.py (Flask blueprints)
+  templates/ + static/ shared with the public service
+  app.py / arena_api.py / eval_api.py retained as legacy adapters and test contracts
   templates/ (Jinja2 HTML), static/ (vanilla JS + CSS)
   static/lib/ (api.js — game-page client only), eval.js/eval.css (Eval Lab)
+
+Public service (guandan/service/)
+  web:create_app          — current authenticated application factory
+  accounts / vault       — invitations, roles, encrypted personal credentials
+  storage / billing      — independent SQLite state and atomic call quotas
+  match / rooms / jobs   — arbitrary human seats, durable commands, bounded workers
+  room_api / arena_service / eval_service — owned asynchronous resources
 ```
 
 ## Key Conventions
@@ -67,9 +75,9 @@ Web UI (guandan/ui/web/)
 - **Agent interface**: `BaseAgent.choose_play(view: PlayerView) -> List[Card]`. Return `[]` to pass.
 - **PlayerView**: filters opponent hands to sizes only — agents never see opponent cards. Samplers derive the opponent set from `view.player_id`; never hardcode seat numbers.
 - **Registry pattern**: Add a model to `registry.py` SchemaBuilder → the config panel auto-discovers it. Note: arena.js `MODEL_INFO` and eval.js `MODEL_PARAMS` carry hardcoded UI metadata — new deciders/inner models need entries there too (descriptions/params only, no wiring).
-- **Config**: `config.json` at project root. Schema-driven; defaults auto-generated from model params.
+- **Config**: legacy research `config.json` is retained. Public preferences, trusted service profiles and encrypted credentials live in the separate application database; never write research configuration from public routes.
 - **Logging**: `from guandan.logging import ai_log` — categories: game, ai, web, system. Ring buffer (10k entries) + file + console.
-- **Deployment**: single-process only (Flask dev server / one Gunicorn worker). Session games, eval jobs, and config locks are in-process objects.
+- **Deployment**: one Gunicorn worker with HTTP threads and one bounded CPU process; public production never uses Flask's development server. Rooms persist after every accepted command, but scheduling and coaching are process-local. See docs/ARCHITECTURE.md §11.
 
 ## AI Agent Types
 
@@ -111,6 +119,12 @@ Game and Arena offer frozen-snapshot coaching; it never applies moves. See docs/
 Tests use `Card.from_id(n)` to construct hands. Mock external services (HTTP) in LLM tests.
 
 ## API Endpoints Summary
+
+The tables below document legacy compatibility routes. Current public entrypoints are
+`/api/session`, `/api/rooms`, `/api/rooms/<id>/commands`, `/api/tasks/<id>`,
+`/api/preferences`, `/api/credentials/<profile>`, `/api/usage`, and owned coach sessions.
+Arena/Eval routes are adapted by `guandan/service/`; Eval and administration require
+an administrator. Never expose legacy full-hand debug routes on the public app.
 
 ### Game (`app.py`)
 | Endpoint | Method | Purpose |

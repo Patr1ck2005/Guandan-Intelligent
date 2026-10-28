@@ -1,5 +1,7 @@
 # 掼蛋主界面 · 网页入口
 
+邀请制公网入口：[guandan.my1ab.fyi](https://guandan.my1ab.fyi)。应用运行于成都，专用 Cloudflare Tunnel 提供 HTTPS。当前功能验收及未通过项见下方研究记录；网页可访问不代表全部发布门槛已通过。
+
 双击根目录 `start_web.bat`，或在“项目总览”点击“打开网页”。服务就绪后打开 http://127.0.0.1:8766/。
 
 - 停止：`stop_web.bat`；重启并加载后端/构建改动：`start_web.bat restart`。
@@ -22,3 +24,5 @@ LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。�
 游戏、竞技场和仅管理员可用的 Eval Lab 共用服务模型白名单。游戏/竞技场右下角「分析此局面 · 教练」冻结本人视角，后台任务返回后可追问；出牌、过牌、还贡或换局后显示旧快照提示，不会自动落子。个人设置展示调用用量，未知费用保持未知。
 
 当前验收与公网部署状态见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)，服务合同见 [ARCHITECTURE §11](docs/ARCHITECTURE.md#11-public-service-v1)。历史 LLM 回执不能代替当前版本验收。
+
+公网管理员初始化：在服务器 `/opt/guandan/current` 运行 `runuser -u guandan -- /opt/guandan/venv/bin/python -m guandan.service.manage invite --data /var/lib/guandan --role admin`。一次性邀请写入 `/var/lib/guandan/private/latest-invite.txt`，7 天有效，在 `/login` 填入并自行设置账号密码；不要把邀请或私有文件放进 Git。当前操作员交付副本在本机 `instance/service/private/public-owner-invite.txt`。

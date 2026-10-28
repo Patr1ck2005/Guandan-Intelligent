@@ -89,25 +89,34 @@ async function main(){const browser=await chromium.launch();
     await page.evaluate(()=>sendCommand('close'));
     }
     // Existing Arena tabs: initialize a personal simulator and perform queued analysis.
+    const freezeArena=async()=>{
+      await page.locator('#coach-open').click();await page.locator('#coach-profile').filter({hasText:'B.AI'}).or(page.locator('#coach-profile').filter({hasText:'bai'})).waitFor();
+      await page.locator('#coach-freeze').click();await page.locator('#coach-status').filter({hasText:'已冻结'}).waitFor({timeout:30000});
+      assert.ok((await page.locator('#coach-facts').textContent()).includes('引擎事实'));
+      await page.locator('#coach-close').click();
+    };
     await page.goto(base+'/arena');await page.getByRole('button',{name:'确定推演',exact:true}).click();
     await page.waitForFunction(()=>typeof P!=='undefined'&&P.simId);
     await page.locator('#btn-ap').click();await page.waitForFunction(()=>document.querySelector('#pres .mres .mc'),{},{timeout:60000});
+    await freezeArena();
     await page.screenshot({path:path.join(out,'arena-perfect.png'),fullPage:true});
     result.checks.push('arena perfect-information tab initialized and queued analysis displayed');
     await page.getByRole('button',{name:'自定义',exact:true}).click();await page.getByRole('button',{name:'随机每人27张',exact:true}).click();
     await page.locator('#btn-ac').click();await page.waitForFunction(()=>C.sim_mode);
     await page.locator('#btn-ac').click();await page.waitForFunction(()=>!C.running&&C.res.length===C.profs.length,{},{timeout:60000});
     assert.equal(await page.evaluate(()=>C.res.filter(r=>r.error).length),0);
+    await freezeArena();
     await page.screenshot({path:path.join(out,'arena-custom.png'),fullPage:true});
     await page.getByRole('button',{name:'真实牌桌',exact:true}).click();
     await page.locator('#btn-at').click();await page.waitForFunction(()=>document.querySelector('#tres .mres .mc'),{},{timeout:60000});
+    await freezeArena();
     await page.screenshot({path:path.join(out,'arena-table.png'),fullPage:true});
     await page.goto(base+'/eval');await page.waitForFunction(()=>document.querySelector('#model-picker .mrow'));
     await page.locator('#param-panel input[type=number]').fill('1');await page.locator('#param-panel input[type=number]').dispatchEvent('change');
     await page.getByRole('button',{name:'运行基准',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#eval-result table')&&!E.jobId,{},{timeout:60000});
     await page.screenshot({path:path.join(out,'eval.png'),fullPage:true});
     await page.goto(base+'/admin');await page.locator('#account-select option').first().waitFor({state:'attached'});
-    result.checks.push('all three Arena tabs produced analysis; Eval Lab benchmark completed; admin pages usable');
+    result.checks.push('all three Arena tabs produced analysis and froze a coaching snapshot; Eval Lab benchmark completed; admin pages usable');
     assert.deepEqual(result.errors,[]);result.status='passed';
   }catch(e){result.status='failed';result.error=e.stack;for(let i=0;i<pages.length;i++)await pages[i].screenshot({path:path.join(out,`failure-${i}.png`),fullPage:true}).catch(()=>{});throw e;}
   finally{fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(result,null,2));await browser.close();}

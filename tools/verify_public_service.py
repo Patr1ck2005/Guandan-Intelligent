@@ -34,8 +34,14 @@ class Client:
     def login(self,person):
         return self.call('/api/redeem' if person.get('token') else '/api/login',person)['user']
     def command(self,rid,action,**extra):
-        state=self.call('/api/rooms/'+rid)
-        return self.call('/api/rooms/'+rid+'/commands',dict(action=action,state_revision=state['state_revision'],command_id=uuid.uuid4().hex,**extra))
+        # Absolute toggles/closure are safe to rebase; card moves must never be replayed.
+        for attempt in range(8):
+            state=self.call('/api/rooms/'+rid)
+            try:
+                return self.call('/api/rooms/'+rid+'/commands',dict(action=action,state_revision=state['state_revision'],command_id=uuid.uuid4().hex,**extra))
+            except RuntimeError as exc:
+                if not str(exc).startswith('409 ') or action not in ('auto','close','ready') or attempt==7:raise
+                time.sleep(.15)
     def task(self,tid,timeout=90):
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline:
@@ -113,7 +119,7 @@ def capacity(args,clients,receipt):
                 if state['owner']==state['viewer_id']:c.command(room['room_id'],'close')
     rooms=[new_table(c,'mc' if n==0 else 'blind') for n,c in enumerate(clients[:5])]
     receipt.update(room_ids=rooms,online_accounts=len(clients),target_seconds=args.seconds,samples=[],errors=[])
-    started=time.monotonic();last_teach=0;completed_rounds=[0]*5;coaches=[]
+    started=time.monotonic();last_teach=0;completed_rounds=[0]*5;coaches=[];teaching_results={}
     def tick(pair):
         n,c=pair
         if n>=5:return c.call('/api/usage')
@@ -135,8 +141,18 @@ def capacity(args,clients,receipt):
                     if outcomes[n]['game']['hand']:
                         try:
                             chosen=dict(profile='bai',model='deepseek-v4.1-flash',funding='site',speed='standard')
-                            coaches.append(clients[n].call('/api/coach/sessions',dict(room_id=rooms[n],selection=chosen))['task_id'])
+                            coaches.append((n,clients[n].call('/api/coach/sessions',dict(room_id=rooms[n],selection=chosen))['task_id']))
                         except OverflowError:pass
+                        except RuntimeError as exc:
+                            # A hand can finish between the state read and snapshot request.
+                            if not str(exc).startswith('400 '):raise
+                            receipt.setdefault('teaching_skips',[]).append(str(exc))
+            for owner,tid in coaches:
+                if tid not in teaching_results:
+                    task=clients[owner].call('/api/tasks/'+tid)
+                    if task['status'] in ('complete','failed','cancelled','interrupted'):
+                        teaching_results[tid]=dict(status=task['status'],error=task.get('error'))
+            receipt['teaching_results']=teaching_results
             receipt['samples'].append(dict(elapsed=round(elapsed,1),room_ids=rooms.copy(),revisions=[o['state_revision'] for o in outcomes[:5]],rounds=completed_rounds.copy()))
             times=sorted(t for c in clients for t in c.times)
             receipt.update(elapsed_seconds=elapsed,server_p95_ms=times[int(.95*(len(times)-1))],requests=len(times),errors=[e for c in clients for e in c.errors],teaching_tasks=len(coaches))

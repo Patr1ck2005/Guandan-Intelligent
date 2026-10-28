@@ -35,10 +35,10 @@ flowchart LR
 
 ```bash
 python -m pip install -r requirements.txt
-python -m guandan.ui.web.app
+start_web.bat
 ```
 
-打开 `http://127.0.0.1:8765`。普通本地智能体不需要模型服务；可选 DeepSeek 智能体从环境变量 `DEEPSEEK_API_KEY` 读取密钥，仅在选用时配置。密钥和本机 `config.json` 不应进入 Git。
+打开 `http://127.0.0.1:8766`，按 [网页入口](WEB_ENTRY.md) 兑换本机初始化邀请。普通算法不需要模型服务；大模型在个人设置明确选择站点额度或个人 Key。密钥、应用数据库和本机 `config.json` 不应进入 Git。
 
 ```bash
 python -m pytest
@@ -58,13 +58,13 @@ python -m pytest
 
 项目是持续开发中的实验决策系统。具体规则变体和简化应对照所选赛事规则核验，旧说明中的“完整官方规则”不是认证；本机修正可能领先于公开快照。蒙特卡洛估计和 Elo 依赖种子、对手及预算，不表示已达到人类或竞技顶级水平。
 
-Flask 按单进程运行：对局、评估任务和锁保存在进程内。本机配置和评估历史归属于部署环境。LLM 模式可能产生服务商费用，不可用时可能回退启发式智能体，需核对配置与日志。
+邀请制服务提供独立练习、真人同桌和 AI 补位。Flask/Gunicorn 使用一个应用 worker，算法由有界工作进程计算；牌局持久化，重启暂停并保留座位，未完成付费请求不会自动重发。LLM 不可用时记录合法回退，不视为模型成功。
 
-本机若已有统一服务控制器，按其登记方式启停；公开用法以上述 Python 模块入口为准。
+本机通过 Project Hub 启停；公网入口与验收边界见 [WEB_ENTRY](WEB_ENTRY.md) 和 [研究记录](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)。旧 Python 模块入口只保留为兼容接口，不部署到公网。
 
 ## 来源与许可
 
 原有历史与详细旧用法见 [文档历史](docs/README-history.md)。公开基线未声明仓库整体的开源许可证。`third_party/danlm_bots` 自带的来源和许可单独适用，不能据此推定整个仓库的许可。
 
 
-本机统一入口：`start_web.bat` / `stop_web.bat`，http://127.0.0.1:8766/（[使用说明](WEB_ENTRY.md)）。上方 Python 命令用于独立安装。本机 LLM 默认预设为 B.AI `deepseek-v4.1-flash`，游戏、竞技场和评测共用配置；游戏与竞技场提供固定局面的教练解释和追问。密钥只在服务端解析。当前架构与验收证据：[ARCHITECTURE](docs/ARCHITECTURE.md)、[RESEARCH_NOTES](docs/RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。
+默认 LLM 预设为 B.AI `deepseek-v4.1-flash`；游戏、竞技场和评测共用服务白名单及个人选择。游戏与竞技场提供固定局面的教练解释和追问。架构合同：[ARCHITECTURE](docs/ARCHITECTURE.md)。
