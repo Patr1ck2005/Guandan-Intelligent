@@ -61,10 +61,10 @@ let E = {
   models: [{ id: 'blind', label: 'Blind', params: modelDefaults('blind') },
            { id: 'mc', label: 'MC', params: modelDefaults('mc') }],
   matchA: 0, matchB: 1,
-  nGames: 3, seed: 0, timeoutMs: 20000, maxWorkers: 1,
+  nGames: 3, seed: 0, timeoutMs: 75000, maxWorkers: 1,
   maxScenarios: 0,
   genN: 50, genMaxCards: 4, genSeed: 0, genTimeLimit: 5000,
-  tunerCands: 12, tunerGames: 8, tunerSeconds: 600, tunerWorkers: 2, tunerSeed: 7000,
+  tunerCands: 12, tunerGames: 8, tunerSeconds: 600, tunerWorkers: window.GUANDAN_PUBLIC_SERVICE ? 1 : 2, tunerSeed: 7000,
   jobTimer: null,
   jobStart: null,
   jobId: null,     // currently running job (for stop)

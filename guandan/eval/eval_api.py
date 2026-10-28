@@ -120,14 +120,8 @@ class JobCancelled(JobInterrupted):
 
 def _new_job(kind: str = "generic") -> str:
     with _JOBS_LOCK:
-        # Single-active-job policy: CPU-bound games share the GIL, so piling
-        # up concurrent jobs starves every one of them (the "stuck" symptom).
-        # Starting a new job cancels all still-running ones.
-        for jid, j in _jobs.items():
-            if j["status"] in ("running", "cancelling"):
-                j["cancel"] = True
-                j["status"] = "cancelling"
-                j["message"] = "被新任务取代，正在停止…"
+        # Cancellation is always explicit; a new job never cancels another.
+        # The authenticated service supplies its bounded scheduler separately.
         _cleanup_jobs()
         jid = uuid.uuid4().hex
         _jobs[jid] = {"status": "running", "progress": 0.0, "message": "",
@@ -755,7 +749,7 @@ def tuner_apply():
 # ------------------------------------------------------------------
 
 def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
-                           progress_cb=None, live_cb=None) -> dict:
+                           progress_cb=None, live_cb=None, agent_factory=None) -> dict:
     """Run models across scenarios. ``progress_cb(done, total, message)`` is
     called after each (scenario, model) is evaluated; ``live_cb(detail)``
     carries the partial leaderboard + current cell for the live dashboard."""
@@ -769,7 +763,7 @@ def run_scenario_benchmark(scenarios, model_profiles, perspective: int = 0,
         for mi, entry in enumerate(model_profiles):
             mid = entry.get("id", entry) if isinstance(entry, dict) else entry
             label = entry.get("label") if isinstance(entry, dict) else None
-            agent, name = _make_arena_agent(entry if isinstance(entry, dict) else {"id": mid})
+            agent, name = (agent_factory or _make_arena_agent)(entry if isinstance(entry, dict) else {"id": mid})
             name = label or name or mid
             if mid == "llm":
                 from ..ai.llm.identity import profile_identity

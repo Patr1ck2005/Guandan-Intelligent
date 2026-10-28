@@ -142,9 +142,8 @@ class LLMAgent(BaseAgent):
             trick_num=view.trick_number,
             candidates=candidates,
             can_pass=can_pass,
+            public_state=public_snapshot(view),
         )
-
-        user_msg += "\nPublic player-view snapshot (hidden hands unknown):\n" + json.dumps(public_snapshot(view), ensure_ascii=False, sort_keys=True)
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},

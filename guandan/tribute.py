@@ -201,7 +201,8 @@ def plan_tribute(positions: List[int], team_levels: List[int],
 def execute_tribute(hands: Hands, plan: TributePlan, level: int,
                     defer_return_for: Optional[int] = None,
                     chooser: Optional[Callable[[int, Tuple[Card, ...], Card],
-                                               Optional[Card]]] = None
+                                               Optional[Card]]] = None,
+                    defer_return_seats=None
                     ) -> Tuple[Hands, TributePlan]:
     """Perform the tribute exchange on the dealt hands. Deterministic.
 
@@ -243,7 +244,7 @@ def execute_tribute(hands: Hands, plan: TributePlan, level: int,
     for ex in plan.exchanges:
         if ex.paid_card is None:
             continue
-        if defer_return_for is not None and ex.receiver == defer_return_for:
+        if ex.receiver == defer_return_for or ex.receiver in (defer_return_seats or ()):
             continue  # human will pick the return card in the UI
         legal = return_candidates(hands_list[ex.receiver], level)
         ret = None

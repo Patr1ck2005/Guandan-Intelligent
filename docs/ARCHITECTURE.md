@@ -153,6 +153,8 @@ score = W.tempo  × 轮次节省
 
 ## 10. LLM 公共层与固定局面教学（2026-10-24）
 
+本节记录本地版接口；2026-10-28 的邀请制入口及资源归属以 §11 为准，旧入口仅供兼容测试。
+
 `ai/llm/config.py → transport.py → agent.py / coach.py` 共用现有 httpx 的 Chat Completions 协议。`client.DeepSeekAPIClient` 保留为兼容导入。游戏沿用 `choose_play(PlayerView)`，竞技场与评测沿用 `AnalyzeResult`。新界面通过 `/api/llm/profiles` 和 registry 读取同一份服务、模型和参数 schema，不维护三份 LLM 参数表。
 
 - 新配置默认 B.AI：`https://api.b.ai/v1`、`deepseek-v4.1-flash`、`high`、8192 输出 token。DeepSeek 官方和自定义基础地址也可配置。缺少 provider 的旧配置仍解释为 DeepSeek；自定义地址原样作为 API 前缀，客户端追加 `/chat/completions`。
@@ -167,3 +169,18 @@ score = W.tempo  × 轮次节省
 快照在游戏/模拟器锁内复制，算法分析和 HTTP 在锁外执行。追问只使用创建时的快照及本会话历史；局面变化返回 stale 提示。会话绑定浏览器 cookie，30 分钟过期，最多 128 个并存、每会话最多 20 轮；服务重启后消失，不写长期聊天记录。部署仍为单进程。
 
 运行与验收见 [WEB_ENTRY](../WEB_ENTRY.md) 和 [RESEARCH_NOTES](RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。
+
+## 11. Public service v1
+
+`guandan.service.web:create_app()` 是当前应用入口，保留 Flask、SQLite、vanilla JS 和轮询。`match.py` 复用引擎/规则/结算/进贡，支持任意人类座位；`rooms.py` 管理归属、座位、连接状态和版本；`jobs.py` 统一计算资源。旧 `ui.web.app` 不向公网注册，尤其不提供全手牌调试接口。
+
+- Flask-Login 会话以账号版本撤销；Flask-WTF 校验所有写请求。邀请一次兑换，管理员/普通用户分权，在线上限 20，活动桌上限 5。Eval Lab、调参和服务白名单仅管理员；个人配置、模拟器、任务和教练按账号隔离。
+- 应用库 schema 1 保存用户、邀请、配置、凭证密文、牌桌 JSON、动作幂等账本、任务和调用。牌桌变更与命令结果同事务持久化，完成后才替换内存。状态 GET 只读；调度器锁内复制 PlayerView，锁外计算，再验证 `room_id/state_revision/task_id`。客户端动作携带预期版本和唯一 command_id；相同命令返回原回执，旧响应被浏览器拒绝。
+- 一个 spawn 工作进程计算算法，两条 LLM 工作线程，每用户最多一条 LLM 任务，最多 4 个在途任务、总队列 32。CPU 任务超时先终止进程再重建；取消不提交动作。重启把在途任务/调用记为 interrupted，活动桌暂停，不重复付费。
+- 服务目录独立于原研究库和 config.json。个人 Key 以 Fernet 加密，密文包含用户与服务归属；主密钥与会话密钥在私有文件，不进入发布包/普通配置/数据库。`tools/service_backup.py` 分别备份数据库与密钥，并在独立目录恢复验证；轮换先保留新旧密钥行，执行 `python -m guandan.service.manage rotate-database`，验证恢复后再退役旧密钥。
+- 服务引用由管理员定义 HTTPS 地址、模型白名单和站点环境变量映射；普通用户只提交 profile/model/funding/speed。调用在首次发送前原子记账，Asia/Singapore 日配额 20/用户、200/站点。失败/超时计入，重试共用逻辑额度，缓存和强制过牌不计；缓存按用户、来源、凭证版本及完整请求隔离，最多 512 条。费用未知。
+- `POST /api/rooms`、`/api/rooms/join`、`/api/rooms/<id>/commands`、`/presence` 管理牌桌。空位补 AI，真人 120 秒超时或离线 30 秒后托管；全部离线暂停，回来恢复。玩家收到本人手牌、公开行动/进贡及其他人数，不收到其他手牌或私有模型解释。
+- `POST /api/rooms/<id>/analyze`、竞技场分析、教练创建/消息返回 task_id；`GET /api/tasks/<id>` 和所属任务 cancel 统一处理。教练 source 为 room/arena，快照绑定用户自己的 PlayerView，内存保留 30 分钟、每用户最多 4 个、每会话 20 轮。局面版本变化即标 stale，教学不会落子。
+- 生产仅 Gunicorn 单 worker、多线程 HTTP，loopback 8766 后接独立 Cloudflare Tunnel；不支持多 worker 的分裂内存状态。systemd 限制应用 384 MiB/100% CPU、Tunnel 96 MiB/25% CPU。依赖锁位于 `deploy/requirements.lock`。本机仍由 Project Hub 管理。
+
+部署程序为 `deploy/install.sh` 与 `tools/cloudflare_guandan.ps1`。后者只拥有 guandan 子域和专用 tunnel，遇占用拒绝覆盖；prepare 不发布 DNS，publish 才建立已核对的记录。发布前使用 Git archive 确定提交，不含 `.env`、instance、数据库或个人 Key。当前实测与尚未通过门槛只在 RESEARCH_NOTES 维护。

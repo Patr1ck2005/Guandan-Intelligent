@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}"><title>掼蛋 · 同桌练习</title>
+<link rel="stylesheet" href="/static/service.css"><script defer src="/static/service.js"></script></head>
+<body data-page="{{ page }}"><header><a class="brand" href="/">掼蛋 <span>同桌练习</span></a>
+{% if user %}<nav><a href="/">牌桌大厅</a><a href="/arena">竞技场</a><a href="/settings">个人设置</a>
+{% if user.role == 'admin' %}<a href="/eval">Eval Lab</a><a href="/admin">管理</a>{% endif %}
+<span id="username">{{ user.name }}</span><button id="logout" class="quiet">退出</button></nav>{% endif %}</header>
+<main><div id="notice" role="status" aria-live="polite"></div>
+{% if page == '/login' %}
+<section class="welcome"><p class="eyebrow">邀请制 · 教学牌桌</p><h1>一起把这一手打明白。</h1><p>与朋友同桌，空位交给 AI。也可以独自练习，在固定局面里追问出牌的理由。</p></section>
+<section class="panel narrow"><h2>登录 / 兑换邀请</h2><form id="login-form">
+<label>用户名<input name="name" autocomplete="username" minlength="2" maxlength="32" required></label>
+<label>密码<input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="200" required></label>
+<label>邀请码 <span class="muted">首次使用时填写</span><input name="token" autocomplete="off" maxlength="100"></label>
+<button type="submit">进入牌桌大厅</button></form></section>
+{% elif page == '/settings' %}
+<h1>个人设置</h1><div class="columns"><section class="panel"><h2>模型与付费来源</h2>
+<p>出牌、竞技场和教学共用此选择。失败时不会自动切换到另一付费来源。</p>
+<form id="preferences-form"><div class="model-fields"></div><button>保存选择</button></form></section>
+<section class="panel"><h2>个人 API Key</h2><p>仅在服务端加密保存。更换后旧缓存不会沿用；页面不能读回密钥。</p>
+<form id="key-form"><label>服务<select name="profile" id="key-profile"></select></label>
+<label>API Key<input name="api_key" type="password" autocomplete="off" required maxlength="4096"></label>
+<button>保存 / 替换</button><button type="button" id="revoke-key" class="quiet">撤销此服务的 Key</button></form>
+<p id="key-status"></p></section></div><section class="panel"><h2>今日调用</h2><div id="usage"></div></section>
+{% elif page == '/admin' %}
+<h1>站点管理</h1><div class="columns"><section class="panel"><h2>邀请与账号</h2>
+<button id="invite">创建普通用户邀请</button><p id="invite-result" class="wrap"></p><div id="users"></div>
+<form id="account-form"><label>账号<select name="uid" id="account-select"></select></label>
+<label>新密码<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password"></label>
+<button name="action" value="reset">重置密码</button><button name="action" value="disable" class="quiet">停用</button><button name="action" value="enable" class="quiet">启用</button></form></section>
+<section class="panel"><h2>服务白名单</h2><p>端点与环境变量映射仅管理员可改。此处不填写 Key。</p>
+<form id="profiles-form"><textarea name="profiles" id="profiles-json" rows="18" spellcheck="false"></textarea><button>校验并保存</button></form></section></div>
+{% elif page == '/game' %}
+<div id="table-app"></div>
+{% else %}
+<section class="welcome"><p class="eyebrow">教与练，都在同一张桌上</p><h1>开一桌，慢慢打。</h1><p>邀请朋友选座准备，空位由 AI 补齐。练习桌只需你一个人。</p></section>
+<div class="columns"><section class="panel"><h2>创建牌桌</h2><form id="create-room-form">
+<label>桌名<input name="name" maxlength="40" value="一起练习" required></label>
+<label>类型<select name="mode"><option value="friends">真人同桌</option><option value="practice">独立练习</option></select></label>
+<label>空位 AI<select name="ai"><option value="mc">MC-fast</option><option value="llm">P1 大模型，其余 MC-fast</option><option value="blind">启发式</option></select></label>
+<div class="model-fields"></div><p class="muted">使用大模型补位时，由房主在开局前确认所选付费来源。</p><button>创建牌桌</button></form></section>
+<section class="panel"><h2>加入朋友的牌桌</h2><form id="join-room-form"><label>房间邀请码<input name="token" required maxlength="120" autocomplete="off"></label>
+<button>加入</button></form><h2>我的牌桌</h2><div id="room-list"></div></section></div>
+{% endif %}
+</main><footer>引擎事实 · 算法估计 · 模型解释，分别呈现。未知胜率和费用保持未知。</footer></body></html>

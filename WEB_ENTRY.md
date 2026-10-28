@@ -11,10 +11,14 @@
 - 本机共享控制器：`D:\Dev\Projects\Personal\project-hub`。这些薄脚本依赖此安装位置；在另一台电脑使用前需重新登记和生成脚本。
 - Git 动态只表示代码提交活动，项目计划与验收仍以原项目文档为准。
 
-统一入口使用 8766，保留原有局域网访问范围和单进程部署，不使用自动端口递增或 Flask reloader。
+统一入口使用 127.0.0.1:8766，运行 `guandan.service.web:create_app()`；不自动递增端口，不启用 reloader。公网入口独立于 Project Hub，使用 Gunicorn 单 worker、8 HTTP 线程、一个计算进程。
 
-LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。服务端进程需具备 `BAI_API_KEY`（兼容既有 `.env` 加载）；界面只填写环境变量名，不填写密钥。DeepSeek 官方使用 `DEEPSEEK_API_KEY`，旧配置继续兼容。变更环境变量后通过 `start_web.bat restart` 重启，确保 Project Hub 控制器启动的进程已继承该变量。
+首次启动生成独立的 `instance/service/app.sqlite`、加密主密钥、会话密钥和 `private/admin-invite.txt`。管理员在 `/login` 一次性兑换邀请后，可在管理页邀请普通用户、停用账号或重置密码。原 `config.json` 导入为管理员默认值，原评测库复制为服务的管理历史；不改写研究原库。密钥丢失时应恢复独立私有备份，不能重新生成以覆盖旧凭证。
 
-游戏「AI设置」、竞技场模型参数和评估实验室共用服务配置 schema；输出显示实际模型、延迟、用量和回退状态。游戏/竞技场右下角「分析此局面 · 教练」先冻结玩家视角，再发送问题和追问。界面区分引擎事实、算法估计和生成解释，不会自动落子。换局面时可重新冻结；旧追问仍绑定旧快照。
+LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。用户在个人设置明确选择站点额度或个人 Key；个人 Key 只在 HTTPS/本机连接提交后加密保存，可替换、撤销。站点 `BAI_API_KEY` 仍来自服务进程环境（本机兼容既有 `.env`）；服务地址、白名单和环境变量映射只有管理员可改。个人/站点来源失败时不自动互相切换。标准档最多 60 秒、一次瞬时重试；快速档为可选 low，尚不宣称更强或同等质量。
 
-本轮验收记录及已知失败见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#llm-framework-acceptance--2026-10-24)。
+大厅创建独立练习或邀请牌桌；真人选座准备后由房主开局，空位补 AI。房间选择 LLM 时默认 P1 为 B.AI，其余 AI 为 MC-fast；开局前房主确认付款来源。真人回合 120 秒，离线 30 秒后合法托管，全部真人离线暂停；服务重启后须房主恢复，未完成的付费调用不自动重试。
+
+游戏、竞技场和仅管理员可用的 Eval Lab 共用服务模型白名单。游戏/竞技场右下角「分析此局面 · 教练」冻结本人视角，后台任务返回后可追问；出牌、过牌、还贡或换局后显示旧快照提示，不会自动落子。个人设置展示调用用量，未知费用保持未知。
+
+当前验收与公网部署状态见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)，服务合同见 [ARCHITECTURE §11](docs/ARCHITECTURE.md#11-public-service-v1)。历史 LLM 回执不能代替当前版本验收。

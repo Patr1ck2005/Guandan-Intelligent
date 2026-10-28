@@ -116,3 +116,19 @@ def test_task_ownership_limits_and_cancellation(foundation):
         jobs.close()
     assert not committed
     assert jobs.get(user.id, tid)['status'] == 'cancelled'
+
+
+def test_site_quota_is_global_across_owners(foundation):
+    from guandan.service.billing import day_key
+    store,_,user=foundation
+    with store.connect(write=True) as db:
+        for n in range(199):
+            db.execute('INSERT INTO calls(id,user_id,day,source,profile,model,status,started) VALUES (?,?,?,?,?,?,?,?)',
+                       (str(n),'other-owner',day_key(),'site','bai','deepseek-v4.1-flash','failed',0))
+    class Config: model='deepseek-v4.1-flash'
+    selection=dict(profile='bai',model=Config.model,funding='site')
+    def attempt(_):
+        try: Call(store,user.id,selection,'ns').begin(Config());return 1
+        except QuotaError:return 0
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(attempt,range(8)))==1

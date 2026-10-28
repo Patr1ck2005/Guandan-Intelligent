@@ -103,14 +103,14 @@ def test_detail_truncation_over_limit():
     print("  PASS detail truncation")
 
 
-def test_new_job_cancels_running_single_active():
-    """Single-active policy: starting a new job cancels running ones."""
+def test_new_job_preserves_existing_work():
+    """Cancellation is explicit; unrelated starts never cancel existing work."""
     first = E._new_job("match")
     second = E._new_job("benchmark")
-    assert E._jobs[first]["status"] == "cancelling"
-    assert E._jobs[first]["cancel"] is True
+    assert E._jobs[first]["status"] == "running"
+    assert E._jobs[first]["cancel"] is False
     assert E._jobs[second]["status"] == "running"
-    print("  PASS single-active cancellation")
+    print("  PASS independent jobs")
 
 
 def test_spawn_records_finished_at():
@@ -147,7 +147,7 @@ if __name__ == "__main__":
                test_ttl_expires_terminal_only,
                test_stall_watchdog_marks_and_recovers,
                test_detail_truncation_over_limit,
-               test_new_job_cancels_running_single_active,
+               test_new_job_preserves_existing_work,
                test_spawn_records_finished_at]:
         setup_function(fn)
         fn()

@@ -8,9 +8,11 @@
   "startup_timeout": 90,
   "required_paths": [
     ".venv/Scripts/python.exe",
-    "guandan/ui/web/app.py"
+    "guandan/service/web.py"
   ],
-  "prepare": [],
+  "prepare": [
+    {"argv": ["{venv_python}", "tools/prepare_service.py"], "cwd": "."}
+  ],
   "processes": [
     {
       "argv": [
@@ -18,10 +20,10 @@
         "-m",
         "flask",
         "--app",
-        "guandan.ui.web.app:app",
+        "guandan.service.web:create_app()",
         "run",
         "--host",
-        "0.0.0.0",
+        "127.0.0.1",
         "--port",
         "8766",
         "--no-reload",
@@ -31,7 +33,12 @@
       "env": {
         "FLASK_DEBUG": "0",
         "FLASK_SKIP_DOTENV": "1",
-        "GUANDAN_NO_BROWSER": "1"
+        "GUANDAN_NO_BROWSER": "1",
+        "GUANDAN_SERVICE_DIR": "instance/service",
+        "GUANDAN_EVAL_DB": "instance/service/history.sqlite",
+        "GUANDAN_SCENARIO_BANK": "instance/service/scenarios.json",
+        "GUANDAN_LLM_CACHE": "instance/service/cache.json",
+        "GUANDAN_LOG_DIR": "instance/service/logs"
       }
     }
   ],

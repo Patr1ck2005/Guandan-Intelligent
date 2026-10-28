@@ -53,6 +53,22 @@ class CoachSession:
                 "snapshot": self.snapshot, "evidence": self.evidence,
                 "explanation_kind": "generated_explanation"}
 
+    def prepared(self):
+        """Public evidence transferred from the bounded CPU worker."""
+        return {k:getattr(self,k) for k in ('snapshot','snapshot_id','evidence','messages')}
+
+    @classmethod
+    def from_prepared(cls, prepared):
+        obj=cls.__new__(cls)
+        obj.id=uuid.uuid4().hex
+        for key in ('snapshot','snapshot_id','evidence','messages'):
+            setattr(obj,key,prepared[key])
+        obj.config=LLMConfig(provider='bai',api_key='not-resolved-until-send')
+        obj.client=DeepSeekAPIClient(obj.config)
+        obj.tracker=TokenTracker()
+        obj.lock=threading.Lock()
+        return obj
+
     def ask(self, question: str) -> dict:
         if not isinstance(question, str) or not question.strip() or len(question) > 4000:
             raise ValueError("问题须为 1–4000 字符")

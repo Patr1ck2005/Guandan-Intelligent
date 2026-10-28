@@ -148,7 +148,7 @@ class MatchResult:
 
 def run_match(profile_a: dict, profile_b: dict, n_games: int = 10,
               base_seed: int = 0, agent_timeout_ms: float = 75000,
-              max_workers: int = 1, progress_cb=None, live_cb=None) -> MatchResult:
+              max_workers: int = 1, progress_cb=None, live_cb=None, agent_factory=None) -> MatchResult:
     """Run a 2v2 match (A seats 0/2, B seats 1/3) over ``n_games`` games.
 
     ``max_workers=1`` (default) is sequential in-process with per-move live
@@ -230,10 +230,10 @@ def run_match(profile_a: dict, profile_b: dict, n_games: int = 10,
             rng = random.Random(seed)
             random.seed(seed)
             agents = [
-                build_player_agent(profile_a),  # seat 0 (team 0)
-                build_player_agent(profile_b),  # seat 1 (team 1)
-                build_player_agent(profile_a),  # seat 2 (team 0)
-                build_player_agent(profile_b),  # seat 3 (team 1)
+                (agent_factory or build_player_agent)(profile_a),  # seat 0
+                (agent_factory or build_player_agent)(profile_b),  # seat 1
+                (agent_factory or build_player_agent)(profile_a),  # seat 2
+                (agent_factory or build_player_agent)(profile_b),  # seat 3
             ]
             _cnt["n"] = 0
             with _lock:
@@ -309,7 +309,7 @@ def run_match(profile_a: dict, profile_b: dict, n_games: int = 10,
 
 def run_round_robin(profiles: List[dict], n_games: int = 10, base_seed: int = 0,
                     agent_timeout_ms: float = 75000, max_workers: int = 1,
-                    progress_cb=None, live_cb=None) -> dict:
+                    progress_cb=None, live_cb=None, agent_factory=None) -> dict:
     """Run a round-robin across all profiles and return an Elo ranking.
 
     Returns ``{"ranking": [{model, rating, wins, losses}], "matches": [...]}``.
@@ -355,7 +355,7 @@ def run_round_robin(profiles: List[dict], n_games: int = 10, base_seed: int = 0,
                               base_seed=base_seed + (i * len(profiles) + j) * n_games,
                               agent_timeout_ms=agent_timeout_ms,
                               max_workers=max_workers,
-                              progress_cb=sub_progress, live_cb=sub_live)
+                              progress_cb=sub_progress, live_cb=sub_live, agent_factory=agent_factory)
             # Elo from completed games only
             completed = match.a_wins + match.b_wins
             if completed > 0:

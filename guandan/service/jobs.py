@@ -21,6 +21,7 @@ class Jobs:
         self.cpu = ThreadPoolExecutor(1, thread_name_prefix='cpu-dispatch')
         self.llm = ThreadPoolExecutor(2, thread_name_prefix='llm')
         self.pool = None
+        self.process_lock = threading.Lock()
         self.closed = False
         store.interrupt_pending()
 
@@ -63,7 +64,9 @@ class Jobs:
                                (time.time(), dumps(result), tid))
             except Exception as exc:
                 # Exception strings may contain URLs/headers/credentials. Return bounded categories only.
-                category = getattr(exc, 'category', 'calculation')
+                category = getattr(exc, 'category', 'calculation:'+type(exc).__name__)
+                if isinstance(exc,TimeoutError):
+                    category='cpu_timeout'
                 if isinstance(exc, ValueError):
                     category = 'invalid_request'
                 with self.store.connect(write=True) as db:
@@ -73,13 +76,25 @@ class Jobs:
             with self.lock:
                 self.pending.pop(tid, None)
 
-    def process(self, function, *args, timeout=12):
+    def process(self, function, *args, timeout=12, task=None):
+        with self.process_lock:
+            return self._process(function, *args, timeout=timeout, task=task)
+
+    def _process(self, function, *args, timeout=12, task=None):
         # Only called from the serial CPU dispatch executor. A timed-out process
         # is terminated before its replacement, so CPU work never accumulates.
         if self.pool is None:
             self.pool = multiprocessing.get_context('spawn').Pool(1)
         try:
-            return self.pool.apply_async(function, args).get(timeout=timeout)
+            result=self.pool.apply_async(function,args)
+            deadline=time.monotonic()+timeout
+            while True:
+                try:
+                    return result.get(timeout=min(.5,max(.001,deadline-time.monotonic())))
+                except multiprocessing.TimeoutError:
+                    row=self.store.one('SELECT status FROM tasks WHERE id=?',(task,)) if task else None
+                    if time.monotonic()>=deadline or (task and (not row or row['status']!='running')):
+                        raise
         except (multiprocessing.TimeoutError, EOFError, BrokenPipeError):
             self.pool.terminate()
             self.pool.join()

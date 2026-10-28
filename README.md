@@ -35,10 +35,10 @@ Use Python **3.11+**, from the repository root:
 
 ```bash
 python -m pip install -r requirements.txt
-python -m guandan.ui.web.app
+start_web.bat
 ```
 
-Open `http://127.0.0.1:8765`. The normal local agents do not need an external model service. The optional DeepSeek agent takes `DEEPSEEK_API_KEY` from the environment; configure it only when selecting that agent. Never commit API keys or local `config.json`.
+Open `http://127.0.0.1:8766`. Project Hub runs the invitation-only application. First startup writes a one-use administrator invitation to `instance/service/private/admin-invite.txt`; redeem it at `/login`. Practice and shared tables use the same rules and persisted state. Ordinary algorithms need no model API. B.AI defaults to `deepseek-v4.1-flash / high / 8192`; explicitly choose site quota or an encrypted personal key. See [web entry](WEB_ENTRY.md) and [service architecture](docs/ARCHITECTURE.md#11-public-service-v1).
 
 ```bash
 python -m pytest

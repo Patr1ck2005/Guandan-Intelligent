@@ -4,9 +4,16 @@ import secrets
 import time
 import re
 import uuid
+import threading
 
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
+
+_HASH_SLOTS=threading.BoundedSemaphore(2)
+
+def password_hash(password):
+    with _HASH_SLOTS:
+        return generate_password_hash(password,method='scrypt:16384:8:1')
 
 
 def digest(token):
@@ -59,7 +66,7 @@ def redeem(store, token, name, password):
         raise ValueError('用户名须为 2–32 个字母、汉字、数字、下划线或连字符')
     validate_password(password)
     # Do expensive password hashing before acquiring the SQLite write lock.
-    hashed = generate_password_hash(password, method='scrypt:16384:8:1')
+    hashed = password_hash(password)
     uid = uuid.uuid4().hex
     with store.connect(write=True) as db:
         inv = db.execute('SELECT * FROM invites WHERE digest=?', (digest(token),)).fetchone()
@@ -79,7 +86,9 @@ def authenticate(store, name, password):
     row = store.one('SELECT * FROM users WHERE name=? AND active=1', (name,))
     # Fixed hash also consumes hashing time when an account does not exist.
     expected = row['password'] if row else _DUMMY_HASH
-    if check_password_hash(expected, password) and row:
+    with _HASH_SLOTS:
+        valid=check_password_hash(expected,password)
+    if valid and row:
         return User(row)
 
 
@@ -89,7 +98,7 @@ _DUMMY_HASH = generate_password_hash(secrets.token_hex(24), method='scrypt:16384
 def update_account(store, uid, *, active=None, password=None):
     if password is not None:
         validate_password(password)
-        password = generate_password_hash(password, method='scrypt:16384:8:1')
+        password = password_hash(password)
     with store.connect(write=True) as db:
         row = db.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()
         if row is None:

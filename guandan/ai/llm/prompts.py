@@ -1,6 +1,7 @@
 """Prompt templates and game-state-to-text serialization."""
 
 from __future__ import annotations
+import json
 
 from typing import List, Tuple
 
@@ -24,7 +25,7 @@ Rules of this engine:
 - STRAIGHT_FLUSH: exactly 5 same-suit consecutive cards. Beats normal bombs of size 4 or 5; loses to bombs of size 6 or more.
 - ROCKET: all four jokers, strongest of all.
 - Following requires the same combo type and higher rank, or a winning bomb. Ordinary plays never beat bombs.
-- Passing is legal only when responding to another player's play. A leader must play. Finished players are skipped; a trick clears when the other active players all pass. When a finished winner would lead, their unfinished teammate receives the lead.
+- Passing is legal only when responding to another player's play. A leader must play. Finished players are skipped; a trick clears when the other active players all pass. In this engine, when a finished winner would lead, the next active player clockwise receives the lead.
 - Round placement determines winning team's level gain: partner finishes second +3, third +2, fourth +1.
 - Do not confuse heuristic scores with probabilities. Win rates are unknown unless explicitly supplied by an estimator.
 
@@ -68,6 +69,7 @@ def build_user_message(
     trick_num: int,
     candidates: List[Combo] | None = None,
     can_pass: bool = False,
+    public_state: dict | None = None,
 ) -> str:
     teammate = (player_id + 2) % 4
     total = len(hand)
@@ -132,6 +134,12 @@ def build_user_message(
         lines.append("")
 
     # === Candidates ===
+    if public_state is not None:
+        # One canonical view includes complete public history and tribute.
+        # Avoid repeating hand/table/history in both prose and JSON.
+        lines = ['## Public player-view snapshot (hidden hands unknown)',
+                 json.dumps(public_state,ensure_ascii=False,sort_keys=True),
+                 '## Hand Analysis', _hand_analysis(hand,level,candidates), '']
     if candidates is not None:
         lines.append("## Your Legal Plays")
         if can_pass:
