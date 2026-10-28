@@ -11,6 +11,14 @@ os.environ["GUANDAN_LOG_DIR"] = str(_SESSION_TMP / "logs")
 
 @pytest.fixture(autouse=True)
 def isolated_runtime(tmp_path, monkeypatch):
+    # Unit tests must never fall through a missing mock into a real provider.
+    import httpx
+    def offline_request(*args, **kwargs):
+        raise AssertionError('Real HTTP transport is disabled in pytest; use MockTransport')
+    async def offline_async_request(*args, **kwargs):
+        raise AssertionError('Real HTTP transport is disabled in pytest; use MockTransport')
+    monkeypatch.setattr(httpx.HTTPTransport, 'handle_request', offline_request)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', offline_async_request)
     from guandan.eval import store, eval_api
     from guandan.ui.web import app as webapp
     from guandan.ai.llm import cache, tracker

@@ -223,3 +223,30 @@ def test_callback_failure_rolls_back_domain_and_task_together(foundation):
         assert jobs.get(user.id,tid)['status']=='failed'
         assert store.setting('must_not_commit') is None
     finally:jobs.close()
+
+
+def test_room_creation_cannot_invert_commit_database_lock(foundation,monkeypatch):
+    from guandan.service.jobs import Jobs
+    from guandan.service.rooms import Rooms
+    store,vault,user=foundation;jobs=Jobs(store);rooms=Rooms(store,jobs,vault,run=False)
+    entered=threading.Event();failures=[]
+    original=rooms._save
+    def save(*args,**kwargs):
+        entered.set()
+        return original(*args,**kwargs)
+    monkeypatch.setattr(rooms,'_save',save)
+    def create():
+        try:rooms.create(user,{'ai':'blind'})
+        except Exception as exc:failures.append(type(exc).__name__)
+    thread=threading.Thread(target=create)
+    try:
+        with store.connect(write=True):
+            thread.start();assert entered.wait(1)
+            started=time.monotonic()
+            # Same order as a task callback: DB owned, then look up its room.
+            with rooms._lock_for('existing-room'):
+                assert time.monotonic()-started<.5
+        thread.join(2)
+        assert not thread.is_alive() and failures==[]
+    finally:
+        thread.join(6);rooms.close();jobs.close()

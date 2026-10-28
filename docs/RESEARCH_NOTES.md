@@ -2088,3 +2088,9 @@ The audit exposed test-storage leakage: three synthetic runs (418–420) were cr
 随后 `.venv` 全量 **560 项通过，350.50s**；环境原缺少历史研究测试依赖 numpy，已补齐并用 requirements-dev.txt 明确与生产依赖分开。模型配置变更围栏、任务最终清理及模拟器活跃任务保护之后，相关 30 项回归通过（18.42s）。`backend-v2-final-pytest.txt`、`backend-v2-postreview-tests.txt`。
 
 受管 8766 的旧网页功能验收通过：四浏览器独立账号整轮对战、重复点击、下一局进贡/还贡、重连、竞技场三个页签、冻结教学准备、Eval 基准；管理页另测邀请、密码重置、停用恢复、权限及配置失败保留。回执 `backend-v2-ui.json`、`backend-v2-admin-ui.json`。未发送模型生成请求。内核/服务回退点为 `b24d2df`（schema 3，旧 API）；后续 API 提交与它数据库兼容。
+
+API 固定版本 `36fd603` 的干净工作区全量回归再次 **560 通过 / 258.62s**。成都应用备份恢复、schema 1→3 升级和 `36fd603 → b24d2df → 36fd603` 代码回滚实际完成，提交牌局快照哈希不变，生产主密钥未替换；本机 Project Hub 停止/启动演练另外验证了活动牌局恢复、未完成评测 interrupted，以及持久化幂等回执。回执 `backend-v2-deployment.txt`、`backend-v2-clean-36fd603-pytest.txt`、`backend-v2-recovery.json`。
+
+容量失败及修复保留：公网准备阶段因实际管理员已有一张大厅牌桌，五桌上限拒绝第六桌；仅关闭验收账号的四桌并重新停用其普通账号，保留管理员牌桌。改在成都隔离数据库、同一提交和 384 MiB/100% CPU 上限、单 Gunicorn worker/8 线程/1 CPU 进程下测试，经本机 SSH 转发连接；公网应用与 Tunnel 继续运行。第一轮在 454.2s、2503 个计时响应、p95 67.74ms 后发生一次 500。日志定位为创建房间持有目录锁等待 SQLite、AI 提交持有 SQLite 又查询同一目录锁的锁顺序反转。独立的牌桌锁索引互斥量消除该循环，新增确定性回归；25 项相关测试通过。失败回执 `backend-v2-capacity-isolated.json` 和 `backend-v2-capacity-traceback.txt`，该轮不计容量通过，修复后重跑完整时长。
+
+补充 v1 流程覆盖教学首次回答/追问/幂等收费、评测结果/导出及配置变化后的发送拒绝。首次测试误将异步 transport 的 mock 接在同步 Client，使用临时库占位 Key 的请求被供应商鉴权拒绝，未读取真实 Key；已修正 AsyncClient mock，并在 pytest fixture 禁止所有真实 httpx transport。72 项协议/服务回归通过；这类合成回答不计公网真实 LLM 验收。

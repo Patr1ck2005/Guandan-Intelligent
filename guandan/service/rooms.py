@@ -28,6 +28,9 @@ class Rooms:
     def __init__(self,store,jobs,vault,run=True):
         self.store,self.jobs,self.vault=store,jobs,vault
         self.lock=threading.RLock()
+        # Lock lookup can occur inside a task commit transaction. It must not
+        # wait on the room directory lock, which creation holds while saving.
+        self.lock_registry=threading.Lock()
         self.rooms={}
         self.room_locks={}
         self.seen={}
@@ -52,7 +55,7 @@ class Rooms:
             self.thread.start()
 
     def _lock_for(self,rid):
-        with self.lock:
+        with self.lock_registry:
             return self.room_locks.setdefault(rid,threading.RLock())
 
     def _update_cpu_gate(self):
