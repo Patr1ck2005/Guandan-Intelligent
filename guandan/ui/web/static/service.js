@@ -73,7 +73,7 @@ async function lobby(){await loadProfiles();
     if(!data.rooms.length)$('room-list').append(element('p','还没有牌桌。创建一桌，或向朋友索取房间邀请码。'));};
   await refresh();setInterval(()=>refresh().catch(e=>notice(e.message)),10000);}
 function statusName(s){return {lobby:'等待准备',active:'对局中',tribute:'等待还贡',round_over:'本局结算',complete:'整场结束',paused:'暂停',closed:'已关闭'}[s]||s;}
-let roomState=null,roomId=null,minRevision=0,commandBusy=false,analysisBusy=false,selectedCards=new Set(),roomTimer=null;
+let roomState=null,roomId=null,minRevision=0,commandBusy=false,analysisBusy=false,analysisRevision=null,selectedCards=new Set(),roomTimer=null;
 function cardLabel(id){if(id%54===52)return '小王';if(id%54===53)return '大王';const n=id%54;return ['♣','♦','♥','♠'][Math.floor(n/13)]+['2','3','4','5','6','7','8','9','10','J','Q','K','A'][n%13];}
 async function loadRoom(){const expected=roomId;const value=await api('/api/rooms/'+expected);
   if(value.room_id!==roomId||value.room_id!==expected||value.state_revision<minRevision||value.state_revision<(roomState?.state_revision||0))return;
@@ -107,6 +107,7 @@ async function tablePage(){roomId=new URLSearchParams(location.search).get('room
     if(analysisBusy)return;analysisBusy=true;$('hint').disabled=true;try{const r=await api('/api/rooms/'+roomId+'/analyze',{kind:$('hint-kind').value});task=r.task_id;$('cancel-analysis').hidden=false;
       $('cancel-analysis').onclick=()=>api('/api/tasks/'+task+'/cancel',{});
       const result=await taskResult(task,t=>text($('analysis-status'),t.status==='queued'?`等待计算 · ${t.queued_ms}ms`:'正在分析自己的玩家视角…'));
+      analysisRevision=result.state_revision;
       if(roomState.state_revision!==revision){text($('analysis-status'),'局面已变化，这是旧局面的分析。');}else text($('analysis-status'),'分析完成；仅提供建议，请自行出牌。');
       $('analysis-result').replaceChildren();for(const c of result.candidates||[]){const b=element('button',`${c.combo_type} ${(c.cards||[]).join(' ')} · 胜率 ${c.win_rate==null?'未知':(100*c.win_rate).toFixed(1)+'%'}`,'quiet');
         b.disabled=roomState.state_revision!==revision;b.onclick=()=>{selectedCards=new Set(c.card_ids||[]);renderTable();};$('analysis-result').append(b);}
@@ -117,6 +118,7 @@ async function tablePage(){roomId=new URLSearchParams(location.search).get('room
   const script=document.createElement('script');script.src='/static/service-coach.js';document.body.append(script);
 }
 function renderTable(){if(!roomState)return;const r=roomState,g=r.game,own=r.members.find(m=>m.user_id===r.viewer_id),isOwner=r.owner===r.viewer_id;
+  if(!analysisBusy&&analysisRevision!=null&&analysisRevision!==r.state_revision){text($('analysis-status'),'局面已变化，这是旧局面的分析。');$('analysis-result').querySelectorAll('button').forEach(b=>b.disabled=true);}
   text($('table-name'),r.name);text($('table-status'),statusName(r.status)+(r.thinking?' · AI 计算中':''));
   const controls=$('table-controls');controls.replaceChildren();const button=(label,action,extra={},disabled=false)=>{const b=element('button',label,'quiet');b.disabled=commandBusy||disabled;b.onclick=()=>sendCommand(action,extra);controls.append(b);};
   if(r.status==='lobby'){button(own.ready?'取消准备':'准备','ready',{enabled:!own.ready},r.seat==null);if(isOwner){

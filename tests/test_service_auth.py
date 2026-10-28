@@ -36,6 +36,19 @@ def test_auth_csrf_and_admin_boundaries(public_app):
     assert client.get('/api/debug').status_code==404
 
 
+def test_https_redirect_and_forwarded_scheme(public_app):
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    public_app.config['SESSION_COOKIE_SECURE']=True
+    public_app.wsgi_app=ProxyFix(public_app.wsgi_app,x_for=1,x_proto=1)
+    client=public_app.test_client()
+    assert client.get('/login').status_code==308
+    response=client.get('/login',headers={'X-Forwarded-Proto':'https'})
+    assert response.status_code==200
+    assert 'Secure' in response.headers['Set-Cookie']
+    assert client.get('/health').status_code==200
+    assert client.get('/login',headers={'Host':'attacker.invalid'}).status_code==400
+
+
 def test_preferences_and_keys_are_private(public_app):
     a,ha=sign_in(public_app,'alice')
     b,hb=sign_in(public_app,'bob')

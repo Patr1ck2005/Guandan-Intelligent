@@ -54,6 +54,8 @@ def create_app(config=None):
     def authorize():
         g.request_started=time.perf_counter()
         path = request.path
+        if app.config['SESSION_COOKIE_SECURE'] and not request.is_secure and path!='/health':
+            return redirect(request.url.replace('http://','https://',1),code=308)
         if request.is_json and request.method!='GET' and not isinstance(request.get_json(silent=True),dict):
             return jsonify(error='请求正文须为 JSON 对象'),400
         if path.startswith('/static/') or path in ('/health', '/login', '/api/session', '/api/login', '/api/redeem'):
