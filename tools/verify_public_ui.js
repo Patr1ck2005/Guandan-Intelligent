@@ -32,6 +32,7 @@ async function main(){const browser=await chromium.launch();
     await page.locator('#preferences-form button').click();await page.locator('#notice').filter({hasText:'已保存'}).waitFor();
     await page.locator('#key-form [name=api_key]').fill('qa-placeholder-not-a-real-provider-key');
     await page.locator('#key-form button').first().click();await page.locator('#key-status').filter({hasText:'B.AI'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#key-form').dataset.busy);
     assert.equal(await page.locator('#key-form [name=api_key]').inputValue(),'');
     await page.locator('#revoke-key').click();await page.locator('#key-status').filter({hasText:'无'}).waitFor();
     result.checks.push('save model/funding preferences; encrypted credential replace and revoke');
