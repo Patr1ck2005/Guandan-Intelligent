@@ -75,6 +75,8 @@ async function lobby(){await loadProfiles();
 function statusName(s){return {lobby:'等待准备',active:'对局中',tribute:'等待还贡',round_over:'本局结算',complete:'整场结束',paused:'暂停',closed:'已关闭'}[s]||s;}
 let roomState=null,roomId=null,minRevision=0,commandBusy=false,analysisBusy=false,analysisRevision=null,selectedCards=new Set(),roomTimer=null;
 function cardLabel(id){if(id%54===52)return '小王';if(id%54===53)return '大王';const n=id%54;return ['♣','♦','♥','♠'][Math.floor(n/13)]+['2','3','4','5','6','7','8','9','10','J','Q','K','A'][n%13];}
+function cardOrder(id,level){const n=id%54;if(n>=52)return n-36;const rank=n%13+2;return rank===level?15:rank;}
+function comboLabel(type){return {PASS:'过牌',SINGLE:'单张',PAIR:'对子',TRIPLE:'三条',TRIPLE_PAIR:'三带二',STRAIGHT:'顺子',CONSECUTIVE_PAIRS:'连对',CONSECUTIVE_TRIPLES:'钢板',NORMAL_BOMB:'炸弹',STRAIGHT_FLUSH:'同花顺',ROCKET:'天王炸'}[type]||type;}
 async function loadRoom(){const expected=roomId;const value=await api('/api/rooms/'+expected);
   if(value.room_id!==roomId||value.room_id!==expected||value.state_revision<minRevision||value.state_revision<(roomState?.state_revision||0))return;
   roomState=value;minRevision=value.state_revision;renderTable();}
@@ -109,7 +111,7 @@ async function tablePage(){roomId=new URLSearchParams(location.search).get('room
       const result=await taskResult(task,t=>text($('analysis-status'),t.status==='queued'?`等待计算 · ${t.queued_ms}ms`:'正在分析自己的玩家视角…'));
       analysisRevision=result.state_revision;
       if(roomState.state_revision!==revision){text($('analysis-status'),'局面已变化，这是旧局面的分析。');}else text($('analysis-status'),'分析完成；仅提供建议，请自行出牌。');
-      $('analysis-result').replaceChildren();for(const c of result.candidates||[]){const b=element('button',`${c.combo_type} ${(c.cards||[]).join(' ')} · 胜率 ${c.win_rate==null?'未知':(100*c.win_rate).toFixed(1)+'%'}`,'quiet');
+      $('analysis-result').replaceChildren();for(const c of result.candidates||[]){const b=element('button',`${comboLabel(c.combo_type)} ${(c.card_ids||[]).map(cardLabel).join(' ')} · 胜率 ${c.win_rate==null?'未知':(100*c.win_rate).toFixed(1)+'%'}`,'quiet');
         b.disabled=roomState.state_revision!==revision;b.onclick=()=>{selectedCards=new Set(c.card_ids||[]);renderTable();};$('analysis-result').append(b);}
     }catch(e){text($('analysis-status'),e.message);}finally{analysisBusy=false;$('cancel-analysis').hidden=true;renderTable();}};
   await api('/api/rooms/'+roomId+'/presence',{online:true});await loadRoom();
@@ -139,7 +141,7 @@ function renderTable(){if(!roomState)return;const r=roomState,g=r.game,own=r.mem
   const returning=g?.pending_returns?.length>0&&r.status==='tribute';
   text($('turn-label'),returning?'请选择一张合法手牌还贡':canAct?`轮到你 · 剩余 ${Math.max(0,Math.ceil(r.turn_deadline-Date.now()/1000))} 秒`:r.thinking?'AI 正在计算，局面可正常读取':g?`等待 P${g.current_player}`:'等待开局');
   const hand=$('my-hand');hand.replaceChildren();const valid=new Set((g?.hand||[]).map(c=>c.id));selectedCards=new Set([...selectedCards].filter(id=>valid.has(id)));
-  for(const c of [...(g?.hand||[])].sort((a,b)=>a.id%54%13-b.id%54%13||a.id-b.id)){const b=element('button',cardLabel(c.id),'card'+(selectedCards.has(c.id)?' selected':'')+(/[♦♥]/.test(cardLabel(c.id))?' red':''));
+  for(const c of [...(g?.hand||[])].sort((a,b)=>cardOrder(a.id,g.level)-cardOrder(b.id,g.level)||a.id-b.id)){const b=element('button',cardLabel(c.id),'card'+(selectedCards.has(c.id)?' selected':'')+(/[♦♥]/.test(cardLabel(c.id))?' red':''));
     b.dataset.cardId=c.id;b.title=c.display;b.setAttribute('aria-pressed',selectedCards.has(c.id));b.disabled=(!canAct&&!returning)||commandBusy;
     if(returning&&!g.pending_returns[0].legal_ids.includes(c.id))b.disabled=true;
     b.onclick=()=>{if(selectedCards.has(c.id))selectedCards.delete(c.id);else selectedCards.add(c.id);renderTable();};hand.append(b);}

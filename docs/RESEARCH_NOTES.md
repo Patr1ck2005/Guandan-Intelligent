@@ -2024,3 +2024,42 @@ The audit exposed test-storage leakage: three synthetic runs (418–420) were cr
 从 `3b4c5eb` 建立 `codex/public-service-v1`，保留原历史及两个 stash，不推送远端。首批稳定性修复：配置完整校验、原子保存后更新内存；保存失败返回 503 并保留原值。状态读取不再推动 AI；旧本地驱动由独立调度器计算快照，按版本提交，避免推理持锁及换局后的迟到结果。前端拒绝旧游戏和旧版本轮询结果。验证：42 项配置/交互/进贡测试通过；`node tools/test_state_order.js` 通过乱序响应回归。公网账号、多人牌桌与容量验收随后独立记录，当前修复不等同于公网已交付。
 
 基础组件：独立应用库 schema 1；一次性邀请、密码哈希与会话版本撤销；用户/服务绑定的 Fernet 凭证密文；主密钥与数据库分离，MultiFernet 支持轮换。调用钩子位于首次 HTTP 前，逻辑请求统一计额，缓存按用户/付费来源/凭证版本隔离并限制 512 条。调度器限制一个 CPU 工作进程、两个 LLM 线程及每用户一个 LLM 任务，支持归属校验、取消和启动时中断标记。基础组件及原 LLM 单元测试 32 项通过；页面和公网集成在后续提交验收。
+
+### 部署与操作身份
+
+公网地址为 **https://guandan.my1ab.fyi**，邀请制。代码与数据库位于成都，专用 Tunnel `331cf066-0d3d-404a-b95c-233bc5342b12` 只服务此子域；未改写根域、www 或既有 443 服务。应用用户 `guandan`，运行链接 `/opt/guandan/current`，数据 `/var/lib/guandan`，私有环境 `/etc/guandan/service.env`。Gunicorn 单 worker / 8 HTTP 线程；应用 384 MiB / 100% CPU，Tunnel 96 MiB / 25% CPU。保留原限额，不以扩额掩盖容量问题。
+
+回滚验收时部署代码 `cb7e90cc1775710d846c694d6c27a80ba35f46df`，规则 `sequences-bombs-20261015`，应用 schema 1；该发布包 SHA256 `b5ea64374b1962197347be9354ad21d7710adf09ef86b215a643918fabec9af6`。Linux 依赖精确版本见 `deploy/requirements.lock`，锁文件 SHA256 `bb134c65e0dcad32e2b6724a6bc977fffa8e2aeae38f80dcc8b7efd2f17f1acf`；cloudflared 2026.10.0 使用官方发布摘要核验。Windows 打包显式禁用 Git archive 的换行转换，避免 Linux 启动脚本出现 CRLF。研究数据、配置、数据库、密钥和邀请都不进入发布包。
+
+管理员初始化方法及私有一次性邀请位置见 [WEB_ENTRY](../WEB_ENTRY.md)。管理页面可创建普通邀请、重置密码、停用账号；改动撤销旧会话。测试账号与用户管理员分别初始化，操作员邀请未写入 Git 或本文。
+
+### 实际验收证据
+
+回执保存在本机 `data/public_service/`；这里记录证据范围，不把历史 516 项测试或 2026-10-24 对局沿用为本轮通过。
+
+| 项目 | 本轮实际结果与回执 |
+|---|---|
+| 全量回归 | **542 passed / 265.24s**，`pytest-final-offline.txt`；包括四项原缺陷、账号/CSRF、资源归属、额度并发、隐藏信息、冻结会话、重启及全员离线取消付费任务 |
+| 四账号完整对局 | 四个独立浏览器会话从 27 张起手打到结算，重复点击不重复落子；进入第二局完成进贡/还贡、刷新后保留座位。`ui/full-round-result.json`，本机入口 |
+| 页面操作 | 个人模型选择、Key 保存/撤销；竞技场三个页签完成算法分析及教练快照；Eval Lab 完成基准并显示结果。`ui/result.json`；真实牌桌页签补建所属模拟器，切换页签/视角提示旧快照 |
+| 管理与错误处理 | 浏览器实际兑换邀请、重置密码、旧密码拒绝、新密码登录、停用/启用、退出；普通用户访问管理/Eval 返回 403，缺 CSRF 拒绝，无效个人配置及空服务白名单不改写旧值。`admin-ui.json` |
+| 两台实体电脑 HTTPS | CRYSTAL Chromium 与 WKR Edge 同桌，4 次真人行动同步，WKR 重载保留座位。`devices/receipt.json`；这项不是两台浏览器进程冒充两台设备 |
+| 服务重启与回滚 | 同一 cookie 和完整已提交局面跨重启保留；实际回退到 `3a086a4` 后再前进到 `cb7e90c`，牌局仍暂停且可恢复/关闭。`restart.json`、`rollback.json` |
+| 凭证备份恢复 | 数据库 `/var/backups/guandan/20261028-encrypted`、密钥独立位于 `/root/guandan-key-backups/20261028-encrypted`；独立恢复库 integrity_check=ok，1 条真实凭证解密成功，未覆盖在线库 |
+| 凭证泄漏检查 | 对应用库、研究副本、缓存文件及 systemd 日志扫描实际已配置 Key，明文匹配 **0**。`credential-audit.json`；私有环境文件和密钥备份是明确的受保护存储，不计为泄漏 |
+| 原数据保护 | config.json SHA256 `be73d0200f19df8af48ba8574bd9bbfad93e7f78dea18da98c2cabfc35326bb0`；405 条 runs 内容哈希 `ec206a6d96b4058d30feb2ec4e9bda1341320784f3d03bcf68ce60bc487b4b81`；3 条 quarantine 保留。`protected-data.json` |
+| 既有服务 | frps、tidelume-relay、dungeon-relay、wave-frps 持续 active；个人网站与成都两处下载入口实测 HTTP 200。`existing-http.json`、资源采样；不等同于重新验收其他游戏全部玩法 |
+
+### LLM 与容量的证据边界
+
+成都直连 B.AI 的公网轮次 **未通过**：27 张起手，100 次合法行动、453.109s 后结算，但 P1 的 24 次决策中 11 次强制过牌、7 次超时回退、6 次网络回退，**真实模型成功为 0**，首次教练消息也网络失败。`live-direct-chengdu-failed.json` 保留该失败，不覆盖为后续成功。原始 DNS 异常；用官方解析取得的两个地址进行 TLS 连接仍被重置，因此不能只改 DNS 就宣布恢复。
+
+本机对照轮次（代码 `fa25aeb`）证明同一应用路径可调用 B.AI：93 次行动、470.922s，P1 13 次真实 LLM、1 次超时回退、2 次强制过牌；已知对局 86,729 tokens，两次教练分别 7,085 / 5,664 tokens。`live-final-local.json`。该结果只支持本机网络，不支持成都公网出口，也不用于胜率评价。
+
+后续干净代码 `cb7e90c` 的本机完整轮次：112 次行动、682.765s，18 次真实模型、3 次不完整输出回退、2 次超时回退、2 次强制过牌，缓存 0；最终动作合法率 100%，回退占所有决策 5/25=20%，占非强制决策 5/23=21.74%。非强制决策延迟 p50 21.065s、样本 p95 57.482s；已知对局 150,838 tokens，解释/追问分别 7,526 / 6,574 tokens，费用未知。`live-final-local-cb7e90c.json` 记录了启动时完整 commit 与 clean 标记。游戏和竞技场页面另外各实际发送解释与追问，4 条回答均显示，快照事实不变，`coach-ui.json`。随后只针对容量暴露的 CPU 进程缓存生命周期以及手牌排序/候选文案继续修复，不能把此轮写成后续所有提交的逐字相同版本验收。
+
+容量预检保留失败：首次准备阶段遭旧版本命令冲突，服务正确拒绝，修正测试脚本只重试可安全重设的命令；第二次在 392.5s、1320 个计时响应后遇一次网络读取超时，之前服务端 p95 22.36ms、5xx 为 0，保留 `capacity-transport-failed.json`。后续轮询/心跳记录传输错误且只重试幂等请求，不重放未知结果的落子。`cb7e90c` 重测约 15 分钟后应用内存升至 356 MiB，主要来自 CPU 进程匿名内存，尚未 OOM；主动中止并保留 `capacity-memory-growth.json`，不能计为容量通过。修复采用 Pool 的 `maxtasksperchild=128`，在完整任务之间重建计算进程，保留一个 CPU worker 和原内存上限，新增实际 PID 轮换回归。
+
+完整 30 分钟结果须以进程轮换修复后的回执为准。教学负载目前为冻结局面/算法证据准备，成功的公网模型问答负载仍受 B.AI 出口阻塞。
+
+公网 B.AI 的后续路线等待用户选择：保留成都并增加自有海外 TLS 透传出口、迁移应用，或明确停用公网 LLM。不能静默借用其他业务代理、切换模型提供方或把所有回退宣布为真实模型验收。初版规模上限维持 20 人 / 5 桌，全部发布门槛尚未通过。

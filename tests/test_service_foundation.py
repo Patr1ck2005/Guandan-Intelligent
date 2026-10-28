@@ -1,4 +1,5 @@
 import json
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -132,3 +133,13 @@ def test_site_quota_is_global_across_owners(foundation):
         except QuotaError:return 0
     with ThreadPoolExecutor(8) as pool:
         assert sum(pool.map(attempt,range(8)))==1
+
+
+def test_cpu_worker_recycles_between_tasks(foundation):
+    store,_,_=foundation
+    jobs=Jobs(store,cpu_max_tasks=2)
+    try:
+        first=jobs.process(os.getpid)
+        assert jobs.process(os.getpid)==first
+        assert jobs.process(os.getpid)!=first
+    finally:jobs.close()

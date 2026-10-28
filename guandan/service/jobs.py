@@ -14,8 +14,9 @@ class BusyError(ValueError):
 
 
 class Jobs:
-    def __init__(self, store, capacity=32):
+    def __init__(self, store, capacity=32, cpu_max_tasks=128):
         self.store, self.capacity = store, capacity
+        self.cpu_max_tasks = cpu_max_tasks
         self.lock = threading.RLock()
         self.pending = {}
         self.cpu = ThreadPoolExecutor(1, thread_name_prefix='cpu-dispatch')
@@ -84,7 +85,9 @@ class Jobs:
         # Only called from the serial CPU dispatch executor. A timed-out process
         # is terminated before its replacement, so CPU work never accumulates.
         if self.pool is None:
-            self.pool = multiprocessing.get_context('spawn').Pool(1)
+            # Desktop-sized algorithm caches accumulate across unrelated tables.
+            # Recycle only between tasks, without changing scoring or killing an active decision.
+            self.pool = multiprocessing.get_context('spawn').Pool(1,maxtasksperchild=self.cpu_max_tasks)
         try:
             result=self.pool.apply_async(function,args)
             deadline=time.monotonic()+timeout

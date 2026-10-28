@@ -176,7 +176,7 @@ score = W.tempo  × 轮次节省
 
 - Flask-Login 会话以账号版本撤销；Flask-WTF 校验所有写请求。邀请一次兑换，管理员/普通用户分权，在线上限 20，活动桌上限 5。Eval Lab、调参和服务白名单仅管理员；个人配置、模拟器、任务和教练按账号隔离。
 - 应用库 schema 1 保存用户、邀请、配置、凭证密文、牌桌 JSON、动作幂等账本、任务和调用。牌桌变更与命令结果同事务持久化，完成后才替换内存。状态 GET 只读；调度器锁内复制 PlayerView，锁外计算，再验证 `room_id/state_revision/task_id`。客户端动作携带预期版本和唯一 command_id；相同命令返回原回执，旧响应被浏览器拒绝。
-- 一个 spawn 工作进程计算算法，两条 LLM 工作线程，每用户最多一条 LLM 任务，最多 4 个在途任务、总队列 32。CPU 任务超时先终止进程再重建；取消不提交动作。重启把在途任务/调用记为 interrupted，活动桌暂停，不重复付费。
+- 一个 spawn 工作进程计算算法，两条 LLM 工作线程，每用户最多一条 LLM 任务，最多 4 个在途任务、总队列 32。计算进程每完成 128 个任务后重建，释放跨桌积累的算法缓存，不改变评分逻辑；CPU 任务超时先终止进程再重建。取消不提交动作。重启把在途任务/调用记为 interrupted，活动桌暂停，不重复付费。
 - 服务目录独立于原研究库和 config.json。个人 Key 以 Fernet 加密，密文包含用户与服务归属；主密钥与会话密钥在私有文件，不进入发布包/普通配置/数据库。`tools/service_backup.py` 分别备份数据库与密钥，并在独立目录恢复验证；轮换先保留新旧密钥行，执行 `python -m guandan.service.manage rotate-database`，验证恢复后再退役旧密钥。
 - 服务引用由管理员定义 HTTPS 地址、模型白名单和站点环境变量映射；普通用户只提交 profile/model/funding/speed。调用在首次发送前原子记账，Asia/Singapore 日配额 20/用户、200/站点。失败/超时计入，重试共用逻辑额度，缓存和强制过牌不计；缓存按用户、来源、凭证版本及完整请求隔离，最多 512 条。费用未知。
 - `POST /api/rooms`、`/api/rooms/join`、`/api/rooms/<id>/commands`、`/presence` 管理牌桌。空位补 AI，真人 120 秒超时或离线 30 秒后托管；全部离线暂停，回来恢复。玩家收到本人手牌、公开行动/进贡及其他人数，不收到其他手牌或私有模型解释。
@@ -184,3 +184,10 @@ score = W.tempo  × 轮次节省
 - 生产仅 Gunicorn 单 worker、多线程 HTTP，loopback 8766 后接独立 Cloudflare Tunnel；不支持多 worker 的分裂内存状态。systemd 限制应用 384 MiB/100% CPU、Tunnel 96 MiB/25% CPU。依赖锁位于 `deploy/requirements.lock`。本机仍由 Project Hub 管理。
 
 部署程序为 `deploy/install.sh` 与 `tools/cloudflare_guandan.ps1`。后者只拥有 guandan 子域和专用 tunnel，遇占用拒绝覆盖；prepare 不发布 DNS，publish 才建立已核对的记录。发布前使用 Git archive 确定提交，不含 `.env`、instance、数据库或个人 Key。当前实测与尚未通过门槛只在 RESEARCH_NOTES 维护。
+
+运维恢复顺序：
+
+1. 在线备份运行 `tools/service_backup.py --data /var/lib/guandan --backup /var/backups/guandan/<batch> --keys /root/guandan-key-backups/<batch>`。两个目录必须不同且不嵌套；SQLite backup API 产生一致副本，并在独立验证目录检查数据库及每条凭证的解密。保留私有环境 `/etc/guandan/service.env` 和 Tunnel token 的独立受限备份；它们不属于数据库备份。
+2. 恢复到生产前，仅停止 `guandan.service`；将当前应用/历史数据库及同名 WAL、SHM 移入本次恢复的可回退目录，再复制同批数据库与匹配的 `master.key/session.key`。数据库不能与另一批主密钥拼接。数据目录属主恢复为 guandan，密钥权限 0600；重启后验证登录、凭证解密和暂停牌桌，不自动重发旧调用。不要在活跃 WAL 库上直接覆盖主数据库文件。
+3. 轮换先完成上述备份并停止应用。在私有主密钥文件首行放入新 Fernet key，保留旧 key 行，以同目录临时文件原子替换；使用 `python -m guandan.service.manage rotate-database --data /var/lib/guandan` 重加密全部凭证。重启后重新备份和独立恢复验证，再按保留策略退役旧 key；旧数据库备份仍须保留对应旧 key。不要把生成的 key 打到终端、日志或提交消息。
+4. 仅回退代码时，核对目标发布包的 schema 与当前库兼容，再切换 `/opt/guandan/current` 并只重启本应用；不同时回退数据库而丢掉新用户/动作。若未来迁移不向后兼容，先停止服务并按配套数据库备份恢复，不能机械切链接。当前 schema 1 的回退/前进已实际验收，见研究记录。
