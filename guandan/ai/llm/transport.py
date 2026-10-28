@@ -47,10 +47,24 @@ class ChatCompletionsClient:
         if not self.config.api_key:
             raise LLMAuthError("Credential environment variable is not set")
         started = time.monotonic()
+        from .call_context import current_call
+        call = current_call.get()
+        result = None
+        error = None
         try:
+            if call:
+                call.begin(self.config)
             result = asyncio.run(self._chat(messages, tracker))
         except (TimeoutError, httpx.TimeoutException):
+            error = 'timeout'
             raise LLMTimeoutError("LLM request exceeded its total time budget") from None
+        except Exception as exc:
+            error = getattr(exc, 'category', 'protocol')
+            result = getattr(exc, 'response', None)
+            raise
+        finally:
+            if call:
+                call.finish(result, error)
         result.update(elapsed_ms=round((time.monotonic() - started) * 1000, 1),
                       attempts=self.attempts, provider=self.config.provider)
         return result

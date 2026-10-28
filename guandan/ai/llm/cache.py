@@ -40,8 +40,9 @@ class LLMResponseCache:
 
     def _save(self):
         try:
-            with open(self._path, "w", encoding="utf-8") as f:
+            with open(self._path + '.tmp', "w", encoding="utf-8") as f:
                 json.dump(self._data, f)
+            os.replace(self._path + '.tmp', self._path)
         except OSError:
             pass  # cache is best-effort; never block on a write failure
 
@@ -50,7 +51,8 @@ class LLMResponseCache:
         # Includes the full system prompt and all generation parameters; never credentials.
         settings = config.public()
         settings.pop("api_key_env", None)
-        return hashlib.sha256(json.dumps({"version": 2, "config": settings,
+        from .call_context import cache_namespace
+        return hashlib.sha256(json.dumps({"version": 3, "namespace": cache_namespace(), "config": settings,
             "messages": messages}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     @staticmethod
@@ -78,6 +80,8 @@ class LLMResponseCache:
         with self._lock:
             self._load()
             self._data[key] = copy.deepcopy(response)
+            while len(self._data) > 512:
+                self._data.pop(next(iter(self._data)))
             self._save()
 
     def clear(self):
@@ -93,5 +97,5 @@ _cache_singleton: Optional[LLMResponseCache] = None
 def get_response_cache() -> LLMResponseCache:
     global _cache_singleton
     if _cache_singleton is None:
-        _cache_singleton = LLMResponseCache()
+        _cache_singleton = LLMResponseCache(os.environ.get('GUANDAN_LLM_CACHE', '.llm_cache.json'))
     return _cache_singleton
