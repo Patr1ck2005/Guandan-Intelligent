@@ -71,6 +71,8 @@ def create_app(config=None):
             return jsonify(error='仅管理员可用'), 403
         if request.method != 'GET' and not limits.allow(('write',current_user.id), 120, 60):
             return jsonify(error='操作过于频繁，请稍后重试'), 429
+        if path=='/api/logout':
+            return None
         with live_lock:
             now = time.monotonic()
             for uid in [uid for uid, stamp in live.items() if now-stamp > 120]:

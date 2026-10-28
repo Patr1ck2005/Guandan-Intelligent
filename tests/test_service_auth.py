@@ -49,6 +49,15 @@ def test_https_redirect_and_forwarded_scheme(public_app):
     assert client.get('/login',headers={'Host':'attacker.invalid'}).status_code==400
 
 
+def test_capacity_rejection_still_allows_logout(public_app):
+    import time
+    client,headers=sign_in(public_app)
+    public_app.extensions['service_presence'].update({str(n):time.monotonic() for n in range(20)})
+    assert client.get('/api/rooms').status_code==503
+    assert client.post('/api/logout',json={},headers=headers).status_code==200
+    assert client.get('/api/session').json['user'] is None
+
+
 def test_preferences_and_keys_are_private(public_app):
     a,ha=sign_in(public_app,'alice')
     b,hb=sign_in(public_app,'bob')
