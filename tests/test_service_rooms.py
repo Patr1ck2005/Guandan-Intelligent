@@ -99,3 +99,20 @@ def test_sixth_active_table_is_rejected(public_app):
     for _ in range(5):
         assert client.post('/api/rooms',json={'mode':'practice'},headers=headers).status_code==201
     assert client.post('/api/rooms',json={'mode':'practice'},headers=headers).status_code==429
+
+
+def test_closed_table_cancels_owned_work_and_remains_recoverable(public_app):
+    import threading
+    client,headers=sign_in(public_app)
+    rid=client.post('/api/rooms',json={'mode':'practice'},headers=headers).json['room_id']
+    rooms=public_app.extensions['service_rooms'];jobs=public_app.extensions['service_jobs']
+    owner=rooms.rooms[rid]['owner'];entered=threading.Event();release=threading.Event()
+    def work(tid):entered.set();release.wait(3);return {}
+    tid=jobs.submit(owner,'cpu',work,room=rid);rooms.pending[rid]=tid
+    try:
+        assert entered.wait(1)
+        assert command(client,headers,rid,'close')[0].status_code==200
+        assert rid not in rooms.rooms and rid not in rooms.pending
+        assert jobs.get(owner,tid)['status']=='cancelled'
+        assert client.get('/api/rooms/'+rid).json['status']=='closed'
+    finally:release.set()

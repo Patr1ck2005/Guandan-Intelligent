@@ -186,6 +186,8 @@ class Rooms:
             if candidate['status'] in ('closed','complete'):
                 self.rooms.pop(rid,None)
                 self.seen={k:v for k,v in self.seen.items() if k[0]!=rid}
+                task=self.pending.pop(rid,None)
+                if task:self.jobs.cancel(candidate['owner'],task)
             return dict(room_id=rid,state_revision=candidate['revision'])
 
     def _apply(self,room,uid,body):
@@ -254,6 +256,10 @@ class Rooms:
     def tick(self):
         with self.lock:
             for rid,room in list(self.rooms.items()):
+                if room['status'] in ('closed','complete'):
+                    self.rooms.pop(rid,None);self.pending.pop(rid,None)
+                    self.seen={k:v for k,v in self.seen.items() if k[0]!=rid}
+                    continue
                 tid=self.pending.get(rid)
                 if tid:
                     task=self.store.one('SELECT status FROM tasks WHERE id=?',(tid,))

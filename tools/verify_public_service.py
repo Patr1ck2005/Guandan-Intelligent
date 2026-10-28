@@ -120,6 +120,9 @@ def capacity(args,clients,receipt):
         rid=rooms[n];c.call('/api/rooms/'+rid+'/presence',{'online':True});s=c.call('/api/rooms/'+rid)
         if s['status']=='round_over':
             completed_rounds[n]+=1;c.command(rid,'next')
+        elif s['status']=='complete':
+            rooms[n]=new_table(c,'mc' if n==0 else 'blind')
+            s=c.call('/api/rooms/'+rooms[n])
         elif s['status']=='paused':raise RuntimeError('table paused during capacity')
         return s
     with concurrent.futures.ThreadPoolExecutor(20) as pool:
@@ -134,7 +137,7 @@ def capacity(args,clients,receipt):
                             chosen=dict(profile='bai',model='deepseek-v4.1-flash',funding='site',speed='standard')
                             coaches.append(clients[n].call('/api/coach/sessions',dict(room_id=rooms[n],selection=chosen))['task_id'])
                         except OverflowError:pass
-            receipt['samples'].append(dict(elapsed=round(elapsed,1),revisions=[o['state_revision'] for o in outcomes[:5]],rounds=completed_rounds.copy()))
+            receipt['samples'].append(dict(elapsed=round(elapsed,1),room_ids=rooms.copy(),revisions=[o['state_revision'] for o in outcomes[:5]],rounds=completed_rounds.copy()))
             times=sorted(t for c in clients for t in c.times)
             receipt.update(elapsed_seconds=elapsed,server_p95_ms=times[int(.95*(len(times)-1))],requests=len(times),errors=[e for c in clients for e in c.errors],teaching_tasks=len(coaches))
             save(args.output,receipt);time.sleep(5)
