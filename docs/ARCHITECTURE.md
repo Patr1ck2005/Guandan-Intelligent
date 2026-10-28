@@ -206,11 +206,14 @@ score = W.tempo  × 轮次节省
 - `Rooms`、`Arena`、`AnalysisService`、`Coaching`、`Evaluation` 接收显式依赖，可以脱离请求上下文调用。`arena/simulator.py`、`eval/benchmark.py` 不再依赖旧网页模块；服务不动态替换旧路由函数。旧 `/api` 与 `/api/v1` 调用同一套服务。
 - Jobs 的逻辑编排与实际 CPU/网络执行分开。CPU 按牌桌、交互、批处理优先级，同级按用户轮询；评测、回归、调参和题库生成在决策/求解边界交还工作进程。不可分片的纯计算提供 idle-only 排队和中断重排机制。模型 HTTP 用两席有序准入，每用户仍最多一个模型任务；排队不扣额度，发送前原子记账，内部重试共用一次额度。
 - 取消和提交在应用数据库写事务中竞争。提交先取得领域锁，再打开事务，动作/任务结果同事务保存，提交后才发布内存状态。取消先成功则不落子、不提交回答；提交先成功则取消返回 complete。账号停用取消在途任务，房主停用暂停牌桌。已经发出的调用保留账本，不伪称撤销费用。
+- 牌桌锁索引使用独立互斥量，不能在持有 SQLite 写事务时等待房间目录锁。完成/失败结果一旦可见即可准入下一任务；日志收尾不能继续占用用户名额。已取消但实际网络尚未结束的任务仍占用名额。
 - 教练基于会话副本推理，回答校验并提交成功后才替换历史。消息必须携带 `message_id/session_revision`；相同消息返回同一任务，冲突或旧版本返回 409。会话 30 分钟过期，每用户最多 4 个，活跃任务不被清理；重启不恢复聊天。
 
 ### 12.2 正式 API 与前端接入
 
 权威契约为 [OpenAPI](../contracts/openapi.json)，样例为 [examples](../contracts/examples.json)，算法参数目录为 [algorithms](../contracts/algorithms.json)，实际入口清单为 [routes](../contracts/routes.json)。由 `python tools/export_api_contract.py` 从运行路由和 Pydantic 模型生成；样例是 seed 47 的合成数据，不是生产数据或运行验收。
+
+样例覆盖大厅、27 张起手、AI 等待、暂停、结算、进贡、整场结束、私人模拟器、算法分析、教练和六种任务状态。结算/进贡/结束样例由真实领域转换生成（固定种子完整走过 11 局）；示意耗时是固定展示值，不作性能证据。JSON 共 22 份样例，每份按对应模型校验；OpenAPI 每种结构只嵌入一个示例，避免重复膨胀。
 
 `GET /api/v1/session` 返回身份及 CSRF token。登录/邀请/写请求统一带 `X-CSRFToken`；登录成功后使用新 token。普通用户不能访问 `/api/v1/admin` 和 `/api/v1/eval`。`GET /api/v1/catalog` 提供服务模型白名单、算法范围/默认值及能力；普通用户不能提交服务 URL、Key 环境变量或自定义地址。
 

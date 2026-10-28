@@ -250,3 +250,20 @@ def test_room_creation_cannot_invert_commit_database_lock(foundation,monkeypatch
         assert not thread.is_alive() and failures==[]
     finally:
         thread.join(6);rooms.close();jobs.close()
+
+
+def test_completed_llm_task_admits_followup_before_diagnostics_end(foundation,monkeypatch):
+    from guandan.service.jobs import Jobs
+    from guandan.service import diagnostics
+    store,_,user=foundation;jobs=Jobs(store)
+    entered=threading.Event();release=threading.Event()
+    def emit(*args,**kwargs):
+        entered.set();release.wait(2)
+    monkeypatch.setattr(diagnostics,'emit',emit)
+    try:
+        first=jobs.submit(user.id,'llm',lambda tid:{'answer':'done'})
+        assert entered.wait(1) and jobs.get(user.id,first)['status']=='complete'
+        second=jobs.submit(user.id,'llm',lambda tid:{'answer':'follow-up'})
+        assert second!=first
+    finally:
+        release.set();jobs.close()

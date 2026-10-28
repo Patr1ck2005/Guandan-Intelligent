@@ -38,9 +38,10 @@ python -m pip install -r requirements.txt
 start_web.bat
 ```
 
-Open `http://127.0.0.1:8766`. Project Hub runs the invitation-only application. First startup writes a one-use administrator invitation to `instance/service/private/admin-invite.txt`; redeem it at `/login`. Practice and shared tables use the same rules and persisted state. Ordinary algorithms need no model API. B.AI defaults to `deepseek-v4.1-flash / high / 8192`; explicitly choose site quota or an encrypted personal key. See [web entry](WEB_ENTRY.md) and [service architecture](docs/ARCHITECTURE.md#11-public-service-v1).
+Open `http://127.0.0.1:8766`. Project Hub runs the invitation-only application. First startup writes a one-use administrator invitation to `instance/service/private/admin-invite.txt`; redeem it at `/login`. Practice and shared tables use the same rules and persisted state. Ordinary algorithms need no model API. B.AI defaults to `deepseek-v4.1-flash / high / 8192`; explicitly choose site quota or an encrypted personal key. See [web entry](WEB_ENTRY.md) and [service architecture](docs/ARCHITECTURE.md#12-backend-contract-v2--modular-monolith).
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
@@ -51,14 +52,18 @@ Browser checks are in `tools/`; their existing Playwright setup is separate from
 - `guandan/`: cards, combinations, rules, game state, scoring and tribute flow.
 - `guandan/ai/`: player views, candidate generation, scoring and pluggable deciders.
 - `guandan/arena/` and `guandan/eval/`: scenarios, self-play, metrics and experiment tools.
-- `guandan/ui/web/`: Flask routes, templates and browser code.
+- `guandan/service/`: authenticated application services, bounded scheduling, persistence and `/api/v1`.
+- `guandan/ui/web/`: transitional templates/browser code and retained research HTTP adapters.
+- `contracts/`: generated OpenAPI 3.1, algorithm metadata and synthetic frontend fixtures.
 - [Agent source](guandan/ai/): inspect player-view and decision interfaces before adding an algorithm.
 
 ## Status and boundaries
 
 An experimental decision system under development. Rule variants and approximations must be checked against the chosen competition rules; the older README's blanket “complete official rules” description is not a certification. Local fixes can be ahead of the public snapshot. Monte Carlo estimates and Elo depend on their seed set, opponents and evaluation budget, and are not claims of human-level or competitive superiority.
 
-Run the Flask application as a single process: game sessions, jobs and locks are in memory. Local configuration and evaluation history belong to the deployment. The LLM integration can incur provider charges and may fall back to a heuristic agent when unavailable; inspect the selected configuration and logs.
+Production uses one Gunicorn worker, HTTP threads and one bounded CPU process. Accepted actions, idempotency receipts and task outcomes are persisted; scheduling and short-lived teaching sessions remain process-local. Restarts recover committed games and interrupt unfinished calls. The LLM integration can incur provider charges and may fall back to a heuristic agent when unavailable; inspect the selected configuration and logs. Public B.AI network acceptance remains deferred.
+
+Frontend rebuilding is a separate phase after backend acceptance. New clients consume the [versioned API](contracts/openapi.json) and [synthetic examples](contracts/examples.json); the current pages remain available during the transition. [Development isolation and handoff](docs/ARCHITECTURE.md#124-opus-接入材料与开发隔离) describes accounts, launch boundaries and required workflows.
 
 ## Source and license
 

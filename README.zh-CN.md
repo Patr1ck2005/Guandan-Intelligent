@@ -41,6 +41,7 @@ start_web.bat
 打开 `http://127.0.0.1:8766`，按 [网页入口](WEB_ENTRY.md) 兑换本机初始化邀请。普通算法不需要模型服务；大模型在个人设置明确选择站点额度或个人 Key。密钥、应用数据库和本机 `config.json` 不应进入 Git。
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
@@ -51,7 +52,9 @@ python -m pytest
 - `guandan/`：卡牌、组合、规则、状态、计分与进贡流程。
 - `guandan/ai/`：玩家视角、候选枚举、评分及可插拔决策器。
 - `guandan/arena/`、`guandan/eval/`：场景、自对弈、指标及实验工具。
-- `guandan/ui/web/`：Flask 路由、模板和前端。
+- `guandan/service/`：认证、业务服务、调度、持久化与 `/api/v1`。
+- `guandan/ui/web/`：过渡期网页及保留的研究 HTTP 适配器。
+- `contracts/`：生成的 OpenAPI 3.1、算法目录及合成前端样例。
 - [智能体源码](guandan/ai/)：新增算法前先核对玩家视角与决策接口。
 
 ## 状态与边界
@@ -60,7 +63,7 @@ python -m pytest
 
 邀请制服务提供独立练习、真人同桌和 AI 补位。Flask/Gunicorn 使用一个应用 worker，算法由有界工作进程计算；牌局持久化，重启暂停并保留座位，未完成付费请求不会自动重发。LLM 不可用时记录合法回退，不视为模型成功。
 
-本机通过 Project Hub 启停；公网入口与验收边界见 [WEB_ENTRY](WEB_ENTRY.md) 和 [研究记录](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)。旧 Python 模块入口只保留为兼容接口，不部署到公网。
+本机通过 Project Hub 启停；公网入口与验收边界见 [WEB_ENTRY](WEB_ENTRY.md) 和 [研究记录](docs/RESEARCH_NOTES.md#backend-contract-v2--2026-10-28)。旧 Python 模块入口只保留为兼容接口，不部署到公网。新客户端按 [OpenAPI](contracts/openapi.json) 接入；Opus 在后端验收后负责前端重建，现有网页继续使用。开发隔离与交接见 [架构 §12](docs/ARCHITECTURE.md#12-backend-contract-v2--modular-monolith)，公网 B.AI 真实链路验收继续延期。
 
 ## 来源与许可
 

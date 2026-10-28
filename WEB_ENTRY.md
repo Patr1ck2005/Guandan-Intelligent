@@ -25,7 +25,7 @@ LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。�
 
 游戏、竞技场和仅管理员可用的 Eval Lab 共用服务模型白名单。游戏/竞技场右下角「分析此局面 · 教练」冻结本人视角，后台任务返回后可追问；出牌、过牌、还贡或换局后显示旧快照提示，不会自动落子。个人设置展示调用用量，未知费用保持未知。
 
-当前验收与公网部署状态见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)，服务合同见 [ARCHITECTURE §11](docs/ARCHITECTURE.md#11-public-service-v1)。历史 LLM 回执不能代替当前版本验收。
+当前后端验收与部署状态见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#backend-contract-v2--2026-10-28)，服务合同及前端开发隔离见 [ARCHITECTURE §12](docs/ARCHITECTURE.md#12-backend-contract-v2--modular-monolith)。新客户端使用 `/api/v1`、Cookie/CSRF、统一异步任务及版本化局面；OpenAPI 与合成样例位于 `contracts/`。现有网页继续使用，新前端尚未替换。开发测试安装 `requirements-dev.txt`，生产使用已锁定的 deploy/requirements.lock。历史 LLM 回执不能代替当前版本验收。
 
 公网管理员初始化：在服务器 `/opt/guandan/current` 运行 `runuser -u guandan -- /opt/guandan/venv/bin/python -m guandan.service.manage invite --data /var/lib/guandan --role admin`。一次性邀请写入 `/var/lib/guandan/private/latest-invite.txt`，7 天有效，在 `/login` 填入并自行设置账号密码；不要把邀请或私有文件放进 Git。当前操作员交付副本在本机 `instance/service/private/public-owner-invite.txt`。
 

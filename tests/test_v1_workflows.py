@@ -1,5 +1,6 @@
 """Versioned response contracts across teaching, settings and research flows."""
 import json
+import copy
 import time
 import uuid
 import httpx
@@ -90,7 +91,7 @@ def test_profile_change_while_waiting_does_not_charge(foundation):
     store,vault,user=foundation
     chosen=dict(profile='bai',model='deepseek-v4.1-flash',funding='site')
     call=Call(store,user.id,chosen,'test')
-    values=profiles(store);values['bai']=dict(values['bai'],api_base_url='https://changed.example/v1')
+    values=copy.deepcopy(profiles(store));values['bai']=dict(values['bai'],api_base_url='https://changed.example/v1')
     store.set_setting('profiles',values)
     with pytest.raises(QuotaError):call.begin(LLMConfig(provider='bai',api_key='unused'))
     assert store.one('SELECT count(*) n FROM calls')['n']==0

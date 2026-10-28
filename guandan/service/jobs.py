@@ -39,6 +39,16 @@ class Jobs:
             account=self.store.one('SELECT active FROM users WHERE id=?',(owner,))
             if account is not None and not account['active']:
                 raise BusyError('账号已停用')
+            if self.pending:
+                # A completed response is already observable before its worker
+                # finishes diagnostics. It must immediately admit a follow-up.
+                # Cancelled workers remain reserved until actual I/O has ended.
+                marks=','.join('?' for _ in self.pending)
+                finished=self.store.all("SELECT id FROM tasks WHERE id IN ("+marks+
+                    ") AND status IN ('complete','failed')",tuple(self.pending))
+                for row in finished:
+                    self.pending.pop(row['id'],None)
+                    self.priorities.pop(row['id'],None)
             if time.time()-self.last_cleanup>300:
                 self.expire()
                 self.last_cleanup=time.time()

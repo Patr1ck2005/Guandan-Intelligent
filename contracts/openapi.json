@@ -8459,7 +8459,17 @@
           "selection"
         ],
         "title": "Preferences",
-        "type": "object"
+        "type": "object",
+        "examples": [
+          {
+            "selection": {
+              "profile": "bai",
+              "model": "deepseek-v4.1-flash",
+              "funding": "personal",
+              "speed": "standard"
+            }
+          }
+        ]
       },
       "PublicProfile": {
         "additionalProperties": false,
@@ -8724,7 +8734,18 @@
           "cost_usd"
         ],
         "title": "Usage",
-        "type": "object"
+        "type": "object",
+        "examples": [
+          {
+            "day": "2026-10-28",
+            "timezone": "Asia/Singapore",
+            "site_remaining": 20,
+            "per_user_limit": 20,
+            "site_limit": 200,
+            "calls": [],
+            "cost_usd": null
+          }
+        ]
       },
       "Action": {
         "additionalProperties": false,
@@ -8944,7 +8965,695 @@
           "model_name"
         ],
         "title": "Analysis",
-        "type": "object"
+        "type": "object",
+        "examples": [
+          {
+            "candidates": [
+              {
+                "combo_type": "PAIR",
+                "cards": [
+                  "H3",
+                  "S3"
+                ],
+                "card_ids": [
+                  27,
+                  94
+                ],
+                "score": 9.64,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+                "detail": {
+                  "terms": {
+                    "tempo": 8.0,
+                    "usage": 0.64,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": 9.6,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "PAIR",
+                "cards": [
+                  "H4",
+                  "H4"
+                ],
+                "card_ids": [
+                  28,
+                  82
+                ],
+                "score": 9.64,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+                "detail": {
+                  "terms": {
+                    "tempo": 8.0,
+                    "usage": 0.64,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": 9.6,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE_PAIR",
+                "cards": [
+                  "H4",
+                  "H4",
+                  "S4",
+                  "CQ",
+                  "DQ"
+                ],
+                "card_ids": [
+                  28,
+                  82,
+                  95,
+                  10,
+                  23
+                ],
+                "score": 2.6,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=2.6",
+                "detail": {
+                  "terms": {
+                    "tempo": 0.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": 2.6,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "SINGLE",
+                "cards": [
+                  "D3"
+                ],
+                "card_ids": [
+                  68
+                ],
+                "score": 1.32,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=1.3",
+                "detail": {
+                  "terms": {
+                    "tempo": 0.0,
+                    "usage": 0.32,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": 1.3,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "NORMAL_BOMB",
+                "cards": [
+                  "H4",
+                  "H4",
+                  "S4",
+                  "H2"
+                ],
+                "card_ids": [
+                  28,
+                  82,
+                  95,
+                  80
+                ],
+                "score": -2.7199999999999998,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-2.7",
+                "detail": {
+                  "terms": {
+                    "tempo": 0.0,
+                    "usage": 1.28,
+                    "bomb": -5.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -2.7,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "NORMAL_BOMB",
+                "cards": [
+                  "CQ",
+                  "DQ",
+                  "HQ",
+                  "H2"
+                ],
+                "card_ids": [
+                  10,
+                  23,
+                  90,
+                  80
+                ],
+                "score": -2.7199999999999998,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-2.7",
+                "detail": {
+                  "terms": {
+                    "tempo": 0.0,
+                    "usage": 1.28,
+                    "bomb": -5.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -2.7,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "NORMAL_BOMB",
+                "cards": [
+                  "CK",
+                  "DK",
+                  "HK",
+                  "H2"
+                ],
+                "card_ids": [
+                  11,
+                  24,
+                  37,
+                  80
+                ],
+                "score": -3.2199999999999998,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-3.2",
+                "detail": {
+                  "terms": {
+                    "tempo": 0.0,
+                    "usage": 1.28,
+                    "bomb": -5.0,
+                    "team": 0.0,
+                    "control": 0.5
+                  },
+                  "total_score": -3.2,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE_PAIR",
+                "cards": [
+                  "CQ",
+                  "DQ",
+                  "HQ",
+                  "H8",
+                  "C8"
+                ],
+                "card_ids": [
+                  10,
+                  23,
+                  90,
+                  86,
+                  60
+                ],
+                "score": -5.4,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-5.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -8.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -5.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE",
+                "cards": [
+                  "H4",
+                  "H4",
+                  "S4"
+                ],
+                "card_ids": [
+                  28,
+                  82,
+                  95
+                ],
+                "score": -6.04,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-6.0",
+                "detail": {
+                  "terms": {
+                    "tempo": -8.0,
+                    "usage": 0.96,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -6.0,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "PAIR",
+                "cards": [
+                  "S6",
+                  "D6"
+                ],
+                "card_ids": [
+                  97,
+                  17
+                ],
+                "score": -6.36,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-6.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -8.0,
+                    "usage": 0.64,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -6.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "PAIR",
+                "cards": [
+                  "H7",
+                  "H7"
+                ],
+                "card_ids": [
+                  85,
+                  31
+                ],
+                "score": -6.36,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-6.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -8.0,
+                    "usage": 0.64,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -6.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  "HA",
+                  "S2",
+                  "H3",
+                  "S3",
+                  "H2",
+                  "H2"
+                ],
+                "card_ids": [
+                  92,
+                  39,
+                  27,
+                  94,
+                  80,
+                  80
+                ],
+                "score": -13.08,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-13.1",
+                "detail": {
+                  "terms": {
+                    "tempo": -16.0,
+                    "usage": 1.92,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -13.1,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "CONSECUTIVE_TRIPLES",
+                "cards": [
+                  "S2",
+                  "S2",
+                  "H3",
+                  "S3",
+                  "D3",
+                  "H2"
+                ],
+                "card_ids": [
+                  39,
+                  93,
+                  27,
+                  94,
+                  68,
+                  80
+                ],
+                "score": -13.08,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-13.1",
+                "detail": {
+                  "terms": {
+                    "tempo": -16.0,
+                    "usage": 1.92,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -13.1,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE",
+                "cards": [
+                  "H3",
+                  "S3",
+                  "D3"
+                ],
+                "card_ids": [
+                  27,
+                  94,
+                  68
+                ],
+                "score": -14.04,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-14.0",
+                "detail": {
+                  "terms": {
+                    "tempo": -16.0,
+                    "usage": 0.96,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -14.0,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE_PAIR",
+                "cards": [
+                  "H3",
+                  "S3",
+                  "D3",
+                  "CQ",
+                  "DQ"
+                ],
+                "card_ids": [
+                  27,
+                  94,
+                  68,
+                  10,
+                  23
+                ],
+                "score": -21.4,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-21.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -21.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "STRAIGHT",
+                "cards": [
+                  "H5",
+                  "S6",
+                  "H7",
+                  "H8",
+                  "H2"
+                ],
+                "card_ids": [
+                  83,
+                  97,
+                  85,
+                  86,
+                  80
+                ],
+                "score": -21.4,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-21.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -21.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE_PAIR",
+                "cards": [
+                  "CK",
+                  "DK",
+                  "HK",
+                  "CQ",
+                  "DQ"
+                ],
+                "card_ids": [
+                  11,
+                  24,
+                  37,
+                  10,
+                  23
+                ],
+                "score": -21.9,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-21.9",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": 0.5
+                  },
+                  "total_score": -21.9,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "SINGLE",
+                "cards": [
+                  "H2"
+                ],
+                "card_ids": [
+                  80
+                ],
+                "score": -24.68,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-24.7",
+                "detail": {
+                  "terms": {
+                    "tempo": -16.0,
+                    "usage": 0.32,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": -9.0
+                  },
+                  "total_score": -24.7,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "PAIR",
+                "cards": [
+                  "S2",
+                  "H2"
+                ],
+                "card_ids": [
+                  39,
+                  80
+                ],
+                "score": -26.36,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-26.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -8.0,
+                    "usage": 0.64,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": -19.0
+                  },
+                  "total_score": -26.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "NORMAL_BOMB",
+                "cards": [
+                  "H3",
+                  "S3",
+                  "D3",
+                  "H2"
+                ],
+                "card_ids": [
+                  27,
+                  94,
+                  68,
+                  80
+                ],
+                "score": -26.72,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-26.7",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 1.28,
+                    "bomb": -5.0,
+                    "team": 0.0,
+                    "control": 1.0
+                  },
+                  "total_score": -26.7,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE_PAIR",
+                "cards": [
+                  "S2",
+                  "S2",
+                  "CQ",
+                  "DQ",
+                  "H2"
+                ],
+                "card_ids": [
+                  39,
+                  93,
+                  10,
+                  23,
+                  80
+                ],
+                "score": -43.4,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-43.4",
+                "detail": {
+                  "terms": {
+                    "tempo": -16.0,
+                    "usage": 1.6,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": -29.0
+                  },
+                  "total_score": -43.4,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "TRIPLE",
+                "cards": [
+                  "S2",
+                  "S2",
+                  "H2"
+                ],
+                "card_ids": [
+                  39,
+                  93,
+                  80
+                ],
+                "score": -52.04,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-52.0",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 0.96,
+                    "bomb": 0.0,
+                    "team": 0.0,
+                    "control": -29.0
+                  },
+                  "total_score": -52.0,
+                  "value_kind": "heuristic_score"
+                }
+              },
+              {
+                "combo_type": "NORMAL_BOMB",
+                "cards": [
+                  "S2",
+                  "S2",
+                  "H2",
+                  "H2"
+                ],
+                "card_ids": [
+                  39,
+                  93,
+                  80,
+                  80
+                ],
+                "score": -66.72,
+                "win_rate": null,
+                "reasoning": "tempo+炸弹纪律+团队+控制=-66.7",
+                "detail": {
+                  "terms": {
+                    "tempo": -24.0,
+                    "usage": 1.28,
+                    "bomb": -5.0,
+                    "team": 0.0,
+                    "control": -39.0
+                  },
+                  "total_score": -66.7,
+                  "value_kind": "heuristic_score"
+                }
+              }
+            ],
+            "choice": {
+              "combo_type": "PAIR",
+              "cards": [
+                "H3",
+                "S3"
+              ],
+              "card_ids": [
+                27,
+                94
+              ],
+              "score": 9.64,
+              "win_rate": null,
+              "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+              "detail": {
+                "terms": {
+                  "tempo": 8.0,
+                  "usage": 0.64,
+                  "bomb": 0.0,
+                  "team": 0.0,
+                  "control": 1.0
+                },
+                "total_score": 9.6,
+                "value_kind": "heuristic_score"
+              }
+            },
+            "pass_chosen": false,
+            "metrics": {
+              "elapsed_ms": 25.0
+            },
+            "model_name": "BlindScorer",
+            "room_id": "demo-room",
+            "state_revision": 1,
+            "task_id": "demo-task"
+          }
+        ]
       },
       "AnalysisPayload": {
         "additionalProperties": false,
@@ -11051,133 +11760,6 @@
               "rules_version": "sequences-bombs-20261015"
             },
             "result_expired": false
-          },
-          {
-            "task_id": "demo-task",
-            "status": "running",
-            "kind": "llm",
-            "room_id": "demo-room",
-            "state_revision": 1,
-            "created_at": 0.0,
-            "started_at": 1.0,
-            "ended_at": null,
-            "queued_ms": 1000.0,
-            "compute_ms": 0.0,
-            "network_ms": 1250.0,
-            "commit_ms": 2.0,
-            "result": null,
-            "error": null,
-            "metadata": {
-              "operation": "coach_answer",
-              "rules_version": "sequences-bombs-20261015"
-            },
-            "result_expired": false
-          },
-          {
-            "task_id": "demo-task",
-            "status": "complete",
-            "kind": "llm",
-            "room_id": "demo-room",
-            "state_revision": 1,
-            "created_at": 0.0,
-            "started_at": 1.0,
-            "ended_at": 3.0,
-            "queued_ms": 1000.0,
-            "compute_ms": 0.0,
-            "network_ms": 1250.0,
-            "commit_ms": 2.0,
-            "result": {
-              "type": "coach_answer",
-              "value": {
-                "source": "room",
-                "room_id": "demo-room",
-                "state_revision": 1,
-                "session_id": "demo-session",
-                "snapshot_id": "bb47abf239c96ab74148",
-                "session_revision": 1,
-                "answer": "这是供界面开发的合成解释，请结合候选及规则事实展示。",
-                "candidate_ids": [
-                  0
-                ],
-                "explanation_kind": "generated_explanation",
-                "model": "synthetic",
-                "provider": "fixture",
-                "usage": {},
-                "elapsed_ms": 1250.0,
-                "cost_usd": null,
-                "stale": true,
-                "task_id": "demo-task"
-              }
-            },
-            "error": null,
-            "metadata": {
-              "operation": "coach_answer",
-              "rules_version": "sequences-bombs-20261015"
-            },
-            "result_expired": false
-          },
-          {
-            "task_id": "demo-task",
-            "status": "failed",
-            "kind": "llm",
-            "room_id": "demo-room",
-            "state_revision": 1,
-            "created_at": 0.0,
-            "started_at": 1.0,
-            "ended_at": 3.0,
-            "queued_ms": 1000.0,
-            "compute_ms": 0.0,
-            "network_ms": 1250.0,
-            "commit_ms": 2.0,
-            "result": null,
-            "error": "timeout",
-            "metadata": {
-              "operation": "coach_answer",
-              "rules_version": "sequences-bombs-20261015"
-            },
-            "result_expired": false
-          },
-          {
-            "task_id": "demo-task",
-            "status": "cancelled",
-            "kind": "llm",
-            "room_id": "demo-room",
-            "state_revision": 1,
-            "created_at": 0.0,
-            "started_at": 1.0,
-            "ended_at": 3.0,
-            "queued_ms": 1000.0,
-            "compute_ms": 0.0,
-            "network_ms": 1250.0,
-            "commit_ms": 2.0,
-            "result": null,
-            "error": null,
-            "metadata": {
-              "operation": "coach_answer",
-              "rules_version": "sequences-bombs-20261015"
-            },
-            "result_expired": false
-          },
-          {
-            "task_id": "demo-task",
-            "status": "interrupted",
-            "kind": "llm",
-            "room_id": "demo-room",
-            "state_revision": 1,
-            "created_at": 0.0,
-            "started_at": 1.0,
-            "ended_at": 3.0,
-            "queued_ms": 1000.0,
-            "compute_ms": 0.0,
-            "network_ms": 1250.0,
-            "commit_ms": 2.0,
-            "result": null,
-            "error": "restart_interrupted",
-            "metadata": {
-              "operation": "coach_answer",
-              "rules_version": "sequences-bombs-20261015"
-            },
-            "result_expired": false
           }
         ]
       },
@@ -12008,7 +12590,320 @@
           "pass_count"
         ],
         "title": "SimulatorSnapshot",
-        "type": "object"
+        "type": "object",
+        "examples": [
+          {
+            "sim_id": "demo-simulator",
+            "state_revision": 1,
+            "players": [
+              {
+                "id": 0,
+                "name": "你",
+                "hand_size": 6,
+                "hand": [
+                  {
+                    "id": 6,
+                    "display": "C8",
+                    "rank": 8,
+                    "rank_name": "8",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 19,
+                    "display": "D8",
+                    "rank": 8,
+                    "rank_name": "8",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 1,
+                    "display": "C3",
+                    "rank": 3,
+                    "rank_name": "3",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 14,
+                    "display": "D3",
+                    "rank": 3,
+                    "rank_name": "3",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 4,
+                    "display": "C6",
+                    "rank": 6,
+                    "rank_name": "6",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 5,
+                    "display": "C7",
+                    "rank": 7,
+                    "rank_name": "7",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  }
+                ],
+                "finished": false,
+                "is_current": false
+              },
+              {
+                "id": 1,
+                "name": "右家",
+                "hand_size": 4,
+                "hand": [
+                  {
+                    "id": 2,
+                    "display": "C4",
+                    "rank": 4,
+                    "rank_name": "4",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 15,
+                    "display": "D4",
+                    "rank": 4,
+                    "rank_name": "4",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 7,
+                    "display": "C9",
+                    "rank": 9,
+                    "rank_name": "9",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 8,
+                    "display": "C10",
+                    "rank": 10,
+                    "rank_name": "10",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  }
+                ],
+                "finished": false,
+                "is_current": false
+              },
+              {
+                "id": 2,
+                "name": "对家",
+                "hand_size": 6,
+                "hand": [
+                  {
+                    "id": 21,
+                    "display": "D10",
+                    "rank": 10,
+                    "rank_name": "10",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 34,
+                    "display": "H10",
+                    "rank": 10,
+                    "rank_name": "10",
+                    "suit": 2,
+                    "suit_name": "H",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 9,
+                    "display": "CJ",
+                    "rank": 11,
+                    "rank_name": "J",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 22,
+                    "display": "DJ",
+                    "rank": 11,
+                    "rank_name": "J",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 11,
+                    "display": "CK",
+                    "rank": 13,
+                    "rank_name": "K",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 12,
+                    "display": "CA",
+                    "rank": 14,
+                    "rank_name": "A",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  }
+                ],
+                "finished": false,
+                "is_current": true
+              },
+              {
+                "id": 3,
+                "name": "左家",
+                "hand_size": 4,
+                "hand": [
+                  {
+                    "id": 10,
+                    "display": "CQ",
+                    "rank": 12,
+                    "rank_name": "Q",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 23,
+                    "display": "DQ",
+                    "rank": 12,
+                    "rank_name": "Q",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 3,
+                    "display": "C5",
+                    "rank": 5,
+                    "rank_name": "5",
+                    "suit": 0,
+                    "suit_name": "C",
+                    "is_wild": false,
+                    "is_joker": false
+                  },
+                  {
+                    "id": 17,
+                    "display": "D6",
+                    "rank": 6,
+                    "rank_name": "6",
+                    "suit": 1,
+                    "suit_name": "D",
+                    "is_wild": false,
+                    "is_joker": false
+                  }
+                ],
+                "finished": false,
+                "is_current": false
+              }
+            ],
+            "table_combo": {
+              "type": "PAIR",
+              "type_cn": "对子",
+              "cards": [
+                {
+                  "id": 16,
+                  "display": "D5",
+                  "rank": 5,
+                  "rank_name": "5",
+                  "suit": 1,
+                  "suit_name": "D",
+                  "is_wild": false,
+                  "is_joker": false
+                },
+                {
+                  "id": 29,
+                  "display": "H5",
+                  "rank": 5,
+                  "rank_name": "5",
+                  "suit": 2,
+                  "suit_name": "H",
+                  "is_wild": false,
+                  "is_joker": false
+                }
+              ],
+              "length": 2,
+              "last_player": 1
+            },
+            "trick_history": [
+              {
+                "player": 1,
+                "pass": false,
+                "combo": {
+                  "type": "PAIR",
+                  "type_cn": "对子",
+                  "cards": [
+                    {
+                      "id": 16,
+                      "display": "D5",
+                      "rank": 5,
+                      "rank_name": "5",
+                      "suit": 1,
+                      "suit_name": "D",
+                      "is_wild": false,
+                      "is_joker": false
+                    },
+                    {
+                      "id": 29,
+                      "display": "H5",
+                      "rank": 5,
+                      "rank_name": "5",
+                      "suit": 2,
+                      "suit_name": "H",
+                      "is_wild": false,
+                      "is_joker": false
+                    }
+                  ],
+                  "length": 2
+                }
+              }
+            ],
+            "current_player": 2,
+            "trick_number": 1,
+            "can_pass": true,
+            "round_over": false,
+            "level": 2,
+            "finished_positions": [],
+            "trick_leader": 1,
+            "pass_count": 0
+          }
+        ]
       },
       "ScenarioInit": {
         "additionalProperties": false,
@@ -12907,7 +13802,7 @@
             "owner": "demo-user",
             "viewer_id": "demo-user",
             "seat": 0,
-            "status": "active",
+            "status": "lobby",
             "mode": "practice",
             "ai": "blind",
             "selection": null,
@@ -12922,147 +13817,7 @@
                 "online": true
               }
             ],
-            "game": {
-              "player_id": 0,
-              "teammate_id": 2,
-              "level": 2,
-              "round": 1,
-              "trick": 1,
-              "current_player": 0,
-              "hand": [
-                {
-                  "id": 10,
-                  "display": "CQ"
-                },
-                {
-                  "id": 86,
-                  "display": "H8"
-                },
-                {
-                  "id": 11,
-                  "display": "CK"
-                },
-                {
-                  "id": 92,
-                  "display": "HA"
-                },
-                {
-                  "id": 27,
-                  "display": "H3"
-                },
-                {
-                  "id": 89,
-                  "display": "HJ"
-                },
-                {
-                  "id": 85,
-                  "display": "H7"
-                },
-                {
-                  "id": 97,
-                  "display": "S6"
-                },
-                {
-                  "id": 24,
-                  "display": "DK"
-                },
-                {
-                  "id": 28,
-                  "display": "H4"
-                },
-                {
-                  "id": 31,
-                  "display": "H7"
-                },
-                {
-                  "id": 94,
-                  "display": "S3"
-                },
-                {
-                  "id": 9,
-                  "display": "CJ"
-                },
-                {
-                  "id": 60,
-                  "display": "C8"
-                },
-                {
-                  "id": 82,
-                  "display": "H4"
-                },
-                {
-                  "id": 39,
-                  "display": "S2"
-                },
-                {
-                  "id": 83,
-                  "display": "H5"
-                },
-                {
-                  "id": 37,
-                  "display": "HK"
-                },
-                {
-                  "id": 23,
-                  "display": "DQ"
-                },
-                {
-                  "id": 95,
-                  "display": "S4"
-                },
-                {
-                  "id": 90,
-                  "display": "HQ"
-                },
-                {
-                  "id": 62,
-                  "display": "C10"
-                },
-                {
-                  "id": 68,
-                  "display": "D3"
-                },
-                {
-                  "id": 17,
-                  "display": "D6"
-                },
-                {
-                  "id": 80,
-                  "display": "H2"
-                },
-                {
-                  "id": 106,
-                  "display": "SJ"
-                },
-                {
-                  "id": 93,
-                  "display": "S2"
-                }
-              ],
-              "other_hand_sizes": {
-                "1": 27,
-                "2": 27,
-                "3": 27
-              },
-              "finished": [],
-              "played_cards": [],
-              "table": {
-                "combo": null,
-                "last_player": -1,
-                "leader": 0,
-                "passes": 0
-              },
-              "actions": [],
-              "tribute": [],
-              "round_over": false,
-              "levels": [
-                2,
-                2
-              ],
-              "results": [],
-              "winner": null,
-              "pending_returns": []
-            },
+            "game": null,
             "thinking": false,
             "turn_deadline": 120.0,
             "pause_reason": null,

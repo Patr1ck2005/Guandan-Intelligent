@@ -12,6 +12,38 @@
         "csrf_token": "synthetic-csrf-not-valid"
       }
     },
+    "room_lobby": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 1,
+        "task_id": null,
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "lobby",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": null,
+        "thinking": false,
+        "turn_deadline": 120.0,
+        "pause_reason": null,
+        "metrics": []
+      }
+    },
     "room": {
       "schema": "Room",
       "value": {
@@ -182,6 +214,1039 @@
         "turn_deadline": 120.0,
         "pause_reason": null,
         "metrics": []
+      }
+    },
+    "room_thinking": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 1,
+        "task_id": "demo-task",
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "active",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 2,
+          "round": 1,
+          "trick": 1,
+          "current_player": 0,
+          "hand": [
+            {
+              "id": 10,
+              "display": "CQ"
+            },
+            {
+              "id": 86,
+              "display": "H8"
+            },
+            {
+              "id": 11,
+              "display": "CK"
+            },
+            {
+              "id": 92,
+              "display": "HA"
+            },
+            {
+              "id": 27,
+              "display": "H3"
+            },
+            {
+              "id": 89,
+              "display": "HJ"
+            },
+            {
+              "id": 85,
+              "display": "H7"
+            },
+            {
+              "id": 97,
+              "display": "S6"
+            },
+            {
+              "id": 24,
+              "display": "DK"
+            },
+            {
+              "id": 28,
+              "display": "H4"
+            },
+            {
+              "id": 31,
+              "display": "H7"
+            },
+            {
+              "id": 94,
+              "display": "S3"
+            },
+            {
+              "id": 9,
+              "display": "CJ"
+            },
+            {
+              "id": 60,
+              "display": "C8"
+            },
+            {
+              "id": 82,
+              "display": "H4"
+            },
+            {
+              "id": 39,
+              "display": "S2"
+            },
+            {
+              "id": 83,
+              "display": "H5"
+            },
+            {
+              "id": 37,
+              "display": "HK"
+            },
+            {
+              "id": 23,
+              "display": "DQ"
+            },
+            {
+              "id": 95,
+              "display": "S4"
+            },
+            {
+              "id": 90,
+              "display": "HQ"
+            },
+            {
+              "id": 62,
+              "display": "C10"
+            },
+            {
+              "id": 68,
+              "display": "D3"
+            },
+            {
+              "id": 17,
+              "display": "D6"
+            },
+            {
+              "id": 80,
+              "display": "H2"
+            },
+            {
+              "id": 106,
+              "display": "SJ"
+            },
+            {
+              "id": 93,
+              "display": "S2"
+            }
+          ],
+          "other_hand_sizes": {
+            "1": 27,
+            "2": 27,
+            "3": 27
+          },
+          "finished": [],
+          "played_cards": [],
+          "table": {
+            "combo": null,
+            "last_player": -1,
+            "leader": 0,
+            "passes": 0
+          },
+          "actions": [],
+          "tribute": [],
+          "round_over": false,
+          "levels": [
+            2,
+            2
+          ],
+          "results": [],
+          "winner": null,
+          "pending_returns": []
+        },
+        "thinking": true,
+        "turn_deadline": 120.0,
+        "pause_reason": null,
+        "metrics": []
+      }
+    },
+    "room_paused": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 1,
+        "task_id": null,
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "paused",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 2,
+          "round": 1,
+          "trick": 1,
+          "current_player": 0,
+          "hand": [
+            {
+              "id": 10,
+              "display": "CQ"
+            },
+            {
+              "id": 86,
+              "display": "H8"
+            },
+            {
+              "id": 11,
+              "display": "CK"
+            },
+            {
+              "id": 92,
+              "display": "HA"
+            },
+            {
+              "id": 27,
+              "display": "H3"
+            },
+            {
+              "id": 89,
+              "display": "HJ"
+            },
+            {
+              "id": 85,
+              "display": "H7"
+            },
+            {
+              "id": 97,
+              "display": "S6"
+            },
+            {
+              "id": 24,
+              "display": "DK"
+            },
+            {
+              "id": 28,
+              "display": "H4"
+            },
+            {
+              "id": 31,
+              "display": "H7"
+            },
+            {
+              "id": 94,
+              "display": "S3"
+            },
+            {
+              "id": 9,
+              "display": "CJ"
+            },
+            {
+              "id": 60,
+              "display": "C8"
+            },
+            {
+              "id": 82,
+              "display": "H4"
+            },
+            {
+              "id": 39,
+              "display": "S2"
+            },
+            {
+              "id": 83,
+              "display": "H5"
+            },
+            {
+              "id": 37,
+              "display": "HK"
+            },
+            {
+              "id": 23,
+              "display": "DQ"
+            },
+            {
+              "id": 95,
+              "display": "S4"
+            },
+            {
+              "id": 90,
+              "display": "HQ"
+            },
+            {
+              "id": 62,
+              "display": "C10"
+            },
+            {
+              "id": 68,
+              "display": "D3"
+            },
+            {
+              "id": 17,
+              "display": "D6"
+            },
+            {
+              "id": 80,
+              "display": "H2"
+            },
+            {
+              "id": 106,
+              "display": "SJ"
+            },
+            {
+              "id": 93,
+              "display": "S2"
+            }
+          ],
+          "other_hand_sizes": {
+            "1": 27,
+            "2": 27,
+            "3": 27
+          },
+          "finished": [],
+          "played_cards": [],
+          "table": {
+            "combo": null,
+            "last_player": -1,
+            "leader": 0,
+            "passes": 0
+          },
+          "actions": [],
+          "tribute": [],
+          "round_over": false,
+          "levels": [
+            2,
+            2
+          ],
+          "results": [],
+          "winner": null,
+          "pending_returns": []
+        },
+        "thinking": false,
+        "turn_deadline": 120.0,
+        "pause_reason": "restart",
+        "metrics": []
+      }
+    },
+    "analysis": {
+      "schema": "Analysis",
+      "value": {
+        "candidates": [
+          {
+            "combo_type": "PAIR",
+            "cards": [
+              "H3",
+              "S3"
+            ],
+            "card_ids": [
+              27,
+              94
+            ],
+            "score": 9.64,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+            "detail": {
+              "terms": {
+                "tempo": 8.0,
+                "usage": 0.64,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": 9.6,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "PAIR",
+            "cards": [
+              "H4",
+              "H4"
+            ],
+            "card_ids": [
+              28,
+              82
+            ],
+            "score": 9.64,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+            "detail": {
+              "terms": {
+                "tempo": 8.0,
+                "usage": 0.64,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": 9.6,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE_PAIR",
+            "cards": [
+              "H4",
+              "H4",
+              "S4",
+              "CQ",
+              "DQ"
+            ],
+            "card_ids": [
+              28,
+              82,
+              95,
+              10,
+              23
+            ],
+            "score": 2.6,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=2.6",
+            "detail": {
+              "terms": {
+                "tempo": 0.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": 2.6,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "SINGLE",
+            "cards": [
+              "D3"
+            ],
+            "card_ids": [
+              68
+            ],
+            "score": 1.32,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=1.3",
+            "detail": {
+              "terms": {
+                "tempo": 0.0,
+                "usage": 0.32,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": 1.3,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "NORMAL_BOMB",
+            "cards": [
+              "H4",
+              "H4",
+              "S4",
+              "H2"
+            ],
+            "card_ids": [
+              28,
+              82,
+              95,
+              80
+            ],
+            "score": -2.7199999999999998,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-2.7",
+            "detail": {
+              "terms": {
+                "tempo": 0.0,
+                "usage": 1.28,
+                "bomb": -5.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -2.7,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "NORMAL_BOMB",
+            "cards": [
+              "CQ",
+              "DQ",
+              "HQ",
+              "H2"
+            ],
+            "card_ids": [
+              10,
+              23,
+              90,
+              80
+            ],
+            "score": -2.7199999999999998,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-2.7",
+            "detail": {
+              "terms": {
+                "tempo": 0.0,
+                "usage": 1.28,
+                "bomb": -5.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -2.7,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "NORMAL_BOMB",
+            "cards": [
+              "CK",
+              "DK",
+              "HK",
+              "H2"
+            ],
+            "card_ids": [
+              11,
+              24,
+              37,
+              80
+            ],
+            "score": -3.2199999999999998,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-3.2",
+            "detail": {
+              "terms": {
+                "tempo": 0.0,
+                "usage": 1.28,
+                "bomb": -5.0,
+                "team": 0.0,
+                "control": 0.5
+              },
+              "total_score": -3.2,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE_PAIR",
+            "cards": [
+              "CQ",
+              "DQ",
+              "HQ",
+              "H8",
+              "C8"
+            ],
+            "card_ids": [
+              10,
+              23,
+              90,
+              86,
+              60
+            ],
+            "score": -5.4,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-5.4",
+            "detail": {
+              "terms": {
+                "tempo": -8.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -5.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE",
+            "cards": [
+              "H4",
+              "H4",
+              "S4"
+            ],
+            "card_ids": [
+              28,
+              82,
+              95
+            ],
+            "score": -6.04,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-6.0",
+            "detail": {
+              "terms": {
+                "tempo": -8.0,
+                "usage": 0.96,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -6.0,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "PAIR",
+            "cards": [
+              "S6",
+              "D6"
+            ],
+            "card_ids": [
+              97,
+              17
+            ],
+            "score": -6.36,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-6.4",
+            "detail": {
+              "terms": {
+                "tempo": -8.0,
+                "usage": 0.64,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -6.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "PAIR",
+            "cards": [
+              "H7",
+              "H7"
+            ],
+            "card_ids": [
+              85,
+              31
+            ],
+            "score": -6.36,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-6.4",
+            "detail": {
+              "terms": {
+                "tempo": -8.0,
+                "usage": 0.64,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -6.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "CONSECUTIVE_PAIRS",
+            "cards": [
+              "HA",
+              "S2",
+              "H3",
+              "S3",
+              "H2",
+              "H2"
+            ],
+            "card_ids": [
+              92,
+              39,
+              27,
+              94,
+              80,
+              80
+            ],
+            "score": -13.08,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-13.1",
+            "detail": {
+              "terms": {
+                "tempo": -16.0,
+                "usage": 1.92,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -13.1,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "CONSECUTIVE_TRIPLES",
+            "cards": [
+              "S2",
+              "S2",
+              "H3",
+              "S3",
+              "D3",
+              "H2"
+            ],
+            "card_ids": [
+              39,
+              93,
+              27,
+              94,
+              68,
+              80
+            ],
+            "score": -13.08,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-13.1",
+            "detail": {
+              "terms": {
+                "tempo": -16.0,
+                "usage": 1.92,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -13.1,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE",
+            "cards": [
+              "H3",
+              "S3",
+              "D3"
+            ],
+            "card_ids": [
+              27,
+              94,
+              68
+            ],
+            "score": -14.04,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-14.0",
+            "detail": {
+              "terms": {
+                "tempo": -16.0,
+                "usage": 0.96,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -14.0,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE_PAIR",
+            "cards": [
+              "H3",
+              "S3",
+              "D3",
+              "CQ",
+              "DQ"
+            ],
+            "card_ids": [
+              27,
+              94,
+              68,
+              10,
+              23
+            ],
+            "score": -21.4,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-21.4",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -21.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "STRAIGHT",
+            "cards": [
+              "H5",
+              "S6",
+              "H7",
+              "H8",
+              "H2"
+            ],
+            "card_ids": [
+              83,
+              97,
+              85,
+              86,
+              80
+            ],
+            "score": -21.4,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-21.4",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -21.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE_PAIR",
+            "cards": [
+              "CK",
+              "DK",
+              "HK",
+              "CQ",
+              "DQ"
+            ],
+            "card_ids": [
+              11,
+              24,
+              37,
+              10,
+              23
+            ],
+            "score": -21.9,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-21.9",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": 0.5
+              },
+              "total_score": -21.9,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "SINGLE",
+            "cards": [
+              "H2"
+            ],
+            "card_ids": [
+              80
+            ],
+            "score": -24.68,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-24.7",
+            "detail": {
+              "terms": {
+                "tempo": -16.0,
+                "usage": 0.32,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": -9.0
+              },
+              "total_score": -24.7,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "PAIR",
+            "cards": [
+              "S2",
+              "H2"
+            ],
+            "card_ids": [
+              39,
+              80
+            ],
+            "score": -26.36,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-26.4",
+            "detail": {
+              "terms": {
+                "tempo": -8.0,
+                "usage": 0.64,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": -19.0
+              },
+              "total_score": -26.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "NORMAL_BOMB",
+            "cards": [
+              "H3",
+              "S3",
+              "D3",
+              "H2"
+            ],
+            "card_ids": [
+              27,
+              94,
+              68,
+              80
+            ],
+            "score": -26.72,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-26.7",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 1.28,
+                "bomb": -5.0,
+                "team": 0.0,
+                "control": 1.0
+              },
+              "total_score": -26.7,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE_PAIR",
+            "cards": [
+              "S2",
+              "S2",
+              "CQ",
+              "DQ",
+              "H2"
+            ],
+            "card_ids": [
+              39,
+              93,
+              10,
+              23,
+              80
+            ],
+            "score": -43.4,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-43.4",
+            "detail": {
+              "terms": {
+                "tempo": -16.0,
+                "usage": 1.6,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": -29.0
+              },
+              "total_score": -43.4,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "TRIPLE",
+            "cards": [
+              "S2",
+              "S2",
+              "H2"
+            ],
+            "card_ids": [
+              39,
+              93,
+              80
+            ],
+            "score": -52.04,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-52.0",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 0.96,
+                "bomb": 0.0,
+                "team": 0.0,
+                "control": -29.0
+              },
+              "total_score": -52.0,
+              "value_kind": "heuristic_score"
+            }
+          },
+          {
+            "combo_type": "NORMAL_BOMB",
+            "cards": [
+              "S2",
+              "S2",
+              "H2",
+              "H2"
+            ],
+            "card_ids": [
+              39,
+              93,
+              80,
+              80
+            ],
+            "score": -66.72,
+            "win_rate": null,
+            "reasoning": "tempo+炸弹纪律+团队+控制=-66.7",
+            "detail": {
+              "terms": {
+                "tempo": -24.0,
+                "usage": 1.28,
+                "bomb": -5.0,
+                "team": 0.0,
+                "control": -39.0
+              },
+              "total_score": -66.7,
+              "value_kind": "heuristic_score"
+            }
+          }
+        ],
+        "choice": {
+          "combo_type": "PAIR",
+          "cards": [
+            "H3",
+            "S3"
+          ],
+          "card_ids": [
+            27,
+            94
+          ],
+          "score": 9.64,
+          "win_rate": null,
+          "reasoning": "tempo+炸弹纪律+团队+控制=9.6",
+          "detail": {
+            "terms": {
+              "tempo": 8.0,
+              "usage": 0.64,
+              "bomb": 0.0,
+              "team": 0.0,
+              "control": 1.0
+            },
+            "total_score": 9.6,
+            "value_kind": "heuristic_score"
+          }
+        },
+        "pass_chosen": false,
+        "metrics": {
+          "elapsed_ms": 25.0
+        },
+        "model_name": "BlindScorer",
+        "room_id": "demo-room",
+        "state_revision": 1,
+        "task_id": "demo-task"
       }
     },
     "coach_snapshot": {
@@ -1236,6 +2301,3506 @@
           "request_id": "demo-request",
           "fields": []
         }
+      }
+    },
+    "room_round_over": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 2,
+        "task_id": null,
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "round_over",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 2,
+          "round": 1,
+          "trick": 15,
+          "current_player": 3,
+          "hand": [],
+          "other_hand_sizes": {
+            "1": 0,
+            "2": 0,
+            "3": 2
+          },
+          "finished": [
+            0,
+            1,
+            2
+          ],
+          "played_cards": [
+            27,
+            94,
+            2,
+            15,
+            42,
+            16,
+            30,
+            84,
+            43,
+            58,
+            10,
+            23,
+            90,
+            80,
+            79,
+            51,
+            38,
+            26,
+            59,
+            19,
+            20,
+            88,
+            48,
+            105,
+            12,
+            25,
+            66,
+            67,
+            14,
+            41,
+            96,
+            71,
+            68,
+            28,
+            83,
+            97,
+            85,
+            74,
+            21,
+            63,
+            103,
+            104,
+            34,
+            75,
+            101,
+            47,
+            44,
+            98,
+            6,
+            99,
+            100,
+            46,
+            81,
+            69,
+            17,
+            18,
+            76,
+            49,
+            11,
+            52,
+            53,
+            72,
+            5,
+            32,
+            73,
+            61,
+            33,
+            54,
+            0,
+            13,
+            40,
+            1,
+            55,
+            35,
+            22,
+            102,
+            77,
+            36,
+            64,
+            7,
+            87,
+            78,
+            50,
+            39,
+            93,
+            82,
+            95,
+            29,
+            3,
+            86,
+            60,
+            89,
+            9,
+            31,
+            91,
+            107,
+            56,
+            70,
+            62,
+            65,
+            92,
+            24,
+            37,
+            106,
+            57,
+            4
+          ],
+          "table": {
+            "combo": {
+              "type": "SINGLE",
+              "cards": [
+                4
+              ]
+            },
+            "last_player": 2,
+            "leader": 1,
+            "passes": 0
+          },
+          "actions": [
+            {
+              "seq": 0,
+              "trick": 1,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                27,
+                94
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 1,
+              "trick": 1,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                2,
+                15
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 2,
+              "trick": 1,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                42,
+                16
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 3,
+              "trick": 1,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                30,
+                84,
+                43,
+                58
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 4,
+              "trick": 1,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                10,
+                23,
+                90,
+                80
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 5,
+              "trick": 1,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                79,
+                51,
+                38,
+                26
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 6,
+              "trick": 1,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  79,
+                  51,
+                  38,
+                  26
+                ]
+              }
+            },
+            {
+              "seq": 7,
+              "trick": 1,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  79,
+                  51,
+                  38,
+                  26
+                ]
+              }
+            },
+            {
+              "seq": 8,
+              "trick": 1,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  79,
+                  51,
+                  38,
+                  26
+                ]
+              }
+            },
+            {
+              "seq": 9,
+              "trick": 2,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                59,
+                19,
+                20,
+                88,
+                48
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 10,
+              "trick": 2,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                105,
+                12,
+                25,
+                66
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 11,
+              "trick": 2,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  105,
+                  12,
+                  25,
+                  66
+                ]
+              }
+            },
+            {
+              "seq": 12,
+              "trick": 2,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  105,
+                  12,
+                  25,
+                  66
+                ]
+              }
+            },
+            {
+              "seq": 13,
+              "trick": 2,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  105,
+                  12,
+                  25,
+                  66
+                ]
+              }
+            },
+            {
+              "seq": 14,
+              "trick": 3,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                67,
+                14,
+                41,
+                96,
+                71
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 15,
+              "trick": 3,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "STRAIGHT",
+                "cards": [
+                  67,
+                  14,
+                  41,
+                  96,
+                  71
+                ]
+              }
+            },
+            {
+              "seq": 16,
+              "trick": 3,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                68,
+                28,
+                83,
+                97,
+                85
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 17,
+              "trick": 3,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                74,
+                21,
+                63,
+                103,
+                104
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 18,
+              "trick": 3,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                34,
+                75,
+                101,
+                47
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 19,
+              "trick": 3,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  34,
+                  75,
+                  101,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 20,
+              "trick": 3,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  34,
+                  75,
+                  101,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 21,
+              "trick": 3,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  34,
+                  75,
+                  101,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 22,
+              "trick": 4,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                44,
+                98,
+                6,
+                99,
+                100,
+                46
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 23,
+              "trick": 4,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  44,
+                  98,
+                  6,
+                  99,
+                  100,
+                  46
+                ]
+              }
+            },
+            {
+              "seq": 24,
+              "trick": 4,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  44,
+                  98,
+                  6,
+                  99,
+                  100,
+                  46
+                ]
+              }
+            },
+            {
+              "seq": 25,
+              "trick": 4,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  44,
+                  98,
+                  6,
+                  99,
+                  100,
+                  46
+                ]
+              }
+            },
+            {
+              "seq": 26,
+              "trick": 5,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                81
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 27,
+              "trick": 5,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                69
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 28,
+              "trick": 5,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                17
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 29,
+              "trick": 5,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                18
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 30,
+              "trick": 5,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                76
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 31,
+              "trick": 5,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                49
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 32,
+              "trick": 5,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                11
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 33,
+              "trick": 5,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  11
+                ]
+              }
+            },
+            {
+              "seq": 34,
+              "trick": 5,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                52
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 35,
+              "trick": 5,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                53
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 36,
+              "trick": 5,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  53
+                ]
+              }
+            },
+            {
+              "seq": 37,
+              "trick": 5,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  53
+                ]
+              }
+            },
+            {
+              "seq": 38,
+              "trick": 5,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  53
+                ]
+              }
+            },
+            {
+              "seq": 39,
+              "trick": 6,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                72,
+                5,
+                32,
+                73,
+                61,
+                33
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 40,
+              "trick": 6,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  72,
+                  5,
+                  32,
+                  73,
+                  61,
+                  33
+                ]
+              }
+            },
+            {
+              "seq": 41,
+              "trick": 6,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  72,
+                  5,
+                  32,
+                  73,
+                  61,
+                  33
+                ]
+              }
+            },
+            {
+              "seq": 42,
+              "trick": 6,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_PAIRS",
+                "cards": [
+                  72,
+                  5,
+                  32,
+                  73,
+                  61,
+                  33
+                ]
+              }
+            },
+            {
+              "seq": 43,
+              "trick": 7,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                54,
+                0,
+                13,
+                40,
+                1,
+                55
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 44,
+              "trick": 7,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_TRIPLES",
+                "cards": [
+                  54,
+                  0,
+                  13,
+                  40,
+                  1,
+                  55
+                ]
+              }
+            },
+            {
+              "seq": 45,
+              "trick": 7,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                35,
+                22,
+                102,
+                77,
+                36,
+                64
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 46,
+              "trick": 7,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_TRIPLES",
+                "cards": [
+                  35,
+                  22,
+                  102,
+                  77,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 47,
+              "trick": 7,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_TRIPLES",
+                "cards": [
+                  35,
+                  22,
+                  102,
+                  77,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 48,
+              "trick": 7,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "CONSECUTIVE_TRIPLES",
+                "cards": [
+                  35,
+                  22,
+                  102,
+                  77,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 49,
+              "trick": 8,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                7,
+                87
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 50,
+              "trick": 8,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  7,
+                  87
+                ]
+              }
+            },
+            {
+              "seq": 51,
+              "trick": 8,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                78,
+                50
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 52,
+              "trick": 8,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                39,
+                93
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 53,
+              "trick": 8,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  39,
+                  93
+                ]
+              }
+            },
+            {
+              "seq": 54,
+              "trick": 8,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  39,
+                  93
+                ]
+              }
+            },
+            {
+              "seq": 55,
+              "trick": 8,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  39,
+                  93
+                ]
+              }
+            },
+            {
+              "seq": 56,
+              "trick": 9,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                82,
+                95
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 57,
+              "trick": 9,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  82,
+                  95
+                ]
+              }
+            },
+            {
+              "seq": 58,
+              "trick": 9,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  82,
+                  95
+                ]
+              }
+            },
+            {
+              "seq": 59,
+              "trick": 9,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                29,
+                3
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 60,
+              "trick": 9,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                86,
+                60
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 61,
+              "trick": 9,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  86,
+                  60
+                ]
+              }
+            },
+            {
+              "seq": 62,
+              "trick": 9,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  86,
+                  60
+                ]
+              }
+            },
+            {
+              "seq": 63,
+              "trick": 9,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  86,
+                  60
+                ]
+              }
+            },
+            {
+              "seq": 64,
+              "trick": 10,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                89,
+                9
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 65,
+              "trick": 10,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  89,
+                  9
+                ]
+              }
+            },
+            {
+              "seq": 66,
+              "trick": 10,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  89,
+                  9
+                ]
+              }
+            },
+            {
+              "seq": 67,
+              "trick": 10,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  89,
+                  9
+                ]
+              }
+            },
+            {
+              "seq": 68,
+              "trick": 11,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                31
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 69,
+              "trick": 11,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                91
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 70,
+              "trick": 11,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                107
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 71,
+              "trick": 11,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 72,
+              "trick": 11,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 73,
+              "trick": 11,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 74,
+              "trick": 12,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                56
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 75,
+              "trick": 12,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                70
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 76,
+              "trick": 12,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                62
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 77,
+              "trick": 12,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  62
+                ]
+              }
+            },
+            {
+              "seq": 78,
+              "trick": 12,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  62
+                ]
+              }
+            },
+            {
+              "seq": 79,
+              "trick": 12,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                65
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 80,
+              "trick": 12,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                92
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 81,
+              "trick": 12,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  92
+                ]
+              }
+            },
+            {
+              "seq": 82,
+              "trick": 12,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  92
+                ]
+              }
+            },
+            {
+              "seq": 83,
+              "trick": 12,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  92
+                ]
+              }
+            },
+            {
+              "seq": 84,
+              "trick": 13,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                24,
+                37
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 85,
+              "trick": 13,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  24,
+                  37
+                ]
+              }
+            },
+            {
+              "seq": 86,
+              "trick": 13,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  24,
+                  37
+                ]
+              }
+            },
+            {
+              "seq": 87,
+              "trick": 13,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  24,
+                  37
+                ]
+              }
+            },
+            {
+              "seq": 88,
+              "trick": 14,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                106
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 89,
+              "trick": 14,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  106
+                ]
+              }
+            },
+            {
+              "seq": 90,
+              "trick": 14,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  106
+                ]
+              }
+            },
+            {
+              "seq": 91,
+              "trick": 14,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  106
+                ]
+              }
+            },
+            {
+              "seq": 92,
+              "trick": 15,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                57
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 93,
+              "trick": 15,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                4
+              ],
+              "passed_on": null
+            }
+          ],
+          "tribute": [],
+          "round_over": true,
+          "levels": [
+            4,
+            2
+          ],
+          "results": [
+            {
+              "positions": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 2
+            }
+          ],
+          "winner": null,
+          "pending_returns": []
+        },
+        "thinking": false,
+        "turn_deadline": 120.0,
+        "pause_reason": null,
+        "metrics": []
+      }
+    },
+    "room_tribute": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 3,
+        "task_id": null,
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "tribute",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 4,
+          "round": 2,
+          "trick": 1,
+          "current_player": 3,
+          "hand": [
+            {
+              "id": 45,
+              "display": "S8"
+            },
+            {
+              "id": 5,
+              "display": "C7"
+            },
+            {
+              "id": 53,
+              "display": "BJ"
+            },
+            {
+              "id": 39,
+              "display": "S2"
+            },
+            {
+              "id": 99,
+              "display": "S8"
+            },
+            {
+              "id": 90,
+              "display": "HQ"
+            },
+            {
+              "id": 49,
+              "display": "SQ"
+            },
+            {
+              "id": 48,
+              "display": "SJ"
+            },
+            {
+              "id": 2,
+              "display": "C4"
+            },
+            {
+              "id": 93,
+              "display": "S2"
+            },
+            {
+              "id": 26,
+              "display": "H2"
+            },
+            {
+              "id": 81,
+              "display": "H3"
+            },
+            {
+              "id": 74,
+              "display": "D9"
+            },
+            {
+              "id": 51,
+              "display": "SA"
+            },
+            {
+              "id": 32,
+              "display": "H8"
+            },
+            {
+              "id": 47,
+              "display": "S10"
+            },
+            {
+              "id": 29,
+              "display": "H5"
+            },
+            {
+              "id": 4,
+              "display": "C6"
+            },
+            {
+              "id": 61,
+              "display": "C9"
+            },
+            {
+              "id": 85,
+              "display": "H7"
+            },
+            {
+              "id": 15,
+              "display": "D4"
+            },
+            {
+              "id": 56,
+              "display": "C4"
+            },
+            {
+              "id": 35,
+              "display": "HJ"
+            },
+            {
+              "id": 69,
+              "display": "D4"
+            },
+            {
+              "id": 44,
+              "display": "S7"
+            },
+            {
+              "id": 42,
+              "display": "S5"
+            },
+            {
+              "id": 10,
+              "display": "CQ"
+            },
+            {
+              "id": 38,
+              "display": "HA"
+            }
+          ],
+          "other_hand_sizes": {
+            "1": 27,
+            "2": 27,
+            "3": 26
+          },
+          "finished": [],
+          "played_cards": [],
+          "table": {
+            "combo": null,
+            "last_player": -1,
+            "leader": 3,
+            "passes": 0
+          },
+          "actions": [],
+          "tribute": [
+            {
+              "round": 2,
+              "anti_tribute": false,
+              "leader": 3,
+              "exchanges": [
+                {
+                  "payer": 3,
+                  "receiver": 0,
+                  "paid": "HA",
+                  "returned": null
+                }
+              ]
+            }
+          ],
+          "round_over": false,
+          "levels": [
+            4,
+            2
+          ],
+          "results": [
+            {
+              "positions": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 2
+            }
+          ],
+          "winner": null,
+          "pending_returns": [
+            {
+              "payer": 3,
+              "receiver": 0,
+              "paid_card": 38,
+              "legal_ids": [
+                45,
+                5,
+                39,
+                99,
+                93,
+                26,
+                81,
+                74,
+                32,
+                47,
+                29,
+                4,
+                61,
+                85,
+                44,
+                42
+              ]
+            }
+          ]
+        },
+        "thinking": false,
+        "turn_deadline": 120.0,
+        "pause_reason": null,
+        "metrics": []
+      }
+    },
+    "room_complete": {
+      "schema": "Room",
+      "value": {
+        "room_id": "demo-room",
+        "state_revision": 13,
+        "task_id": null,
+        "name": "一起练习",
+        "owner": "demo-user",
+        "viewer_id": "demo-user",
+        "seat": 0,
+        "status": "complete",
+        "mode": "practice",
+        "ai": "blind",
+        "selection": null,
+        "llm_seats": [],
+        "members": [
+          {
+            "user_id": "demo-user",
+            "name": "示例玩家",
+            "seat": 0,
+            "ready": false,
+            "auto": false,
+            "online": true
+          }
+        ],
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 14,
+          "round": 11,
+          "trick": 12,
+          "current_player": 2,
+          "hand": [],
+          "other_hand_sizes": {
+            "1": 0,
+            "2": 0,
+            "3": 1
+          },
+          "finished": [
+            2,
+            0,
+            1
+          ],
+          "played_cards": [
+            66,
+            13,
+            81,
+            69,
+            83,
+            14,
+            15,
+            96,
+            43,
+            38,
+            99,
+            86,
+            73,
+            45,
+            0,
+            26,
+            54,
+            80,
+            92,
+            78,
+            50,
+            104,
+            37,
+            65,
+            52,
+            106,
+            53,
+            107,
+            27,
+            82,
+            57,
+            4,
+            44,
+            10,
+            23,
+            36,
+            64,
+            16,
+            70,
+            84,
+            58,
+            98,
+            85,
+            87,
+            46,
+            88,
+            101,
+            35,
+            102,
+            62,
+            21,
+            75,
+            47,
+            55,
+            31,
+            100,
+            22,
+            95,
+            41,
+            28,
+            2,
+            30,
+            97,
+            71,
+            17,
+            59,
+            18,
+            72,
+            29,
+            42,
+            74,
+            61,
+            20,
+            103,
+            77,
+            25,
+            12,
+            51,
+            49,
+            90,
+            6,
+            60,
+            34,
+            8,
+            9,
+            76,
+            7,
+            63,
+            24,
+            105,
+            67,
+            93,
+            39,
+            94,
+            1,
+            56,
+            19,
+            48,
+            11,
+            79,
+            40,
+            68,
+            89,
+            91,
+            3,
+            5,
+            33
+          ],
+          "table": {
+            "combo": {
+              "type": "SINGLE",
+              "cards": [
+                33
+              ]
+            },
+            "last_player": 1,
+            "leader": 1,
+            "passes": 0
+          },
+          "actions": [
+            {
+              "seq": 0,
+              "trick": 1,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                66,
+                13,
+                81,
+                69,
+                83
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 1,
+              "trick": 1,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                14,
+                15,
+                96,
+                43,
+                38
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 2,
+              "trick": 1,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                99,
+                86,
+                73,
+                45
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 3,
+              "trick": 1,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                0,
+                26,
+                54,
+                80,
+                92
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 4,
+              "trick": 1,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                78,
+                50,
+                104,
+                37,
+                65
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 5,
+              "trick": 1,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                52,
+                106,
+                53,
+                107
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 6,
+              "trick": 1,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "ROCKET",
+                "cards": [
+                  52,
+                  106,
+                  53,
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 7,
+              "trick": 1,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "ROCKET",
+                "cards": [
+                  52,
+                  106,
+                  53,
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 8,
+              "trick": 1,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "ROCKET",
+                "cards": [
+                  52,
+                  106,
+                  53,
+                  107
+                ]
+              }
+            },
+            {
+              "seq": 9,
+              "trick": 2,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                27,
+                82,
+                57,
+                4,
+                44
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 10,
+              "trick": 2,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                10,
+                23,
+                36,
+                64
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 11,
+              "trick": 2,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  10,
+                  23,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 12,
+              "trick": 2,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  10,
+                  23,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 13,
+              "trick": 2,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  10,
+                  23,
+                  36,
+                  64
+                ]
+              }
+            },
+            {
+              "seq": 14,
+              "trick": 3,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                16,
+                70,
+                84,
+                58,
+                98,
+                85
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 15,
+              "trick": 3,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                87,
+                46,
+                88,
+                101,
+                35,
+                102
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 16,
+              "trick": 3,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                62,
+                21,
+                75,
+                47
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 17,
+              "trick": 3,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  62,
+                  21,
+                  75,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 18,
+              "trick": 3,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  62,
+                  21,
+                  75,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 19,
+              "trick": 3,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  62,
+                  21,
+                  75,
+                  47
+                ]
+              }
+            },
+            {
+              "seq": 20,
+              "trick": 4,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                55
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 21,
+              "trick": 4,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                31
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 22,
+              "trick": 4,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                100
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 23,
+              "trick": 4,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                22
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 24,
+              "trick": 4,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                95,
+                41,
+                28,
+                2
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 25,
+              "trick": 4,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  95,
+                  41,
+                  28,
+                  2
+                ]
+              }
+            },
+            {
+              "seq": 26,
+              "trick": 4,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  95,
+                  41,
+                  28,
+                  2
+                ]
+              }
+            },
+            {
+              "seq": 27,
+              "trick": 4,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                30,
+                97,
+                71,
+                17
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 28,
+              "trick": 4,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  30,
+                  97,
+                  71,
+                  17
+                ]
+              }
+            },
+            {
+              "seq": 29,
+              "trick": 4,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  30,
+                  97,
+                  71,
+                  17
+                ]
+              }
+            },
+            {
+              "seq": 30,
+              "trick": 4,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "NORMAL_BOMB",
+                "cards": [
+                  30,
+                  97,
+                  71,
+                  17
+                ]
+              }
+            },
+            {
+              "seq": 31,
+              "trick": 5,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                59,
+                18,
+                72,
+                29,
+                42
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 32,
+              "trick": 5,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                74,
+                61,
+                20,
+                103,
+                77
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 33,
+              "trick": 5,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                25,
+                12,
+                51,
+                49,
+                90
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 34,
+              "trick": 5,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  25,
+                  12,
+                  51,
+                  49,
+                  90
+                ]
+              }
+            },
+            {
+              "seq": 35,
+              "trick": 5,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  25,
+                  12,
+                  51,
+                  49,
+                  90
+                ]
+              }
+            },
+            {
+              "seq": 36,
+              "trick": 5,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  25,
+                  12,
+                  51,
+                  49,
+                  90
+                ]
+              }
+            },
+            {
+              "seq": 37,
+              "trick": 6,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                6,
+                60
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 38,
+              "trick": 6,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                34,
+                8
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 39,
+              "trick": 6,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  34,
+                  8
+                ]
+              }
+            },
+            {
+              "seq": 40,
+              "trick": 6,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  34,
+                  8
+                ]
+              }
+            },
+            {
+              "seq": 41,
+              "trick": 6,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                9,
+                76
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 42,
+              "trick": 6,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  9,
+                  76
+                ]
+              }
+            },
+            {
+              "seq": 43,
+              "trick": 6,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  9,
+                  76
+                ]
+              }
+            },
+            {
+              "seq": 44,
+              "trick": 6,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  9,
+                  76
+                ]
+              }
+            },
+            {
+              "seq": 45,
+              "trick": 7,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                7
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 46,
+              "trick": 7,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                63
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 47,
+              "trick": 7,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                24
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 48,
+              "trick": 7,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  24
+                ]
+              }
+            },
+            {
+              "seq": 49,
+              "trick": 7,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  24
+                ]
+              }
+            },
+            {
+              "seq": 50,
+              "trick": 7,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                105
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 51,
+              "trick": 7,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  105
+                ]
+              }
+            },
+            {
+              "seq": 52,
+              "trick": 7,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  105
+                ]
+              }
+            },
+            {
+              "seq": 53,
+              "trick": 7,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  105
+                ]
+              }
+            },
+            {
+              "seq": 54,
+              "trick": 8,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                67,
+                93,
+                39,
+                94,
+                1
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 55,
+              "trick": 8,
+              "player": 2,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  67,
+                  93,
+                  39,
+                  94,
+                  1
+                ]
+              }
+            },
+            {
+              "seq": 56,
+              "trick": 8,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  67,
+                  93,
+                  39,
+                  94,
+                  1
+                ]
+              }
+            },
+            {
+              "seq": 57,
+              "trick": 8,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "TRIPLE_PAIR",
+                "cards": [
+                  67,
+                  93,
+                  39,
+                  94,
+                  1
+                ]
+              }
+            },
+            {
+              "seq": 58,
+              "trick": 9,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                56
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 59,
+              "trick": 9,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                19
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 60,
+              "trick": 9,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                48
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 61,
+              "trick": 9,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                11
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 62,
+              "trick": 9,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  11
+                ]
+              }
+            },
+            {
+              "seq": 63,
+              "trick": 9,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                79
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 64,
+              "trick": 9,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  79
+                ]
+              }
+            },
+            {
+              "seq": 65,
+              "trick": 9,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  79
+                ]
+              }
+            },
+            {
+              "seq": 66,
+              "trick": 9,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  79
+                ]
+              }
+            },
+            {
+              "seq": 67,
+              "trick": 10,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                40,
+                68
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 68,
+              "trick": 10,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  40,
+                  68
+                ]
+              }
+            },
+            {
+              "seq": 69,
+              "trick": 10,
+              "player": 0,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  40,
+                  68
+                ]
+              }
+            },
+            {
+              "seq": 70,
+              "trick": 10,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "PAIR",
+                "cards": [
+                  40,
+                  68
+                ]
+              }
+            },
+            {
+              "seq": 71,
+              "trick": 11,
+              "player": 2,
+              "type": "play",
+              "cards": [
+                89
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 72,
+              "trick": 11,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  89
+                ]
+              }
+            },
+            {
+              "seq": 73,
+              "trick": 11,
+              "player": 0,
+              "type": "play",
+              "cards": [
+                91
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 74,
+              "trick": 11,
+              "player": 1,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  91
+                ]
+              }
+            },
+            {
+              "seq": 75,
+              "trick": 11,
+              "player": 3,
+              "type": "pass",
+              "cards": [],
+              "passed_on": {
+                "type": "SINGLE",
+                "cards": [
+                  91
+                ]
+              }
+            },
+            {
+              "seq": 76,
+              "trick": 12,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                3
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 77,
+              "trick": 12,
+              "player": 3,
+              "type": "play",
+              "cards": [
+                5
+              ],
+              "passed_on": null
+            },
+            {
+              "seq": 78,
+              "trick": 12,
+              "player": 1,
+              "type": "play",
+              "cards": [
+                33
+              ],
+              "passed_on": null
+            }
+          ],
+          "tribute": [
+            {
+              "round": 2,
+              "anti_tribute": false,
+              "leader": 3,
+              "exchanges": [
+                {
+                  "payer": 3,
+                  "receiver": 0,
+                  "paid": "HA",
+                  "returned": "S8"
+                }
+              ]
+            },
+            {
+              "round": 3,
+              "anti_tribute": false,
+              "leader": 1,
+              "exchanges": [
+                {
+                  "payer": 1,
+                  "receiver": 0,
+                  "paid": "HA",
+                  "returned": "H5"
+                }
+              ]
+            },
+            {
+              "round": 4,
+              "anti_tribute": false,
+              "leader": 2,
+              "exchanges": [
+                {
+                  "payer": 2,
+                  "receiver": 3,
+                  "paid": "BJ",
+                  "returned": "H4"
+                }
+              ]
+            },
+            {
+              "round": 5,
+              "anti_tribute": false,
+              "leader": 0,
+              "exchanges": [
+                {
+                  "payer": 0,
+                  "receiver": 1,
+                  "paid": "BJ",
+                  "returned": "S3"
+                }
+              ]
+            },
+            {
+              "round": 6,
+              "anti_tribute": false,
+              "leader": 3,
+              "exchanges": [
+                {
+                  "payer": 3,
+                  "receiver": 2,
+                  "paid": "SJ",
+                  "returned": "S8"
+                },
+                {
+                  "payer": 1,
+                  "receiver": 0,
+                  "paid": "SJ",
+                  "returned": "S6"
+                }
+              ]
+            },
+            {
+              "round": 7,
+              "anti_tribute": false,
+              "leader": 0,
+              "exchanges": [
+                {
+                  "payer": 0,
+                  "receiver": 3,
+                  "paid": "SJ",
+                  "returned": "S10"
+                }
+              ]
+            },
+            {
+              "round": 8,
+              "anti_tribute": false,
+              "leader": 3,
+              "exchanges": [
+                {
+                  "payer": 1,
+                  "receiver": 2,
+                  "paid": "SJ",
+                  "returned": "H8"
+                },
+                {
+                  "payer": 3,
+                  "receiver": 0,
+                  "paid": "BJ",
+                  "returned": "H8"
+                }
+              ]
+            },
+            {
+              "round": 9,
+              "anti_tribute": false,
+              "leader": 0,
+              "exchanges": [
+                {
+                  "payer": 0,
+                  "receiver": 3,
+                  "paid": "SK",
+                  "returned": "S10"
+                }
+              ]
+            },
+            {
+              "round": 10,
+              "anti_tribute": false,
+              "leader": 0,
+              "exchanges": [
+                {
+                  "payer": 2,
+                  "receiver": 1,
+                  "paid": "DA",
+                  "returned": "H8"
+                },
+                {
+                  "payer": 0,
+                  "receiver": 3,
+                  "paid": "SJ",
+                  "returned": "D6"
+                }
+              ]
+            },
+            {
+              "round": 11,
+              "anti_tribute": false,
+              "leader": 3,
+              "exchanges": [
+                {
+                  "payer": 1,
+                  "receiver": 2,
+                  "paid": "DK",
+                  "returned": "C3"
+                },
+                {
+                  "payer": 3,
+                  "receiver": 0,
+                  "paid": "SJ",
+                  "returned": "D9"
+                }
+              ]
+            }
+          ],
+          "round_over": true,
+          "levels": [
+            14,
+            10
+          ],
+          "results": [
+            {
+              "positions": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 2
+            },
+            {
+              "positions": [
+                0,
+                3,
+                2,
+                1
+              ],
+              "winning_team": 0,
+              "level_change": 2
+            },
+            {
+              "positions": [
+                3,
+                0,
+                2,
+                1
+              ],
+              "winning_team": 1,
+              "level_change": 1
+            },
+            {
+              "positions": [
+                1,
+                2,
+                3,
+                0
+              ],
+              "winning_team": 1,
+              "level_change": 2
+            },
+            {
+              "positions": [
+                2,
+                0,
+                3,
+                1
+              ],
+              "winning_team": 0,
+              "level_change": 3
+            },
+            {
+              "positions": [
+                3,
+                2,
+                0,
+                1
+              ],
+              "winning_team": 1,
+              "level_change": 1
+            },
+            {
+              "positions": [
+                2,
+                0,
+                1,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 3
+            },
+            {
+              "positions": [
+                3,
+                2,
+                0,
+                1
+              ],
+              "winning_team": 1,
+              "level_change": 1
+            },
+            {
+              "positions": [
+                1,
+                3,
+                2,
+                0
+              ],
+              "winning_team": 1,
+              "level_change": 3
+            },
+            {
+              "positions": [
+                2,
+                0,
+                1,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 3
+            },
+            {
+              "positions": [
+                2,
+                0,
+                1,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 3
+            }
+          ],
+          "winner": 0,
+          "pending_returns": []
+        },
+        "thinking": false,
+        "turn_deadline": 120.0,
+        "pause_reason": null,
+        "metrics": []
+      }
+    },
+    "private_simulator": {
+      "schema": "SimulatorSnapshot",
+      "value": {
+        "sim_id": "demo-simulator",
+        "state_revision": 1,
+        "players": [
+          {
+            "id": 0,
+            "name": "你",
+            "hand_size": 6,
+            "hand": [
+              {
+                "id": 6,
+                "display": "C8",
+                "rank": 8,
+                "rank_name": "8",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 19,
+                "display": "D8",
+                "rank": 8,
+                "rank_name": "8",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 1,
+                "display": "C3",
+                "rank": 3,
+                "rank_name": "3",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 14,
+                "display": "D3",
+                "rank": 3,
+                "rank_name": "3",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 4,
+                "display": "C6",
+                "rank": 6,
+                "rank_name": "6",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 5,
+                "display": "C7",
+                "rank": 7,
+                "rank_name": "7",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              }
+            ],
+            "finished": false,
+            "is_current": false
+          },
+          {
+            "id": 1,
+            "name": "右家",
+            "hand_size": 4,
+            "hand": [
+              {
+                "id": 2,
+                "display": "C4",
+                "rank": 4,
+                "rank_name": "4",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 15,
+                "display": "D4",
+                "rank": 4,
+                "rank_name": "4",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 7,
+                "display": "C9",
+                "rank": 9,
+                "rank_name": "9",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 8,
+                "display": "C10",
+                "rank": 10,
+                "rank_name": "10",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              }
+            ],
+            "finished": false,
+            "is_current": false
+          },
+          {
+            "id": 2,
+            "name": "对家",
+            "hand_size": 6,
+            "hand": [
+              {
+                "id": 21,
+                "display": "D10",
+                "rank": 10,
+                "rank_name": "10",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 34,
+                "display": "H10",
+                "rank": 10,
+                "rank_name": "10",
+                "suit": 2,
+                "suit_name": "H",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 9,
+                "display": "CJ",
+                "rank": 11,
+                "rank_name": "J",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 22,
+                "display": "DJ",
+                "rank": 11,
+                "rank_name": "J",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 11,
+                "display": "CK",
+                "rank": 13,
+                "rank_name": "K",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 12,
+                "display": "CA",
+                "rank": 14,
+                "rank_name": "A",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              }
+            ],
+            "finished": false,
+            "is_current": true
+          },
+          {
+            "id": 3,
+            "name": "左家",
+            "hand_size": 4,
+            "hand": [
+              {
+                "id": 10,
+                "display": "CQ",
+                "rank": 12,
+                "rank_name": "Q",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 23,
+                "display": "DQ",
+                "rank": 12,
+                "rank_name": "Q",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 3,
+                "display": "C5",
+                "rank": 5,
+                "rank_name": "5",
+                "suit": 0,
+                "suit_name": "C",
+                "is_wild": false,
+                "is_joker": false
+              },
+              {
+                "id": 17,
+                "display": "D6",
+                "rank": 6,
+                "rank_name": "6",
+                "suit": 1,
+                "suit_name": "D",
+                "is_wild": false,
+                "is_joker": false
+              }
+            ],
+            "finished": false,
+            "is_current": false
+          }
+        ],
+        "table_combo": {
+          "type": "PAIR",
+          "type_cn": "对子",
+          "cards": [
+            {
+              "id": 16,
+              "display": "D5",
+              "rank": 5,
+              "rank_name": "5",
+              "suit": 1,
+              "suit_name": "D",
+              "is_wild": false,
+              "is_joker": false
+            },
+            {
+              "id": 29,
+              "display": "H5",
+              "rank": 5,
+              "rank_name": "5",
+              "suit": 2,
+              "suit_name": "H",
+              "is_wild": false,
+              "is_joker": false
+            }
+          ],
+          "length": 2,
+          "last_player": 1
+        },
+        "trick_history": [
+          {
+            "player": 1,
+            "pass": false,
+            "combo": {
+              "type": "PAIR",
+              "type_cn": "对子",
+              "cards": [
+                {
+                  "id": 16,
+                  "display": "D5",
+                  "rank": 5,
+                  "rank_name": "5",
+                  "suit": 1,
+                  "suit_name": "D",
+                  "is_wild": false,
+                  "is_joker": false
+                },
+                {
+                  "id": 29,
+                  "display": "H5",
+                  "rank": 5,
+                  "rank_name": "5",
+                  "suit": 2,
+                  "suit_name": "H",
+                  "is_wild": false,
+                  "is_joker": false
+                }
+              ],
+              "length": 2
+            }
+          }
+        ],
+        "current_player": 2,
+        "trick_number": 1,
+        "can_pass": true,
+        "round_over": false,
+        "level": 2,
+        "finished_positions": [],
+        "trick_leader": 1,
+        "pass_count": 0
+      }
+    },
+    "preferences": {
+      "schema": "Preferences",
+      "value": {
+        "selection": {
+          "profile": "bai",
+          "model": "deepseek-v4.1-flash",
+          "funding": "personal",
+          "speed": "standard"
+        }
+      }
+    },
+    "usage": {
+      "schema": "Usage",
+      "value": {
+        "day": "2026-10-28",
+        "timezone": "Asia/Singapore",
+        "site_remaining": 20,
+        "per_user_limit": 20,
+        "site_limit": 200,
+        "calls": [],
+        "cost_usd": null
       }
     }
   }

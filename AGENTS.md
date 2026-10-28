@@ -55,7 +55,7 @@ Eval Lab (guandan/eval/)    — benchmark / selfplay / Elo / tuner / regression
 
 LLM Module (guandan/ai/llm/)  — end-to-end LLM-driven decisions
   config.py → transport.py (client.py compatibility) → prompts.py → parser.py → agent.py
-  context.py / coach.py → coach_api.py — frozen PlayerView teaching sessions
+  context.py / coach.py → service/coaching.py — frozen PlayerView teaching sessions
 
 Web UI (guandan/ui/web/)
   templates/ + static/ shared with the public service
@@ -67,8 +67,10 @@ Public service (guandan/service/)
   web:create_app          — current authenticated application factory
   accounts / vault       — invitations, roles, encrypted personal credentials
   storage / billing      — independent SQLite state and atomic call quotas
-  match / rooms / jobs   — arbitrary human seats, durable commands, bounded workers
-  room_api / arena_service / eval_service — owned asynchronous resources
+  rooms / jobs / scheduler — arbitrary human seats, durable commands, fair bounded execution
+  analysis / coaching / arena_service / eval_service — owned asynchronous resources
+  api_v1 / contracts    — typed wire boundary; OpenAPI and synthetic fixtures in contracts/
+  migrations / runtime — explicit schema upgrades and isolated history/cache/scenario resources
 ```
 
 ## Key Conventions
@@ -77,10 +79,10 @@ Public service (guandan/service/)
 - **Immutability**: `Card` and `Combo` use `@dataclass(frozen=True, slots=True)`. `GameState` is a plain (non-frozen) dataclass by convention — treat it as immutable and mutate only via `state_utils` helpers (`clone_state`, `apply_play`, …).
 - **Agent interface**: `BaseAgent.choose_play(view: PlayerView) -> List[Card]`. Return `[]` to pass.
 - **PlayerView**: filters opponent hands to sizes only — agents never see opponent cards. Samplers derive the opponent set from `view.player_id`; never hardcode seat numbers.
-- **Registry pattern**: Add a model to `registry.py` SchemaBuilder → the config panel auto-discovers it. Note: arena.js `MODEL_INFO` and eval.js `MODEL_PARAMS` carry hardcoded UI metadata — new deciders/inner models need entries there too (descriptions/params only, no wiring).
+- **Registry pattern**: Add algorithms through `registry.py`; `service/catalog.py` supplies public ranges, defaults and validation. New frontends consume `/api/v1/catalog`. Hardcoded metadata in the transitional arena.js/eval.js remains a legacy compatibility concern only.
 - **Config**: legacy research `config.json` is retained. Public preferences, trusted service profiles and encrypted credentials live in the separate application database; never write research configuration from public routes.
-- **Logging**: `from guandan.logging import ai_log` — categories: game, ai, web, system. Ring buffer (10k entries) + file + console.
-- **Deployment**: one Gunicorn worker with HTTP threads and one bounded CPU process; public production never uses Flask's development server. Rooms persist after every accepted command, but scheduling and coaching are process-local. See docs/ARCHITECTURE.md §11.
+- **Logging**: research tools retain `ai_log`; public jobs use allowlisted structured diagnostics. Never log keys, private prompts or hidden hands.
+- **Deployment**: one Gunicorn worker with HTTP threads and one bounded CPU process; public production never uses Flask's development server. Rooms persist after every accepted command, but scheduling and coaching are process-local. See docs/ARCHITECTURE.md §12. Registry locking must never be acquired from inside a DB write transaction; room-lock lookup has its own mutex.
 
 ## AI Agent Types
 
