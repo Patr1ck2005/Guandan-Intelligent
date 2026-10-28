@@ -11,7 +11,8 @@ root=Path(__file__).resolve().parents[1]
 def git(*args):return subprocess.check_output(['git',*args],cwd=root)
 if git('status','--porcelain').strip():raise SystemExit('Commit all intended sources first; dirty release refused')
 revision=git('rev-parse','HEAD').decode().strip()
-archive=git('archive','--format=tar',revision)
+# git archive honors core.autocrlf on Windows; Linux shell sources require LF.
+archive=git('-c','core.autocrlf=false','archive','--format=tar',revision)
 out=root/'data/public_service/releases';out.mkdir(parents=True,exist_ok=True)
 target=out/(revision[:12]+'.tar.gz')
 with tarfile.open(fileobj=io.BytesIO(archive)) as original,tarfile.open(target,'w:gz') as output:
