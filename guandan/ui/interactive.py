@@ -8,6 +8,7 @@ move and auto-plays AI turns until it's the human's turn again.
 from __future__ import annotations
 
 import random
+import copy
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from typing import Dict, List, Optional, Tuple
@@ -80,6 +81,8 @@ class InteractiveGame:
         # polls plus button POSTs used to race the state machine (double AI
         # steps, double settlement). One lock serializes every entry point.
         self._lock = threading.RLock()
+        self.state_revision = 0
+        self._computing = False
         self.llm_decisions = {}
         self.llm_usage = []
         # Action log — memory module
@@ -92,6 +95,7 @@ class InteractiveGame:
 
     def start_new_round(self) -> dict:
         with self._lock:
+            self.state_revision += 1
             return self._start_new_round_locked()
 
     def _start_new_round_locked(self) -> dict:
@@ -113,6 +117,7 @@ class InteractiveGame:
         chosen automatically (lowest regular card) before arming.
         """
         with self._lock:
+            self.state_revision += 1
             if enabled:
                 err = None
                 if self._game_over:
@@ -149,6 +154,7 @@ class InteractiveGame:
 
     def play_cards(self, card_ids: List[int]) -> dict:
         with self._lock:
+            self.state_revision += 1
             return self._play_cards_locked(card_ids)
 
     def _play_cards_locked(self, card_ids: List[int]) -> dict:
@@ -174,6 +180,7 @@ class InteractiveGame:
 
     def pass_turn(self) -> dict:
         with self._lock:
+            self.state_revision += 1
             return self._pass_turn_locked()
 
     def _pass_turn_locked(self) -> dict:
@@ -195,6 +202,7 @@ class InteractiveGame:
 
     def start_game(self) -> dict:
         with self._lock:
+            self.state_revision += 1
             return self._start_game_locked()
 
     def _start_game_locked(self) -> dict:
@@ -210,6 +218,7 @@ class InteractiveGame:
 
     def submit_tribute_return(self, card_ids: List[int]) -> dict:
         with self._lock:
+            self.state_revision += 1
             return self._submit_tribute_return_locked(card_ids)
 
     def _submit_tribute_return_locked(self, card_ids: List[int]) -> dict:
@@ -251,11 +260,33 @@ class InteractiveGame:
         return self._start_round_after_tribute()
 
     def get_state(self) -> dict:
-        """Return current game state. If AI is running, process one AI turn."""
+        """Pure read: scheduling and inference never run in a state request."""
         with self._lock:
-            if self._ai_running and self.state is not None:
-                self._step_one_ai()
-            return self._build_state()
+            return dict(self._build_state(), state_revision=self.state_revision)
+
+    def advance_ai(self) -> bool:
+        """Compute on a private copy, then discard stale results atomically."""
+        with self._lock:
+            if self._computing or not self._ai_running or self.state is None:
+                return False
+            self._computing = True
+            revision = self.state_revision
+            candidate = copy.copy(self)
+            candidate.__dict__ = copy.deepcopy({k: v for k, v in self.__dict__.items()
+                                                if k != "_lock"})
+            candidate._lock = threading.RLock()
+        try:
+            candidate._step_one_ai()
+            with self._lock:
+                if revision != self.state_revision:
+                    return False
+                self.__dict__.update({k: v for k, v in candidate.__dict__.items()
+                                      if k not in ("_lock", "_computing")})
+                self.state_revision += 1
+                return True
+        finally:
+            with self._lock:
+                self._computing = False
 
     def _is_human_turn(self) -> bool:
         """Check if it's currently the human's turn."""
@@ -817,7 +848,6 @@ class InteractiveGame:
             msg = "AI思考中..."
         elif self._message:
             msg = self._message
-            self._message = ""
         elif my_turn:
             if can_pass:
                 msg = "请出牌或点「过」"

@@ -2018,3 +2018,7 @@ The audit exposed test-storage leakage: three synthetic runs (418–420) were cr
 自动化验证：最终全量 **516 passed，258.05s**。新增覆盖竞技场公开历史、游戏解释会话归属、评测配置身份、旧配置读取，以及提示面板不将未知胜率变成 0%。最终全量输出保存在 `data/llm_acceptance/final-pytest.txt`。程序入口：`tools/verify_llm_live.py --paid --output ...`、`tools/verify_llm_eval.py --paid --output ...`、`node tools/verify_llm_ui.js`（后者会调用真实服务）。pytest 不进行真实付费请求，使用临时数据库、配置、题库、缓存和日志。
 
 未通过与边界：真实对局有两次 60 秒超时和一次输出截断，已合法回退；未达到零回退或低延迟体验，不能宣传为纯 LLM 无故障对战。只实际验证 B.AI；DeepSeek 官方及自定义地址通过配置/协议测试，未使用真实凭证调用。所有胜负仅为运行验收，DS 的 4/72→8/72 和本次单轮胜负均不构成胜率提升结论。价格未知、不持久化聊天以及单进程部署属于本期明确范围。
+
+## Public service v1 — 2026-10-28
+
+从 `3b4c5eb` 建立 `codex/public-service-v1`，保留原历史及两个 stash，不推送远端。首批稳定性修复：配置完整校验、原子保存后更新内存；保存失败返回 503 并保留原值。状态读取不再推动 AI；旧本地驱动由独立调度器计算快照，按版本提交，避免推理持锁及换局后的迟到结果。前端拒绝旧游戏和旧版本轮询结果。验证：42 项配置/交互/进贡测试通过；`node tools/test_state_order.js` 通过乱序响应回归。公网账号、多人牌桌与容量验收随后独立记录，当前修复不等同于公网已交付。

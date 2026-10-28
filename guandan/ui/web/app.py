@@ -40,6 +40,37 @@ app.register_blueprint(coach_bp)
 _games: dict = {}  # {sid: (InteractiveGame, last_access_timestamp)}
 _GAME_TTL = 30 * 60  # 30 minutes
 _GAMES_LOCK = threading.Lock()  # iterate-then-delete cleanup raced inserts (RuntimeError → 500)
+_PUMP_LOCK = threading.Lock()
+_PUMP_STARTED = False
+
+
+def _ensure_game_pump():
+    """One scheduler for the legacy local tables; never started by GET state."""
+    global _PUMP_STARTED
+    with _PUMP_LOCK:
+        if _PUMP_STARTED or app.testing:
+            return
+        _PUMP_STARTED = True
+        def run():
+            while True:
+                with _GAMES_LOCK:
+                    games = [_unwrap_game(v) for v in _games.values()]
+                for game in games:
+                    try:
+                        game.advance_ai()
+                    except Exception:
+                        app.logger.exception("Local game worker failed")
+                time.sleep(.1)
+        threading.Thread(target=run, name="local-game-pump", daemon=True).start()
+
+
+@app.after_request
+def _schedule_legacy_game(response):
+    if request.method == "POST" and request.path in {
+            "/api/play", "/api/pass", "/api/start_game", "/api/auto_play",
+            "/api/new_game", "/api/new_round", "/api/tribute_return"}:
+        _ensure_game_pump()
+    return response
 
 
 def _unwrap_game(entry):
@@ -142,8 +173,6 @@ def favicon():
 @app.route("/api/state")
 def api_state():
     game = _get_game()
-    if game.state is None:
-        game.start_new_round()
     return jsonify(game.get_state())
 
 
@@ -298,42 +327,21 @@ def api_config():
     """Get or update AI configuration."""
     game = _get_game()
     if request.method == "POST":
-        data = public_config(request.get_json(silent=True))
-        if data:
-            if "decider" in data:
-                game.config["decider"] = _strip_nones(data["decider"])
-            if "inner_model" in data:
-                game.config["inner_model"] = _strip_nones(data["inner_model"])
-            if "enumerator" in data:
-                game.config["enumerator"] = _strip_nones(data["enumerator"])
-            if "players" in data:
-                players = data.get("players")
-                if not isinstance(players, dict):
-                    return jsonify({"error": "players must be an object"}), 400
-                for pid, cfg in players.items():
-                    try:
-                        p = int(pid)
-                    except (TypeError, ValueError):
-                        return jsonify({"error": f"invalid player id: {pid}"}), 400
-                    if not (0 <= p <= 3):
-                        return jsonify({"error": f"player id out of range: {pid}"}), 400
-                    if cfg is not None:
-                        game.config["players"][p] = _strip_nones(cfg)
+        from .config_store import merged_config, atomic_save
+        from ...eval.eval_api import _CONFIG_WRITE_LOCK
+        data = request.get_json(silent=True)
+        with _CONFIG_WRITE_LOCK, game._lock:
+            try:
+                candidate = merged_config(game.config, data)
+                atomic_save(_CONFIG_PATH, candidate)
+            except (ValueError, TypeError) as exc:
+                return jsonify(error=str(exc)), 400
+            except OSError:
+                return jsonify(error="配置保存失败，原配置已保留"), 503
+            game.config = candidate
+            game.state_revision += 1
             if "auto_play" in data:
                 game._auto_play = bool(data["auto_play"])
-            # Same lock + atomic write as the tuner apply endpoint — two
-            # unsynchronized writers used to clobber each other's changes.
-            from ...eval.eval_api import _CONFIG_WRITE_LOCK
-            import tempfile as _tempfile
-            with _CONFIG_WRITE_LOCK:
-                try:
-                    fd, tmp = _tempfile.mkstemp(
-                        dir=str(_CONFIG_PATH.parent), suffix=".json.tmp")
-                    with os.fdopen(fd, "w", encoding="utf-8") as f:
-                        f.write(json.dumps(game.config, indent=2))
-                    os.replace(tmp, _CONFIG_PATH)
-                except OSError:
-                    pass
     from ...ai.registry import get_schema
     schema = get_schema()
     return jsonify({"config": public_config(game.config), "schema": schema})

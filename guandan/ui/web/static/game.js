@@ -15,6 +15,15 @@ let _playerWinRates = {};            // {player_id: win_rate}
 let _playerTimedOut = {};            // {player_id: bool} timeout flag
 let pollTimer = null;                // polling interval ID
 let pollFailures = 0;                // consecutive poll failures (capped retries)
+let stateEpoch = 0;
+
+function acceptState(value, epoch) {
+  if (epoch !== stateEpoch) return false;
+  if (gameState && value.state_revision != null && gameState.state_revision != null
+      && value.state_revision < gameState.state_revision) return false;
+  gameState = value;
+  return true;
+}
 
 const SUIT_CHARS = {0: '♣', 1: '♦', 2: '♥', 3: '♠', 4: ''};
 const SUIT_NAMES = {0: 'C', 1: 'D', 2: 'H', 3: 'S', 4: ''};
@@ -30,8 +39,9 @@ function showGameError(msg) {
 }
 
 async function fetchState() {
+  const epoch = stateEpoch;
   try {
-    gameState = await gameApi.getState();
+    if (!acceptState(await gameApi.getState(), epoch)) return;
     render();
     if (debugMode) fetchDebug();
     if (aiDebugOpen || showWinRate) fetchAILog();
@@ -41,9 +51,10 @@ async function fetchState() {
 }
 
 function schedulePoll() {
+  const epoch = stateEpoch;
   pollTimer = setTimeout(async () => {
     try {
-      gameState = await gameApi.getState();
+      if (!acceptState(await gameApi.getState(), epoch)) return;
       render();
       if (debugMode) fetchDebug();
       if (aiDebugOpen || showWinRate) fetchAILog();
@@ -144,6 +155,8 @@ async function passTurn() {
 async function newGame() {
   // A mis-click discards the whole match (levels, scoreboard, combos).
   if (!confirm('开始新游戏？当前对局进度将丢弃。')) return;
+  ++stateEpoch;
+  stopPolling();
   try {
     gameState = await gameApi.newGame();
   } catch (e) {

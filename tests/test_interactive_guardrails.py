@@ -57,8 +57,8 @@ def test_rearmed_ai_after_round_over_does_not_resettle():
     n_results = len(g._round_results)
 
     g._ai_running = True  # simulate the old buggy re-arm
-    g.get_state()
-    g.get_state()
+    g.advance_ai()
+    g.advance_ai()
 
     assert list(g.team_levels) == levels
     assert len(g._round_results) == n_results
@@ -142,7 +142,7 @@ def test_ai_leader_illegal_pass_is_forced_to_play(monkeypatch):
     monkeypatch.setattr(registry, "create_agent_for_player",
                         lambda cfg, pid: _PassAgent())
 
-    g.get_state()
+    g.advance_ai()
 
     # The trick must have a play on the table — never a leader pass.
     assert g.state.table.current_combo is not None
@@ -159,7 +159,7 @@ def test_ai_agent_crash_falls_back_to_forced_play(monkeypatch):
     monkeypatch.setattr(registry, "create_agent_for_player",
                         lambda cfg, pid: _BoomAgent())
 
-    g.get_state()  # must not raise
+    g.advance_ai()  # must not raise
 
     assert g.state.table.current_combo is not None
 
@@ -290,7 +290,7 @@ def test_agent_timeout_releases_lock_quickly(monkeypatch):
     starter = g.state.current_player
     g._ai_running = True
     t0 = time.time()
-    g.get_state()          # runs _step_one_ai → _ai_play(first AI seat) → timeout
+    g.advance_ai()          # explicit scheduler step → AI timeout
     wall = time.time() - t0
     # Timeout is 0.15s; the wedged agent sleeps 1.5s. With the fix the poll
     # returns right after the timeout; with the bug it blocks >= 1.5s.

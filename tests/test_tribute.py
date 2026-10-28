@@ -336,6 +336,7 @@ def test_interactive_tribute_flow_with_human_receiver():
     for _ in range(3000):
         if g._game_over:
             break
+        g.advance_ai()
         st = g.get_state()
         if g.round_number >= 2:
             break
