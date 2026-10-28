@@ -101,6 +101,34 @@ def test_sixth_active_table_is_rejected(public_app):
     assert client.post('/api/rooms',json={'mode':'practice'},headers=headers).status_code==429
 
 
+def test_all_offline_cancels_pending_model_before_paid_send(public_app):
+    import threading
+    from guandan.service.billing import Call, QuotaError
+    client,headers=sign_in(public_app)
+    rid=client.post('/api/rooms',json={'mode':'practice'},headers=headers).json['room_id']
+    command(client,headers,rid,'ready');command(client,headers,rid,'start')
+    rooms=public_app.extensions['service_rooms'];jobs=public_app.extensions['service_jobs']
+    owner=rooms.rooms[rid]['owner'];entered=threading.Event();release=threading.Event();done=threading.Event()
+    prevented=[]
+    def work(tid):
+        entered.set();release.wait(3)
+        try:
+            call=Call(rooms.store,owner,dict(funding='site',profile='bai'),'test',rid,tid)
+            call.begin(type('Config',(),{'model':'deepseek-v4.1-flash'})())
+        except QuotaError:prevented.append(True)
+        finally:done.set()
+        return {}
+    tid=jobs.submit(owner,'llm',work,room=rid);rooms.pending[rid]=tid
+    try:
+        assert entered.wait(1)
+        rooms.seen.clear();rooms.tick()
+        assert rooms.rooms[rid]['status']=='paused'
+        assert jobs.get(owner,tid)['status']=='cancelled'
+        release.set();assert done.wait(1)
+        assert prevented and rooms.store.one('SELECT count(*) n FROM calls')['n']==0
+    finally:release.set()
+
+
 def test_closed_table_cancels_owned_work_and_remains_recoverable(public_app):
     import threading
     client,headers=sign_in(public_app)

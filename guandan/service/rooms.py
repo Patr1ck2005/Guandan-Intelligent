@@ -261,6 +261,18 @@ class Rooms:
                     self.seen={k:v for k,v in self.seen.items() if k[0]!=rid}
                     continue
                 tid=self.pending.get(rid)
+                now=time.time()
+                if room['status'] in ('active','tribute') and all(
+                        now-self.seen.get((rid,uid),0)>30 for uid in room['members']):
+                    # A queued model request must not start after everybody leaves.
+                    # Already-sent HTTP cannot be uncharged; cancellation fences its result.
+                    if tid:
+                        self.jobs.cancel(room['owner'],tid)
+                        self.pending.pop(rid,None)
+                    candidate=copy.deepcopy(room)
+                    candidate.update(resume_status=room['status'],status='paused',pause_reason='offline')
+                    candidate['revision']+=1;self._save(candidate);self.rooms[rid]=candidate
+                    continue
                 if tid:
                     task=self.store.one('SELECT status FROM tasks WHERE id=?',(tid,))
                     if task and task['status'] in ('failed','cancelled','interrupted','complete'):
@@ -268,12 +280,6 @@ class Rooms:
                     else:
                         continue
                 if room['status'] not in ('active','tribute'):
-                    continue
-                now=time.time()
-                if all(now-self.seen.get((rid,uid),0)>30 for uid in room['members']):
-                    candidate=copy.deepcopy(room)
-                    candidate.update(resume_status=room['status'],status='paused',pause_reason='offline')
-                    candidate['revision']+=1;self._save(candidate);self.rooms[rid]=candidate
                     continue
                 if room['status']=='tribute':
                     candidate=copy.deepcopy(room)

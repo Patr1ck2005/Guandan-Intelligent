@@ -19,9 +19,16 @@ sys.path.insert(0,str(ROOT))
 class Client:
     def __init__(self,base):
         self.http=httpx.Client(base_url=base,timeout=20,follow_redirects=True,headers={'Referer':base+'/','Origin':base})
-        self.times=[];self.errors=[];self.token=self.http.get('/api/session').json()['csrf_token']
+        self.times=[];self.errors=[];self.network_errors=[];self.token=self.http.get('/api/session').json()['csrf_token']
     def call(self,path,body=None,method='POST'):
-        r=self.http.request('GET' if body is None else method,path,json=body,headers={'X-CSRFToken':self.token})
+        for attempt in range(2):
+            try:
+                r=self.http.request('GET' if body is None else method,path,json=body,headers={'X-CSRFToken':self.token})
+                break
+            except httpx.TransportError as exc:
+                self.network_errors.append(dict(path=path,category=type(exc).__name__,time=time.time()))
+                # Polling and absolute presence are idempotent. Never guess whether an action committed.
+                if attempt or (body is not None and not path.endswith('/presence')):raise
         timing=re.search(r'app;dur=([\d.]+)',r.headers.get('Server-Timing',''))
         if timing:self.times.append(float(timing[1]))
         if r.status_code>=500:self.errors.append(dict(path=path,status=r.status_code))
@@ -155,7 +162,7 @@ def capacity(args,clients,receipt):
             receipt['teaching_results']=teaching_results
             receipt['samples'].append(dict(elapsed=round(elapsed,1),room_ids=rooms.copy(),revisions=[o['state_revision'] for o in outcomes[:5]],rounds=completed_rounds.copy()))
             times=sorted(t for c in clients for t in c.times)
-            receipt.update(elapsed_seconds=elapsed,server_p95_ms=times[int(.95*(len(times)-1))],requests=len(times),errors=[e for c in clients for e in c.errors],teaching_tasks=len(coaches))
+            receipt.update(elapsed_seconds=elapsed,server_p95_ms=times[int(.95*(len(times)-1))],requests=len(times),errors=[e for c in clients for e in c.errors],transport_errors=[e for c in clients for e in c.network_errors],teaching_tasks=len(coaches))
             save(args.output,receipt);time.sleep(5)
     for n,rid in enumerate(rooms):clients[n].command(rid,'close')
     assert not receipt['errors'];assert receipt['server_p95_ms']<500,receipt['server_p95_ms']
@@ -166,7 +173,9 @@ def main():
     p.add_argument('--base',default='https://guandan.my1ab.fyi');p.add_argument('--users',required=True);p.add_argument('--invite');p.add_argument('--output',required=True);p.add_argument('--seconds',type=int,default=1800);p.add_argument('--paid',action='store_true')
     args=p.parse_args()
     if args.mode=='live' and not args.paid:raise SystemExit('--paid required')
-    receipt=dict(started=time.time(),base=args.base,mode=args.mode,status='running')
+    receipt=dict(started=time.time(),base=args.base,mode=args.mode,status='running',
+                 harness_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+                 harness_clean=not subprocess.check_output(['git','status','--porcelain'],cwd=ROOT).strip())
     try:
         clients=connect(args,20 if args.mode=='capacity' else 1)
         (live if args.mode=='live' else capacity)(args,clients,receipt)
