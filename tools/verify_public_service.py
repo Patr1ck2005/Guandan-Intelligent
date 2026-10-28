@@ -164,6 +164,8 @@ def capacity(args,clients,receipt):
             times=sorted(t for c in clients for t in c.times)
             receipt.update(elapsed_seconds=elapsed,server_p95_ms=times[int(.95*(len(times)-1))],requests=len(times),errors=[e for c in clients for e in c.errors],transport_errors=[e for c in clients for e in c.network_errors],teaching_tasks=len(coaches))
             save(args.output,receipt);time.sleep(5)
+    receipt['last_sample_elapsed_seconds']=receipt['elapsed_seconds']
+    receipt['elapsed_seconds']=time.monotonic()-started
     for n,rid in enumerate(rooms):clients[n].command(rid,'close')
     assert not receipt['errors'];assert receipt['server_p95_ms']<500,receipt['server_p95_ms']
     receipt['status']='passed'

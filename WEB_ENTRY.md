@@ -2,6 +2,8 @@
 
 邀请制公网入口：[guandan.my1ab.fyi](https://guandan.my1ab.fyi)。应用运行于成都，专用 Cloudflare Tunnel 提供 HTTPS。当前功能验收及未通过项见下方研究记录；网页可访问不代表全部发布门槛已通过。
 
+2026-10-28 首版：算法练习与真人同桌已完成运行验收。成都到 B.AI 的 TLS 连接未通过；按用户决定保留接入框架，暂不新增海外出口，后续更换服务商再验收公网模型对战与问答。选择 B.AI 的公网请求当前可能超时并合法回退，失败调用仍按已说明的规则计入额度；普通算法对战不调用模型。
+
 双击根目录 `start_web.bat`，或在“项目总览”点击“打开网页”。服务就绪后打开 http://127.0.0.1:8766/。
 
 - 停止：`stop_web.bat`；重启并加载后端/构建改动：`start_web.bat restart`。
@@ -26,3 +28,5 @@ LLM 默认预设为 B.AI `deepseek-v4.1-flash` / `high` / 8192 输出 token。�
 当前验收与公网部署状态见 [RESEARCH_NOTES](docs/RESEARCH_NOTES.md#public-service-v1--2026-10-28)，服务合同见 [ARCHITECTURE §11](docs/ARCHITECTURE.md#11-public-service-v1)。历史 LLM 回执不能代替当前版本验收。
 
 公网管理员初始化：在服务器 `/opt/guandan/current` 运行 `runuser -u guandan -- /opt/guandan/venv/bin/python -m guandan.service.manage invite --data /var/lib/guandan --role admin`。一次性邀请写入 `/var/lib/guandan/private/latest-invite.txt`，7 天有效，在 `/login` 填入并自行设置账号密码；不要把邀请或私有文件放进 Git。当前操作员交付副本在本机 `instance/service/private/public-owner-invite.txt`。
+
+验收普通账号已停用、验收个人 Key 已撤销。为避免首次接管前锁死站点，保留一个私有恢复管理员；兑换自己的管理员邀请后可在管理页停用它。生产数据与主密钥备份、恢复和代码回滚的步骤见 [ARCHITECTURE §11](docs/ARCHITECTURE.md#11-public-service-v1)。
