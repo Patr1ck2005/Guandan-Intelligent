@@ -26,6 +26,18 @@ def prepare(directory):
     Vault.initialize(private/'master.key')
     (private/'session.key').write_text(secrets.token_hex(32),encoding='utf-8')
     store=Store(directory/'app.sqlite');people=[]
+    # A later managed start must not import the operator's root config/history.
+    store.set_setting('admin_default_config',{})
+    from guandan.eval.store import HistoryDatabase
+    history=HistoryDatabase(directory/'history.sqlite')
+    history.connect()
+    history.close()
+    # Keep a useful model menu, but never inherit the operator's funding env.
+    store.set_setting('profiles',{
+        'bai':dict(label='B.AI (development)',provider='bai',api_base_url='https://api.b.ai/v1',
+                   api_key_env='GUANDAN_FRONTEND_DEV_BAI_KEY',models=['deepseek-v4.1-flash']),
+        'deepseek':dict(label='DeepSeek (development)',provider='deepseek',api_base_url='https://api.deepseek.com/v1',
+                       api_key_env='GUANDAN_FRONTEND_DEV_DEEPSEEK_KEY',models=['deepseek-reasoner','deepseek-chat'])})
     for number in range(4):
         name='dev-admin' if number==0 else 'dev-player-'+str(number)
         password=secrets.token_urlsafe(24)

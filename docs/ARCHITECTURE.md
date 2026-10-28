@@ -237,8 +237,24 @@ score = W.tempo  × 轮次节省
 
 后端交接门槛及固定提交见研究记录；材料就绪不等于已委派前端。Opus 只需读取本节、OpenAPI、examples 与 algorithms，无需阅读旧 HTML/JS。
 
-在独立开发数据目录运行 `.venv/Scripts/python.exe tools/prepare_frontend_dev.py --data instance/frontend-dev-v2`。目标已存在时拒绝覆盖；生成一个管理员、三个普通账号、独立加密/会话密钥，不导入生产数据、研究历史、个人 Key 或管理员邀请。账号密码仅在该目录 `private/development-accounts.json`，不可提交或放入前端包。本轮已生成该目录用于后续开发。
+当前后端实现固定于 `dab7f9c5b28d735b39951fee2519e1edf7cbbe4a`，API `1.0.0`、应用 schema `3`、牌局快照 `1`、规则 `sequences-bombs-20261015`。是否可正式开始前端，以研究记录的最终验收结论为准。前端源码使用独立 `frontend/` 目录，框架和视觉由 Opus 选择；后端保持本节契约，新增接口先更新 Pydantic、OpenAPI、样例和对应验证，再供前端使用。旧模板、旧脚本及线上默认入口在切换验收前保留。
 
-开发副本沿 Project Hub 启动、打开、停止，端口仍为 8766；该副本的 `PROJECT_WEB.json` 将 `GUANDAN_SERVICE_DIR` 及历史/题库/缓存/日志路径指向独立开发目录，并同步 prepare 步骤的环境。切换前先停止原受管服务，同机不能同时占用 8766。当前主工作区仍使用原本机入口，未切换到开发库。开发依赖用 `pip install -r requirements-dev.txt`；生产只安装 deploy/requirements.lock。
+在独立开发数据目录运行 `.venv/Scripts/python.exe tools/prepare_frontend_dev.py --data instance/frontend-dev-handoff`。目标已存在时拒绝覆盖；生成一个管理员、三个普通账号、独立加密/会话密钥、空历史库和空默认配置，不导入生产数据、研究历史、个人 Key 或管理员邀请。账号密码仅在该目录 `private/development-accounts.json`，不可提交或放入前端包。本轮已生成该目录用于后续开发。开发服务的站点付费配置引用 `GUANDAN_FRONTEND_DEV_BAI_KEY` / `GUANDAN_FRONTEND_DEV_DEEPSEEK_KEY`，默认均不配置，不继承操作者的站点付费来源。
+
+开发副本沿 Project Hub 启动、打开、停止，端口仍为 8766；该副本的 `PROJECT_WEB.json` 将 `GUANDAN_SERVICE_DIR` 及历史/题库/缓存/日志路径指向独立开发目录，`prepare` 设为空列表（开发目录已经初始化，不运行原有数据导入步骤）。切换前先停止原受管服务，同机不能同时占用 8766。当前主工作区仍使用原本机入口，未切换到开发库。开发依赖用 `pip install -r requirements-dev.txt`；生产只安装 deploy/requirements.lock。
 
 模拟模式直接消费合成 fixtures；真实模式先 `/api/v1/session`，再登录/兑换及目录查询。验收顺序为账号与过期会话、大厅/准备/开局、四视角动作和冲突、异步分析/取消、冻结教学/版本冲突、私人竞技场三个模式、设置/凭证/用量、管理员评测/配置。手机与桌面都实际操作；模拟回答明确标注，不能当作真实 LLM 验收。前端不得依据推测的对手牌或客户端计费结果驱动业务。
+
+接入时需显式处理以下约定：
+
+| 契约 | 前端行为 |
+|---|---|
+| `unauthenticated` / `csrf_invalid` | 保留非敏感草稿，重新初始化会话；不能重发未知结果的动作或付费消息 |
+| `state_conflict` | 刷新所属房间或教学会话版本，由用户决定下一动作 |
+| `rate_limited` / `capacity_unavailable` | 显示等待及可重试状态，避免重复创建任务 |
+| `complete` 与 `result_expired=true` | 显示结果已过期；不把缺失结果判为仍在运行 |
+| `cancelled` / `interrupted` | 停止轮询并解释终态；已发送模型请求可能已计额 |
+| `coach_answer` | 始终展示原 snapshot_id，对照当前房间版本提示旧局面；不自动落子 |
+| `usage=null` / 费用未知 | 保持“未知”，不能换算为零 |
+
+卡牌 ID、花色和本手牌排序属于显示处理；合法动作、候选、结算、权限和额度以服务端返回为准。展示需区分引擎事实、算法估计、模型生成解释。开发代理只领取隔离账号文件，不读取 `instance/service`、公网环境文件、生产数据库或任何个人 Key；交接包不包含这些内容。

@@ -2096,3 +2096,21 @@ API 固定版本 `36fd603` 的干净工作区全量回归再次 **560 通过 / 2
 补充 v1 流程覆盖教学首次回答/追问/幂等收费、评测结果/导出及配置变化后的发送拒绝。首次测试误将异步 transport 的 mock 接在同步 Client，使用临时库占位 Key 的请求被供应商鉴权拒绝，未读取真实 Key；已修正 AsyncClient mock，并在 pytest fixture 禁止所有真实 httpx transport。72 项协议/服务回归通过；这类合成回答不计公网真实 LLM 验收。
 
 锁顺序修复版本 `68eeb25` 全量 **564 通过 / 321.02s**。追加追问复测发现：数据库已发布 complete，但日志收尾仍留在 pending，立即追问可能错误返回 429。准入按终态清理 complete/failed 占用；cancelled/interrupted 的在途 I/O 仍保留占用。确定性日志阻塞回归和相关 23 项通过。`68eeb25` 的容量运行约 13 分钟、p95 约 70ms 时没有新 5xx，但为了验证包含此修复的最终实现主动重开计时，不把该中间轮次写成 30 分钟通过。
+
+最终实现 `dab7f9c5b28d735b39951fee2519e1edf7cbbe4a` 的干净工作区全量回归 **565 通过 / 260.89s**。再次完成旧网页四账号整轮、进贡/还贡、重连、竞技场三模式、教学准备、Eval 基准及凭证保存/撤销；11 个公网 v1 只读入口复核通过。Project Hub 实际停启再次确认局面、登录会话和幂等回执保留，未完成评测 interrupted。回执为 `backend-v2-dab7f9c-pytest.txt`、`backend-v2-dab7f9c-ui.json`、`backend-v2-dab7f9c-public-api.json`、`backend-v2-recovery.json`。正式 root config 和 405 条 runs 内容哈希与上期基准一致，见 `backend-v2-protected-data.json`。
+
+该代码已按确定提交打包，包 SHA256 `c4d52ec49cc6f6f4c83e616d330323ca1ebd31528f6278b732b36086298b01b6`；依赖锁 SHA256 `f4ce74fcba7b989f571942ca1e5b8f80838f2ee7c5d5650df604fd2052609034`。升级前分别备份 `/var/backups/guandan/backend-v2-final` 与 `/root/guandan-key-backups/backend-v2-final`，独立恢复完整性检查通过。公网 `/opt/guandan/current` 指向该提交，`previous` 为兼容 schema 3 的 `68eeb25`；后者仍存在上文的立即追问限流窗口，回退仅作紧急恢复选择。现有公网管理员的大厅牌桌保留，最终审计状态仍为 lobby。
+
+交接检查另发现开发副本若直接沿用 Project Hub 的 prepare，会导入本机配置和研究历史；仅修改开发初始化工具，预建空历史、空默认值及开发专属 Key 环境变量映射，并明确开发副本不运行导入步骤。新目录 `instance/frontend-dev-handoff` 已生成四个隔离账号，无个人凭证；回归证明即使误运行 prepare，也不会读取操作者配置或复制历史。此工具/测试/文档变更不改变 `dab7f9c` 的服务代码。加入该回归后全量 **566 通过 / 254.02s**（`backend-v2-handoff-pytest.txt`）；管理网页也在同一服务实现上复测邀请、密码重置、停用恢复、CSRF 和无效配置保留，见 `backend-v2-dab7f9c-admin-ui.json`。
+
+### 最终容量与交接结论
+
+`dab7f9c` 的干净版本完成 **20 账号、5 桌、1800.782 秒**持续负载：9693 个计时 HTTP 响应，服务端 p95 **70.16ms**，5xx 和传输错误均为 0。57 个冻结教学准备任务全部完成；后台第一批 20 局评测完成，第二批在收尾主动取消，证明批处理实际推进同时没有占住交互队列。总计 22526 个任务完成，2 个收尾取消（评测及关桌时的牌桌任务），没有 failed/interrupted。任务累计 CPU 排队 p95 **467.59ms**、计算 p95 **130.59ms**、提交 p95 **16.91ms**；逻辑任务准入 p95 **27.30ms**，与 HTTP 耗时分列。模型网络耗时未知，本次实际模型调用为 0。
+
+运行中整场结束后替换牌桌，累计 27 张桌、253 局结算；逐桌核对终态的 108 张牌守恒、行动序号唯一、行动牌与状态一致及桌主归属，违规项为 0。应用内存峰值 **226.01 MiB**，保持原 384 MiB / 100% CPU 上限；OOM、OOM kill、cgroup 达上限次数、systemd 自动重启均为 0。临时容量服务和本机 SSH 转发已停止，独立数据及回执保留；公网应用、Tunnel、frps、tidelume-relay、dungeon-relay、wave-frps 保持 active，个人网站和两个下载入口 HTTP 200。本机 Project Hub 8766 保持可用。
+
+容量回执：`backend-v2-capacity-final.json`、`backend-v2-capacity-final-summary.json`、`backend-v2-capacity-final-audit.json`、`backend-v2-final-resources.jsonl`。环境是**成都同机、隔离数据、同资源上限，经 SSH loopback 转发**；不把它描述为 Cloudflare 公网链路压测，也不替代真实模型并发验收。公网 HTTPS API 另有上述 11 入口实测。此前锁顺序失败、中间版本中断及启动准备失败均保留，未覆盖为成功。
+
+**后端阶段验收通过，可以交给 Opus 开始前端重建。** 固定服务提交为 `dab7f9c`；本节所在的后续交接提交仅更新开发初始化工具、该工具回归及文档，`guandan/`、API 契约和生产依赖与已测服务相同。交接入口为架构 §12.4，含 53 条路径的 OpenAPI、105 个结构、22 份合成样例、算法目录、隔离账号与任务/错误处理约定；账号文件不提交、不打包到前端。
+
+仍未完成：Opus 前端开发及用户视觉/交互验收、新界面的手机/桌面同桌和全站功能复测、验收后的默认页面切换与旧适配层退役。当前没有启动或宣称完成 Opus 会话。公网真实 LLM 对战/解释/追问和成功模型应答的并发负载，继续按用户决定延期至服务商迁移之后；本轮模拟协议测试、教学准备和旧版本本机调用均不能替代它。Git 不推送，main 与两个历史 stash 保留。
