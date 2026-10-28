@@ -312,8 +312,10 @@ def create_agent_for_player(config: dict, player_id: int):
         from .candidate_enum import create_enumerator, list_enumerators
         enum_kw = {}
         if enumerator_id == "top_n":
-            enum_kw["top_n"] = _to_int(params, "top_n", 5)
-            enum_kw["pre_scorer"] = params.get("pre_scorer", "blind")
+            enum_params=config.get('enumerator',{}).get('model_params',{}).get(enumerator_id,{})
+            effective_enum={**enum_params,**params}
+            enum_kw["top_n"] = _to_int(effective_enum, "top_n", 5)
+            enum_kw["pre_scorer"] = effective_enum.get("pre_scorer", "blind")
         if enumerator_id not in list_enumerators():
             # A stale/typo'd enumerator id used to silently mean "full";
             # log it loudly and fall back so live games stay playable.

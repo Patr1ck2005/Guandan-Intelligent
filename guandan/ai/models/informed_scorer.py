@@ -46,7 +46,7 @@ class InformedScorer(TestableModel):
     def analyze(self, view: PlayerView) -> AnalyzeResult:
         t0 = time.time()
         pid = view.player_id
-        state = view._state
+        state = view.research_state
         hand = view.my_hand
         level = view.level
         table = view.table

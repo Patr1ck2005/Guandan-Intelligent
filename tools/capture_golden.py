@@ -22,7 +22,7 @@ from guandan.combo import Combo, ComboType
 from guandan.deck import Deck
 from guandan.game_state import GameState
 from guandan.ai.models.informed_scorer import InformedScorer
-from guandan.ai.player_view import PlayerView
+from guandan.ai.player_view import ResearchView as PlayerView
 
 
 def _rec(scenario, result):

@@ -18,7 +18,7 @@ from guandan.combo import Combo, ComboType
 from guandan.deck import Deck
 from guandan.game_state import GameState
 from guandan.ai.models.informed_scorer import InformedScorer
-from guandan.ai.player_view import PlayerView
+from guandan.ai.player_view import ResearchView as PlayerView
 from guandan.ai.unified_scorer import DEFAULT_WEIGHTS, Weights, score_candidate
 
 GOLDEN = os.path.join(os.path.dirname(__file__),
@@ -68,7 +68,7 @@ def test_weights_scale_monotonically():
     hands = Deck.deal(Deck.shuffle(Deck.create(), rng=rng))
     state = GameState(level=2, round_number=1, hands=hands,
                       current_player=0, trick_number=1)
-    from guandan.ai.player_view import PlayerView as PV
+    from guandan.ai.player_view import ResearchView as PV
     view = PV(state, 0)
     hand = view.my_hand
     card = min(hand, key=lambda c: c.id)

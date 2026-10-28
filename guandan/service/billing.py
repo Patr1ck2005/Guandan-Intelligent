@@ -77,13 +77,44 @@ class Call:
         self.store, self.user, self.selection = store, user, selection
         self.namespace, self.room, self.task = namespace, room, task
         self.id = None
+        self._slot = None
+        self.sent_at = None
+        from .configuration import version
+        self.profile_version = version(profiles(store).get(selection['profile'], {}))
 
     def begin(self, config):
         if self.id:
             raise QuotaError('同一调用上下文不能重复发起请求')
+        from .scheduler import current_job, WorkCancelled
+        active = current_job.get()
+        try:
+            if active:
+                jobs,tid=active
+                queued=time.monotonic()
+                jobs.llm_slots.acquire(jobs.priorities.get(tid,1),lambda:jobs.is_running(tid))
+                self._slot=jobs.llm_slots
+                with self.store.connect(write=True) as db:
+                    db.execute('UPDATE tasks SET queue_ms=queue_ms+? WHERE id=?',((time.monotonic()-queued)*1000,tid))
+            self._begin(config)
+        except WorkCancelled:
+            self.release()
+            raise QuotaError('任务已取消或中断') from None
+        except BaseException:
+            self.release()
+            raise
+
+    def release(self):
+        if self._slot is not None:
+            self._slot.release()
+            self._slot = None
+
+    def _begin(self, config):
         day = day_key()
         source = self.selection['funding']
         with self.store.connect(write=True) as db:
+            from .configuration import version
+            if version(profiles(self.store).get(self.selection['profile'], {})) != self.profile_version:
+                raise QuotaError('服务配置已变化，请重新发起任务')
             account = db.execute('SELECT active FROM users WHERE id=?', (self.user,)).fetchone()
             if not account or not account['active']:
                 raise QuotaError('账号已停用')
@@ -98,19 +129,38 @@ class Call:
                 if per_user >= 20 or total >= 200:
                     raise QuotaError('今日站点调用额度已用完（个人 20 次 / 全站 200 次）')
             self.id = uuid.uuid4().hex
-            db.execute('INSERT INTO calls(id,user_id,room_id,task_id,day,source,profile,model,status,started) '
-                       'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            from .configuration import task_metadata
+            configuration={k:getattr(config,k) for k in ('provider','model','reasoning_effort','max_tokens',
+                'temperature','timeout_s','max_retries','mode','candidate_order','max_candidates','stream')}
+            configuration['profile']=self.selection['profile']
+            configuration['profile_version']=self.profile_version
+            self.sent_at=time.monotonic()
+            db.execute('INSERT INTO calls(id,user_id,room_id,task_id,day,source,profile,model,status,started,configuration) '
+                       'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                        (self.id, self.user, self.room, self.task, day, source,
-                        self.selection['profile'], config.model, 'started', time.time()))
+                        self.selection['profile'], config.model, 'started', time.time(),dumps(task_metadata('llm_call',configuration))))
 
     def finish(self, response, error):
+        try:
+            self._finish(response, error)
+        finally:
+            self.release()
+
+    def _finish(self, response, error):
         if not self.id:
             return
         with self.store.connect(write=True) as db:
+            if self.task and self.sent_at is not None:
+                db.execute('UPDATE tasks SET network_ms=network_ms+? WHERE id=?',
+                           ((time.monotonic()-self.sent_at)*1000,self.task))
             db.execute('UPDATE calls SET status=?,ended=?,usage=?,model=coalesce(?,model),error=? WHERE id=?',
                        ('failed' if error else 'complete', time.time(),
                         dumps(response.get('usage') or {}) if response else None,
                         response.get('model') if response else None, error, self.id))
+        from .diagnostics import emit
+        emit('model_call_finished',call_id=self.id,user_id=self.user,room_id=self.room,task_id=self.task,
+             status='failed' if error else 'complete',error_code=error,
+             network_ms=(time.monotonic()-self.sent_at)*1000 if self.sent_at else None)
 
 
 @contextmanager
@@ -134,6 +184,8 @@ def funded_call(store, vault, uid, selection, room=None, task=None):
     try:
         yield cfg
     finally:
+        call.release()
+        cfg.api_key = ''
         current_call.reset(token)
 
 

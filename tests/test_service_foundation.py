@@ -55,8 +55,8 @@ def test_encrypted_keys_are_owner_bound_and_never_in_public_config(foundation):
 def test_quota_is_atomic_and_failed_sent_calls_count(foundation):
     store, _, user = foundation
     selected = dict(profile='bai', model='deepseek-v4.1-flash', funding='site')
-    class Config:
-        model = 'deepseek-v4.1-flash'
+    from guandan.ai.llm.config import LLMConfig
+    Config=lambda:LLMConfig(provider='bai',api_key='test-only')
     def send(_):
         call = Call(store, user.id, selected, 'ns')
         try:
@@ -126,8 +126,9 @@ def test_site_quota_is_global_across_owners(foundation):
         for n in range(199):
             db.execute('INSERT INTO calls(id,user_id,day,source,profile,model,status,started) VALUES (?,?,?,?,?,?,?,?)',
                        (str(n),'other-owner',day_key(),'site','bai','deepseek-v4.1-flash','failed',0))
-    class Config: model='deepseek-v4.1-flash'
-    selection=dict(profile='bai',model=Config.model,funding='site')
+    from guandan.ai.llm.config import LLMConfig
+    Config=lambda:LLMConfig(provider='bai',api_key='test-only')
+    selection=dict(profile='bai',model=Config().model,funding='site')
     def attempt(_):
         try: Call(store,user.id,selection,'ns').begin(Config());return 1
         except QuotaError:return 0

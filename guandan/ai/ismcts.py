@@ -47,7 +47,7 @@ from ..game_state import GameState
 from ..rules import RulesEngine
 from ..score import calculate_result
 from ..table import TableState
-from .player_view import PlayerView
+from .player_view import PlayerView, ResearchView
 from ..state_utils import clone_state, apply_play, next_active_player
 from .sampler import Sampler, create_sampler
 from .sim_core import deal_unseen, playout
@@ -149,7 +149,7 @@ class ISMCTSDecider:
         can_pass = table_combo is not None and table.last_played_player != pid
 
         # Build root node
-        sim_state = clone_state(view._state)
+        sim_state = view.simulation_state()
         root = _Node(sim_state, pid, view, self.ucb_c)
 
         # Expand root with candidates
@@ -305,7 +305,7 @@ class ISMCTSDecider:
 
         def _policy(st, actor):
             if self.inner:
-                return self.inner.choose_play(PlayerView(st, actor))
+                return self.inner.choose_play(ResearchView(st, actor))
             from .agent import BlindAgent
             return BlindAgent().choose_play(PlayerView(st, actor))
 

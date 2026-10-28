@@ -80,17 +80,12 @@ class _Recorder:
         self._inner = FirstPlayAgent()
 
     def choose_play(self, view):
-        self._sink.append((
-            clone_state(view._state),
-            clone_action_log(view.action_log),
-            view.player_id,
-            list(view.tribute_records),
-        ))
+        self._sink.append(view)
         return self._inner.choose_play(view)
 
 
 def sample_positions(n_positions: int, tricks: int, base_seed: int):
-    """Yield ``(state, action_log, seat, tribute_records)`` decision points."""
+    """Yield detached public decision snapshots."""
     collected = 0
     seed = base_seed
     while collected < n_positions:
@@ -111,13 +106,15 @@ def sample_positions(n_positions: int, tricks: int, base_seed: int):
         except Exception as exc:                      # noqa: BLE001
             print(f"  [warn] seed {seed}: trick loop stopped early: "
                   f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        if not sink:
+            raise RuntimeError("No decision snapshots were produced")
         # One position per recorded seat, but cap so seeds stay balanced:
         # take up to 4 distinct seats per deal.
         seen_seats = set()
         for snap in sink:
-            if snap[2] in seen_seats:
+            if snap.player_id in seen_seats:
                 continue
-            seen_seats.add(snap[2])
+            seen_seats.add(snap.player_id)
             yield snap
             collected += 1
             if collected >= n_positions:
@@ -141,8 +138,7 @@ def measure(bots, n_positions: int, tricks: int, base_seed: int) -> dict:
     # A fresh agent per (position, bot): one agent == one seat of one game,
     # which is exactly how the registry builds them. Reusing one across
     # positions would desynchronise the state-replay bots.
-    for state, log, seat, trib in positions:
-        view = PlayerView(state, seat, action_log=log, tribute_records=trib)
+    for view in positions:
         playable = bool(DanLMBotAgent(bot=bots[0])._enumerate(view))
         per_position = {}
         for bot_id in bots:

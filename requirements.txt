@@ -5,3 +5,4 @@ python-dotenv>=1.0
 Flask-Login==0.6.3
 Flask-WTF==1.2.2
 cryptography==48.0.0
+pydantic==2.13.5

@@ -72,7 +72,7 @@ def _mutate(base: dict, rng: random.Random, sigma: float = 0.25) -> dict:
 
 
 def run_tuner(budget: TunerBudget, progress_cb=None, live_cb=None,
-              cancel_check: Optional[Callable[[], bool]] = None) -> dict:
+              cancel_check: Optional[Callable[[], bool]] = None, agent_factory=None) -> dict:
     """Random search (coarse) + local refinement around the best.
 
     Returns a JSON-safe dict: best weights, its win rate + Wilson CI,
@@ -84,7 +84,7 @@ def run_tuner(budget: TunerBudget, progress_cb=None, live_cb=None,
     bool-driven early-stop returned a normal "done" result that got stored
     with ``stopped_early`` and offered its half-searched weights for apply.
     """
-    from .eval_api import JobCancelled
+    from .exceptions import JobCancelled
 
     def _check_cancel():
         if cancel_check and cancel_check():
@@ -111,7 +111,8 @@ def run_tuner(budget: TunerBudget, progress_cb=None, live_cb=None,
         m = run_match(profile, reference,
                       n_games=budget.games_per_candidate,
                       base_seed=seed, agent_timeout_ms=75000,
-                      max_workers=budget.max_workers)
+                      max_workers=budget.max_workers, agent_factory=agent_factory,
+                      progress_cb=lambda *_: _check_cancel())
         d = m.to_dict()
         n = d["a_wins"] + d["b_wins"]
         wr = d["a_wins"] / n if n else 0.0

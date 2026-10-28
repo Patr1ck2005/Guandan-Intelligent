@@ -75,10 +75,12 @@ class Game:
                 self.round_results.append(round_result)
                 hint = round_result.positions[0]  # 头游 leads the next round
 
+                from .transitions import settle_round
+                _,next_levels,game_winner=settle_round(self.state,self.team_levels)
                 winning_team = round_result.winning_team
 
                 # Win: already at level A (or above) and won the round
-                if is_game_won(self.team_levels[winning_team]):
+                if game_winner is not None:
                     game_logger.game("game_end", winner=winning_team,
                                     levels=list(self.team_levels),
                                     rounds=self.round_number)
@@ -90,9 +92,7 @@ class Game:
                         tribute_records=self.tribute_records,
                     )
 
-                self.team_levels[winning_team] = advance_level(
-                    self.team_levels[winning_team], round_result.level_change
-                )
+                self.team_levels=next_levels
         except Exception as e:
             game_logger.warning("game_error", error=f"{type(e).__name__}: {e}"[:200])
             raise
@@ -134,13 +134,9 @@ class Game:
             # order decides payers/receivers; 抗贡 needs the dealt hands.
             prev = self.round_results[-1]
             next_level = self.team_levels[constants.TEAMS[prev.positions[0]]]
-            tribute_plan = plan_tribute(prev.positions, self.team_levels,
-                                        next_level, hands=hands)
-            if tribute_plan.anti_tribute:
-                starter = tribute_plan.leader  # 抗贡 → 头游先出
-            else:
-                hands, tribute_plan = execute_tribute(hands, tribute_plan, level)
-                starter = tribute_plan.leader
+            from .transitions import prepare_tribute
+            hands,tribute_plan=prepare_tribute(hands,prev.positions,self.team_levels,level)
+            starter=tribute_plan.leader
             self.tribute_records.append(tribute_plan.to_dict())
             if tribute_plan.exchanges:
                 game_logger.game(
@@ -191,32 +187,24 @@ class Game:
 
     def _play_trick(self):
         """Play one trick (一轮)."""
-        self.state.trick_number += 1
-        leader = next_active_player(self.state, self.state.current_player)
-        self.state.table.reset_for_new_trick(leader)
-        current = leader
-        moved_combo = None  # combo played this iteration (None = pass), for on_move
-        game_logger.game_debug("trick_start", trick=self.state.trick_number,
-                               leader=leader)
+        from .transitions import advance
+        from .state_utils import start_new_trick
+        if self.state.trick_number==0:
+            start_new_trick(self.state)
+        trick_id=self.state.trick_number
+        current=self.state.current_player
+        moved_combo=None
         _iter = 0
 
         while _iter < self.MAX_TRICK_ITERATIONS:
             _iter += 1
             current = next_active_player(self.state,current)
 
-            # Check if trick should end: all other active players have passed
-            if self.state.table.last_played_player >= 0:
-                other_active = len([
-                    p for p in self.state.active_players
-                    if p != self.state.table.last_played_player
-                ])
-                if self.state.table.pass_count >= other_active:
-                    break
-
             # Get agent's play (with timeout)
             agent = self.agents[current]
             hand = self.state.hands[current]
             from .ai.player_view import PlayerView
+            self.state.current_player = current
             view = PlayerView(self.state, current,
                               action_log=self.action_log,
                               tribute_records=self.tribute_records)
@@ -232,7 +220,8 @@ class Game:
                 if self._executor is None:
                     self._executor = ThreadPoolExecutor(max_workers=1)
                 try:
-                    future = self._executor.submit(agent.choose_play, view)
+                    from contextvars import copy_context
+                    future = self._executor.submit(copy_context().run,agent.choose_play,view)
                     play_cards = future.result(timeout=timeout_s)
                 except FutureTimeoutError:
                     game_logger.warning("agent_timeout", player=current,
@@ -294,17 +283,9 @@ class Game:
                 # Play: update table and hand
                 combo = result.resolved_combo
                 moved_combo = combo
-                self.state.table.record_play(current, combo)
-                self.action_log.record_play(self.state.trick_number, current,
-                                            play_cards, combo)
-                # Remove cards from hand
-                played_ids = {c.id for c in play_cards}
-                new_hand = tuple(c for c in hand if c.id not in played_ids)
-                self.state.hands = tuple(
-                    new_hand if i == current else h
-                    for i, h in enumerate(self.state.hands)
-                )
-                self.state.played_cards.extend(play_cards)
+                from .transitions import commit_action
+                commit_action(self.state,current,play_cards,combo,self.action_log)
+                new_hand=self.state.hands[current]
 
                 game_logger.game_debug(
                     "play", player=current, combo=combo.combo_type.name,
@@ -314,26 +295,23 @@ class Game:
 
                 # Check finish
                 if not new_hand:
-                    self.state.finished_positions.append(current)
                     game_logger.game("player_finished", player=current,
                                      position=len(self.state.finished_positions))
-                    # If 3 players finished, trick ends
-                    if len(self.state.finished_positions) >= 3:
-                        break
+
             else:
                 # Pass
                 moved_combo = None
-                self.state.table.record_pass(current)
-                self.action_log.record_pass(self.state.trick_number, current,
-                                            self.state.table.current_combo)
+                from .transitions import commit_action
+                commit_action(self.state,current,[],None,self.action_log)
                 game_logger.game_debug("pass", player=current,
                                        trick=self.state.trick_number)
 
+            advance(self.state)
             if self.on_move:
                 self.on_move(self, current, moved_combo)
-
-            # Next player (clockwise, skip finished)
-            current = (current + 1) % 4
+            if self.state.round_over or self.state.trick_number!=trick_id:
+                break
+            current=self.state.current_player
         else:
             hands_info = [(p, len(self.state.hands[p])) for p in self.state.active_players]
             raise IllegalPlayError(
@@ -344,9 +322,6 @@ class Game:
                 reason=PlayLegality.INVALID_COMBO,
             )
 
-        # Trick winner leads next
-        if self.state.table.last_played_player >= 0:
-            self.state.current_player = self.state.table.last_played_player
 
     def _force_play(self, player_id: int, hand: tuple) -> list:
         """Fallback when an agent times out or plays illegally.

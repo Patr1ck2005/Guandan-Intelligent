@@ -143,9 +143,9 @@ def test_real_game_maintains_current_player_contract():
             self.inner = inner
 
         def choose_play(self, view):
-            assert view._state.current_player == view.player_id, \
+            assert view.current_player == view.player_id, \
                 (f"real-game contract violated: current_player="
-                 f"{view._state.current_player}, actor={view.player_id}")
+                 f"{view.current_player}, actor={view.player_id}")
             return self.inner.choose_play(view)
 
     agents = [ContractAgent(build_player_agent({"id": "blind"}))

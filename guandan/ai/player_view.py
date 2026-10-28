@@ -7,6 +7,7 @@ PlayerView masks opponent hands, exposing only hand sizes.
 from __future__ import annotations
 
 from typing import List, Tuple
+import copy
 
 from ..card import Card
 from ..combo import Combo
@@ -31,12 +32,13 @@ class PlayerView:
 
     def __init__(self, state: GameState, player_id: int, action_log: ActionLog = None,
                  tribute_records: list = None):
-        self._state = state
         self.player_id = player_id
         self.level = state.level
         self.round_number = state.round_number
         self.trick_number = state.trick_number
-        self.table = state.table
+        self.table = TableState(current_combo=state.table.current_combo,
+            last_played_player=state.table.last_played_player,pass_count=state.table.pass_count,
+            trick_leader=state.table.trick_leader,trick_history=list(state.table.trick_history))
         self.current_player = state.current_player
         self.finished_positions = list(state.finished_positions)
         self.played_cards = list(state.played_cards)
@@ -51,8 +53,8 @@ class PlayerView:
                 self._opponent_sizes[p] = len(state.hands[p])
 
         # Memory module
-        self.action_log = action_log
-        self.tracker = (CardTracker(self.my_hand, action_log, level=state.level,
+        self.action_log = action_log.snapshot() if action_log is not None else None
+        self.tracker = (CardTracker(self.my_hand, self.action_log, level=state.level,
                                     viewer_pid=player_id)
                         if action_log else None)
         if self.tracker:
@@ -61,7 +63,23 @@ class PlayerView:
             )
 
         # Public tribute log (who paid whom + displayed card strings only)
-        self.tribute_records = list(tribute_records or [])
+        self.tribute_records = copy.deepcopy(tribute_records or [])
+        self.round_over = state.round_over
+
+    def simulation_state(self) -> GameState:
+        """Build a public state skeleton; callers must determinize before rollout.
+
+        No original GameState or opponent card assignment is retained by this view.
+        Creating the skeleton consumes no random numbers.
+        """
+        return GameState(level=self.level, round_number=self.round_number,
+                         trick_number=self.trick_number, hands=self.hands,
+                         current_player=self.current_player, table=TableState(
+                             current_combo=self.table.current_combo,last_played_player=self.table.last_played_player,
+                             pass_count=self.table.pass_count,trick_leader=self.table.trick_leader,
+                             trick_history=list(self.table.trick_history)),
+                         played_cards=list(self.played_cards),
+                         finished_positions=list(self.finished_positions), round_over=self.round_over)
 
     @property
     def active_players(self) -> List[int]:
@@ -149,3 +167,23 @@ class PlayerView:
             "finished": self.finished_positions,
             "played_count": len(self.played_cards),
         }
+
+
+class ResearchView(PlayerView):
+    """Explicit perfect-information capability for owned scenarios and rollouts.
+
+    Never construct this capability from a live multiplayer table for an agent.
+    A sampled rollout is a research state, not the original hidden assignment.
+    """
+    def __init__(self, state, player_id, action_log=None, tribute_records=None):
+        super().__init__(state, player_id, action_log, tribute_records)
+        from ..state_utils import clone_state
+        self.research_state = clone_state(state)
+
+    def fair_view(self):
+        return PlayerView(self.research_state,self.player_id,self.action_log,self.tribute_records)
+
+    @property
+    def _state(self):
+        """Compatibility for offline tools; only ResearchView owns this field."""
+        return self.research_state

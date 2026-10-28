@@ -4,6 +4,7 @@ import json
 import os
 import threading
 import time
+import uuid
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,7 +12,8 @@ from flask import Flask, request, jsonify, render_template, session, redirect, g
 from flask_login import LoginManager, current_user, login_user, logout_user
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 
-from .storage import Store, dumps
+from .storage import Store, dumps, SCHEMA_VERSION
+from ..runtime import RuntimeResources, current_resources
 from .vault import Vault
 from . import accounts, billing
 from .limits import Limiter
@@ -40,20 +42,34 @@ def create_app(config=None):
         app.config['SECRET_KEY'] = Path(app.config['SECRET_FILE']).read_text().strip()
     store = Store(app.config['SERVICE_DB'])
     vault = Vault(app.config['MASTER_KEY_FILE'])
-    jobs = Jobs(store)
+    resources=RuntimeResources(Path(app.config['SERVICE_DB']).parent)
+    jobs = Jobs(store,resources=resources)
     limits = Limiter()
     live = {}
     live_lock = threading.Lock()
     app.extensions.update(service_store=store, service_vault=vault, service_jobs=jobs,
-                          service_limiter=limits, service_presence=live)
-    atexit.register(jobs.close)
+                          service_limiter=limits, service_presence=live,service_resources=resources)
+    def close():
+        rooms=app.extensions.get("service_rooms")
+        if rooms:
+            rooms.close()
+        jobs.close()
+        resources.close()
+    app.extensions["service_close"]=close
+    atexit.register(close)
     login = LoginManager(app)
     login.user_loader(lambda identity: accounts.load_user(store, identity))
 
     @app.before_request
     def authorize():
+        g.resource_token=current_resources.set(resources)
+        g.request_id=uuid.uuid4().hex
+        from .diagnostics import request_context
+        g.diagnostic_token=request_context.set(g.request_id)
         g.request_started=time.perf_counter()
         path = request.path
+        if path.startswith('/api/v1/'):
+            path='/api/'+path[len('/api/v1/'):]
         if app.config['SESSION_COOKIE_SECURE'] and not request.is_secure and path!='/health':
             return redirect(request.url.replace('http://','https://',1),code=308)
         if request.is_json and request.method!='GET' and not isinstance(request.get_json(silent=True),dict):
@@ -85,6 +101,9 @@ def create_app(config=None):
 
     @app.errorhandler(CSRFError)
     def csrf_error(exc):
+        if request.path.startswith('/api/v1/'):
+            return jsonify(error=dict(code='csrf_invalid',message='会话校验失败，请刷新页面后重试',
+                                      request_id=g.request_id,fields=[])),400
         return jsonify(error='会话校验失败，请刷新页面后重试'), 400
 
     @app.errorhandler(ValueError)
@@ -97,6 +116,20 @@ def create_app(config=None):
 
     @app.after_request
     def response_headers(response):
+        from .diagnostics import emit
+        emit('http',request_id=getattr(g,'request_id',None),operation=request.endpoint,
+             user_id=current_user.id if current_user.is_authenticated else None,status=response.status_code,
+             elapsed_ms=round((time.perf_counter()-getattr(g,'request_started',time.perf_counter()))*1000,2))
+        response.headers['X-Request-ID']=getattr(g,'request_id','')
+        if request.path.startswith('/api/v1/') and response.status_code>=400:
+            value=response.get_json(silent=True) or {}
+            if not isinstance(value.get('error'),dict):
+                code={400:'invalid_request',401:'unauthenticated',403:'forbidden',404:'not_found',
+                      409:'state_conflict',429:'rate_limited',503:'capacity_unavailable'}.get(response.status_code,'internal_error')
+                message=value.get('error') if isinstance(value.get('error'),str) else '请求未能完成'
+                response.set_data(json.dumps({'error':{'code':code,'message':message,
+                    'request_id':g.request_id,'fields':[]}},ensure_ascii=False))
+                response.content_type='application/json'
         response.headers['Server-Timing']='app;dur='+str(round((time.perf_counter()-getattr(g,'request_started',time.perf_counter()))*1000,2))
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -112,7 +145,17 @@ def create_app(config=None):
 
     @app.get('/health')
     def health():
-        return jsonify(status='ok', service='guandan', schema=1)
+        return jsonify(status='ok', service='guandan', schema=SCHEMA_VERSION)
+
+    @app.teardown_request
+    def release_resources(error=None):
+        from .diagnostics import request_context
+        diagnostic=g.pop('diagnostic_token',None)
+        if diagnostic is not None:
+            request_context.reset(diagnostic)
+        token=g.pop('resource_token',None)
+        if token is not None:
+            current_resources.reset(token)
 
     @app.get('/login')
     @app.get('/')
@@ -218,7 +261,9 @@ def create_app(config=None):
 
     @app.post('/api/tasks/<tid>/cancel')
     def cancel(tid):
-        return (jsonify(ok=True) if jobs.cancel(current_user.id,tid) else (jsonify(error='任务不存在'),404))
+        if not jobs.cancel(current_user.id,tid):
+            return jsonify(error='任务不存在'),404
+        return jsonify(ok=True,status=jobs.get(current_user.id,tid)['status'])
 
     @app.post('/api/admin/invites')
     def new_invite():
@@ -244,9 +289,9 @@ def create_app(config=None):
         return jsonify(profiles=billing.profiles(store))
 
     from .room_api import install as install_rooms
-    install_rooms(app)
     from .arena_service import install as install_arena
     install_arena(app)
+    install_rooms(app)
     from .eval_service import install as install_eval
     install_eval(app)
     return app

@@ -2,9 +2,11 @@
 import contextlib
 import json
 import sqlite3
+import threading
+import time
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+from .migrations import SCHEMA_VERSION, migrate
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
  id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
@@ -40,34 +42,50 @@ CREATE INDEX IF NOT EXISTS rooms_status ON rooms(status);
 
 class Store:
     def __init__(self, path):
+        self._local = threading.local()
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute('PRAGMA journal_mode=WAL')
-            version = db.execute('PRAGMA user_version').fetchone()[0]
-            if version > SCHEMA_VERSION:
-                raise RuntimeError('Application database is newer than this release')
-            db.executescript(SCHEMA)
-            db.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
+            migrate(db, SCHEMA)
 
     @contextlib.contextmanager
     def connect(self, write=False):
+        active = getattr(self._local, 'connection', None)
+        if active is not None:
+            if write and not self._local.write:
+                raise RuntimeError('Cannot promote a read transaction')
+            yield active
+            return
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('PRAGMA synchronous=FULL')
         try:
+            self._local.connection = db
+            self._local.write = write
+            self._local.callbacks = []
             if write:
                 db.execute('BEGIN IMMEDIATE')
             yield db
             if write:
                 db.commit()
+                for callback in self._local.callbacks:
+                    callback()
         except BaseException:
             if write:
                 db.rollback()
             raise
         finally:
+            self._local.connection = None
+            self._local.callbacks = []
             db.close()
+
+    def after_commit(self, callback):
+        if getattr(self._local, 'connection', None) is not None:
+            self._local.callbacks.append(callback)
+        else:
+            callback()
 
     def one(self, sql, args=()):
         with self.connect() as db:
@@ -89,9 +107,9 @@ class Store:
     def interrupt_pending(self):
         # Restart never replays external calls or queued actions.
         with self.connect(write=True) as db:
-            db.execute("UPDATE tasks SET status='interrupted',error='服务重启，任务未重试' "
-                       "WHERE status IN ('queued','running')")
-            db.execute("UPDATE calls SET status='interrupted' WHERE status='started'")
+            db.execute("UPDATE tasks SET status='interrupted',error='restart_interrupted',ended=? "
+                       "WHERE status IN ('queued','running')",(time.time(),))
+            db.execute("UPDATE calls SET status='interrupted',ended=? WHERE status='started'",(time.time(),))
 
 
 def dumps(value):

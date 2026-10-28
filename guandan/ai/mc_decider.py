@@ -13,7 +13,7 @@ from ..game_state import GameState
 from ..rules import RulesEngine
 from ..table import TableState
 from ..score import calculate_result
-from .player_view import PlayerView
+from .player_view import PlayerView, ResearchView
 from ..state_utils import clone_state, apply_play, did_team_win
 from .sampler import Sampler, create_sampler
 from .sim_core import deal_unseen, playout, graded_reward, round_reward
@@ -336,7 +336,7 @@ class MCDecider:
         rf = reward_fn or self._reward_fn
 
         # Clone state
-        sim_state = clone_state(view._state)
+        sim_state = view.simulation_state()
 
         # Apply my play — None means PASS (stage 2: pass is a real
         # candidate with a simulated win rate, not a constant 0).
@@ -389,12 +389,12 @@ class MCDecider:
                 if counter["n"] <= fusion_depth:
                     return blind_policy.choose_play(PlayerView(st, actor))
                 if self.inner:
-                    return self.inner.choose_play(PlayerView(st, actor))
+                    return self.inner.choose_play(ResearchView(st, actor))
                 return blind_policy.choose_play(PlayerView(st, actor))
         else:
             def _policy(st, actor):
                 if self.inner:
-                    return self.inner.choose_play(PlayerView(st, actor))
+                    return self.inner.choose_play(ResearchView(st, actor))
                 from .agent import BlindAgent
                 return BlindAgent().choose_play(PlayerView(st, actor))
 

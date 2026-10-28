@@ -95,6 +95,10 @@ _cache_singleton: Optional[LLMResponseCache] = None
 
 
 def get_response_cache() -> LLMResponseCache:
+    from ...runtime import current_resources
+    resources=current_resources.get()
+    if resources is not None:
+        return resources.cache
     global _cache_singleton
     if _cache_singleton is None:
         _cache_singleton = LLMResponseCache(os.environ.get('GUANDAN_LLM_CACHE', '.llm_cache.json'))

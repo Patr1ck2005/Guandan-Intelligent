@@ -136,6 +136,11 @@ class GameLogger:
 
     def _emit(self, category: LogCategory, log_level: int, source: str,
               message: str, **data):
+        # Public-service diagnostics have their own allowlisted channel. Old
+        # research logs can contain complete hands and model text.
+        from .runtime import private_runtime
+        if private_runtime.get():
+            return
         entry = LogEntry(
             timestamp=time.time(), category=category, level=logging.getLevelName(log_level),
             source=source, message=message, data=data,

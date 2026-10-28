@@ -15,7 +15,7 @@ from ..card import Card, Rank, effective_rank
 from ..combo import Combo, ComboType
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class Action:
     """One recorded action in the game."""
     seq: int
@@ -33,6 +33,13 @@ class ActionLog:
     def __init__(self):
         self._actions: List[Action] = []
         self._seq = 0
+
+    def snapshot(self):
+        """Detach the append-only list; its actions, cards and combos are immutable."""
+        result=ActionLog()
+        result._actions=list(self._actions)
+        result._seq=self._seq
+        return result
 
     def record_play(self, trick_id: int, player: int, cards: List[Card], combo: Combo):
         self._actions.append(Action(

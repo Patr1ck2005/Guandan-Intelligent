@@ -52,7 +52,7 @@ class Probe:
 
     def choose_play(self, view):
         cards = self.inner.choose_play(view) or []
-        st = view._state
+        st = view
         table = view.table
         hand = view.my_hand
         try:

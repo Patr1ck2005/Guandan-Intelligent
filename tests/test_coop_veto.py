@@ -72,6 +72,7 @@ class _StubState:
         self.table.last_played_player = last_player
         self.table.pass_count = 0
         self.action_log = None
+        self.round_over = False
         self.round_number = 1
         self.trick_number = 2
 
@@ -134,7 +135,6 @@ def test_veto_needs_the_partner_to_actually_win_the_trick():
     """If an OPPONENT leads, the veto must not fire."""
     st_view = _view(("S6", "S7"), partner_size=2)
     # rebuild with an opponent as the last player
-    st = st_view._state
-    st.table.last_played_player = 1
+    st_view.table.last_played_player = 1
     a = BlindAgent(params=AIParams(coop_veto=4.0))
     assert a.choose_play(st_view), "no courtesy when the opponent holds the trick"

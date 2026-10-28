@@ -148,7 +148,7 @@ def test_model_details_carry_a_breakdown_that_matches_their_total():
     """What the debug UI shows: every scorer exposes its terms, and their
     sum equals the score it reports (terms are rounded for display, hence
     the small tolerance)."""
-    from guandan.ai.player_view import PlayerView
+    from guandan.ai.player_view import ResearchView as PlayerView
     from guandan.ai.models.informed_scorer import InformedScorer
     from guandan.ai.models.blind_scorer import BlindScorer
 

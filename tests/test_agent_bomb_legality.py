@@ -31,7 +31,7 @@ from guandan.combo_compare import can_beat
 from guandan.game_state import GameState, TableState
 from guandan.rules import RulesEngine
 from guandan.ai.agent import BlindAgent, HeuristicAgent, InformedAgent
-from guandan.ai.player_view import PlayerView
+from guandan.ai.player_view import PlayerView, ResearchView
 
 
 def _cards(displays):
@@ -66,9 +66,9 @@ def _respond_view(level, hand, table_displays, last_player=1, pid=0):
 
 def _validate(view, cards):
     return RulesEngine(view.level).validate_play(
-        cards=list(cards or []), hand=view.my_hand, table_state=view._state.table,
+        cards=list(cards or []), hand=view.my_hand, table_state=view.table,
         player_id=view.player_id,
-        finished_positions=view._state.finished_positions)
+        finished_positions=view.finished_positions)
 
 
 def test_unbeatable_bomb_is_not_offered_by_the_fast_path():
@@ -91,7 +91,7 @@ def test_agents_return_only_engine_legal_plays_against_a_bigger_bomb():
     view = PlayerView(st, 0)
     for agent in (BlindAgent(), HeuristicAgent(), InformedAgent()):
         random.seed(3)
-        cards = agent.choose_play(view) or []
+        cards = agent.choose_play(ResearchView(st, 0) if isinstance(agent, InformedAgent) else view) or []
         res = _validate(view, cards)
         assert res.is_legal, (
             f"{type(agent).__name__} returned an illegal play "
@@ -112,7 +112,7 @@ def test_legal_bomb_is_still_played_when_it_does_beat_the_table():
     # ...and the agents must be able to pick it up (never an illegal one).
     for agent in (BlindAgent(), HeuristicAgent(), InformedAgent()):
         random.seed(5)
-        cards = agent.choose_play(view) or []
+        cards = agent.choose_play(ResearchView(st, 0) if isinstance(agent, InformedAgent) else view) or []
         assert _validate(view, cards).is_legal
 
 

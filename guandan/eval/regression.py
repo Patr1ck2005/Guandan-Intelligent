@@ -102,10 +102,11 @@ def compare_metrics(current: dict, baseline: dict) -> dict:
 
 
 def run_regression_suite(progress_cb=None, live_cb=None,
-                         match_n_games: int = 3, base_seed: int = 4242) -> dict:
+                         match_n_games: int = 3, base_seed: int = 4242,
+                         agent_factory=None) -> dict:
     """Run the standard suite and compare against the stored baseline."""
     from .scenario_bank import load_curated_scenarios
-    from .eval_api import run_scenario_benchmark
+    from .benchmark import run_scenario_benchmark
     from .selfplay import run_match
     from . import store
 
@@ -115,7 +116,8 @@ def run_regression_suite(progress_cb=None, live_cb=None,
 
     _p(0, 100, "回归套件 · 场景基准（blind + mc）…")
     bench = run_scenario_benchmark(load_curated_scenarios(), REFERENCE_PROFILES,
-                                   progress_cb=progress_cb, live_cb=live_cb)
+                                   progress_cb=progress_cb, live_cb=live_cb,
+                                   agent_factory=(lambda p:(agent_factory(p),p.get('label',p['id']))) if agent_factory else None)
 
     # Keep progress monotonic: the match phase owns 60..100 (scaled
     # per-game); the fixed 60 marker previously froze the bar for the whole
@@ -136,7 +138,7 @@ def run_regression_suite(progress_cb=None, live_cb=None,
     match = run_match({"id": "blind"}, {"id": "blind"},
                       n_games=match_n_games, base_seed=base_seed,
                       agent_timeout_ms=75000, max_workers=1,
-                      progress_cb=_match_progress, live_cb=_match_live)
+                      progress_cb=_match_progress, live_cb=_match_live, agent_factory=agent_factory)
 
     current = collect_metrics(bench, match.to_dict())
     baseline_run = store.get_baseline("regression")

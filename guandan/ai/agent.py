@@ -35,7 +35,7 @@ from .sim_core import deal_unseen, playout
 from .unified_scorer import Weights, score_candidate, TRACKER_COVER
 from .hand_eval import estimate_rounds
 from ..logging import ai_log
-from .player_view import PlayerView
+from .player_view import PlayerView, ResearchView
 from .params import AIParams, DEFAULT_PARAMS
 
 
@@ -808,7 +808,7 @@ class MonteCarloAgent(BaseAgent):
         """
         my_id = view.player_id
         my_team = {0: 0, 1: 1, 2: 0, 3: 1}[my_id]
-        sim_state = clone_state(view._state)
+        sim_state = view.simulation_state()
 
         # Apply my play (or pass)
         if my_play is not None:
@@ -881,10 +881,10 @@ class InformedAgent(BaseAgent):
         self._scorer = InformedScorer()
 
     def choose_play(self, view: PlayerView) -> List[Card]:
-        return self.choose_play_full(view._state, view.player_id)
+        return self.choose_play_full(view.research_state, view.player_id)
 
     def choose_play_full(self, state: GameState, player_id: int) -> List[Card]:
-        result = self._scorer.analyze(PlayerView(state, player_id))
+        result = self._scorer.analyze(ResearchView(state, player_id))
         best = result.choice
         if best is None or best.combo_type == "PASS" or not best.card_ids:
             return []

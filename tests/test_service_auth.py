@@ -10,7 +10,7 @@ def public_app(tmp_path):
     app=create_app(dict(TESTING=True,SECRET_KEY='test-session-secret',SERVICE_DB=str(tmp_path/'app.sqlite'),
                         MASTER_KEY_FILE=str(tmp_path/'master.key'),SCHEDULER=False))
     yield app
-    app.extensions['service_jobs'].close()
+    app.extensions['service_close']()
 
 
 def sign_in(app, name='player', role='user'):

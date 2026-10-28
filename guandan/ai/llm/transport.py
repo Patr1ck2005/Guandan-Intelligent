@@ -54,6 +54,7 @@ class ChatCompletionsClient:
         try:
             if call:
                 call.begin(self.config)
+            started=time.monotonic()
             result = asyncio.run(self._chat(messages, tracker))
         except (TimeoutError, httpx.TimeoutException):
             error = 'timeout'

@@ -11,7 +11,7 @@ from ..card import Card
 from ..combo_parser import ComboParser
 from ..game_state import GameState
 from ..table import TableState
-from ..ai.player_view import PlayerView
+from ..ai.player_view import PlayerView, ResearchView
 from ..ai.registry import create_agent_for_player
 
 
@@ -85,7 +85,7 @@ def _build_view(scenario, perspective: int = 0):
                       hands=hands_tuple, current_player=perspective,
                       table=table, trick_number=1,
                       played_cards=played_cards)
-    return PlayerView(state, perspective)
+    return ResearchView(state, perspective)
 
 
 def _make_arena_agent(profile: dict):
@@ -134,8 +134,9 @@ def _make_arena_agent(profile: dict):
 
     # MC deciders — build config from profile and use registry factory
     decider_params = {}
-    for key in ("num_samples", "time_limit_ms", "max_iterations", "ucb_c",
-                "sampler", "inner", "enumerator", "top_n", "pre_scorer"):
+    from ..ai.registry import get_schema
+    keys=set(get_schema()['decider']['models'][model_id]['params']) | {'top_n','pre_scorer'}
+    for key in keys:
         if key in profile:
             decider_params[key] = profile[key]
 

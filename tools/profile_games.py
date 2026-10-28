@@ -71,8 +71,8 @@ class Stats:
             from guandan.rules import RulesEngine
             res = RulesEngine(view.level).validate_play(
                 cards=list(cards), hand=view.my_hand,
-                table_state=view._state.table, player_id=view.player_id,
-                finished_positions=view._state.finished_positions)
+                table_state=view.table, player_id=view.player_id,
+                finished_positions=view.finished_positions)
             if res.is_legal and res.resolved_combo is not None:
                 name = getattr(res.resolved_combo.combo_type, "name", "")
                 if name in BOMB_TYPES:

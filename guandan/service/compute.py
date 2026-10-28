@@ -31,9 +31,11 @@ def fallback(view):
     return [c.id for c in cards]
 
 
-def decide(view, kind='mc'):
+def decide(view, kind='mc', configuration=None):
     started=time.monotonic()
-    cfg=MC_FAST if kind=='mc' else {'decider':{'default_model':'blind'}}
+    import copy
+    cfg=copy.deepcopy(configuration or MC_FAST)
+    cfg.setdefault('decider',{})['default_model']=kind
     agent=create_agent_for_player(cfg,view.player_id)
     try:
         cards=agent.choose_play(view)
@@ -44,8 +46,11 @@ def decide(view, kind='mc'):
         return dict(card_ids=fallback(view),metrics={'source':'fallback','fallback':True,'error_category':'calculation'})
 
 
-def analyze(view, kind='blind'):
-    agent=create_agent_for_player(MC_FAST if kind=='mc' else {'decider':{'default_model':'blind'}},view.player_id)
+def analyze(view, kind='blind', configuration=None):
+    import copy
+    cfg=copy.deepcopy(configuration or MC_FAST)
+    cfg.setdefault('decider',{})['default_model']=kind
+    agent=create_agent_for_player(cfg,view.player_id)
     if hasattr(agent,'analyze'):
         return asdict(agent.analyze(view))
     from ..ai.models.blind_scorer import BlindScorer

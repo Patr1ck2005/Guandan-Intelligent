@@ -25,6 +25,9 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as original,tarfile.open(target,'
             output.addfile(item,original.extractfile(item))
         else:output.addfile(item)
     rules=re.search(r'CURRENT_RULES_VERSION = "([^"]+)"',git('show',revision+':guandan/eval/store.py').decode()).group(1)
-    manifest=dict(commit=revision,rules_version=rules,schema=1,dependency_lock_sha256=hashlib.sha256(git('show',revision+':deploy/requirements.lock')).hexdigest())
+    schema=int(re.search(r'SCHEMA_VERSION = (\d+)',git('show',revision+':guandan/service/migrations.py').decode())[1])
+    api='1.0.0' if b'install_v1(app)' in git('show',revision+':guandan/service/web.py') else 'legacy'
+    manifest=dict(commit=revision,rules_version=rules,schema=schema,snapshot_version=1,api_version=api,
+                  dependency_lock_sha256=hashlib.sha256(git('show',revision+':deploy/requirements.lock')).hexdigest())
     payload=json.dumps(manifest,indent=2).encode();item=tarfile.TarInfo('RELEASE.json');item.size=len(payload);output.addfile(item,io.BytesIO(payload))
 print(json.dumps(dict(path=str(target),sha256=hashlib.sha256(target.read_bytes()).hexdigest(),**manifest)))

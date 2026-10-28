@@ -60,12 +60,56 @@ _DEFAULT_DB = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "data", "eval_history.db")
 _conn: Optional[sqlite3.Connection] = None
-_lock = threading.Lock()
+from ..runtime import current_resources
+
+
+class HistoryDatabase:
+    def __init__(self,path):
+        self.path=str(path)
+        self.lock=threading.RLock()
+        self.connection=None
+
+    def connect(self):
+        with self.lock:
+            if self.connection is None:
+                os.makedirs(os.path.dirname(self.path),exist_ok=True)
+                self.connection=sqlite3.connect(self.path,check_same_thread=False)
+                self.connection.execute('PRAGMA journal_mode=WAL')
+                self.connection.executescript(_SCHEMA)
+                self.connection.commit()
+            return self.connection
+
+    def close(self):
+        with self.lock:
+            if self.connection is not None:
+                self.connection.close()
+                self.connection=None
+
+
+class _HistoryLock:
+    def __init__(self):
+        self.legacy=threading.RLock()
+
+    def __enter__(self):
+        resources=current_resources.get()
+        (resources.history.lock if resources else self.legacy).acquire()
+
+    def __exit__(self,*args):
+        resources=current_resources.get()
+        (resources.history.lock if resources else self.legacy).release()
+
+
+_lock = _HistoryLock()
 _TEST_DB: Optional[str] = None
 
 
 def _get_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     global _conn
+    resources=current_resources.get()
+    if resources is not None:
+        if db_path is not None and os.path.abspath(db_path)!=os.path.abspath(resources.history.path):
+            raise ValueError('History path does not match the active application')
+        return resources.history.connect()
     with _lock:
         if _conn is None:
             path = db_path or os.environ.get("GUANDAN_EVAL_DB") or _TEST_DB or _DEFAULT_DB

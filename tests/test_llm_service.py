@@ -148,7 +148,11 @@ def test_cache_identity_and_billing(tmp_path):
 
 def test_hidden_cards_do_not_change_play_or_coach_inputs():
     a = view(); b = copy.deepcopy(a)
-    b._state.hands = (b.my_hand, (Card.from_id(15), Card.from_id(16)), b._state.hands[2], b._state.hands[3])
+    assert not hasattr(a, "_state")
+    state = b.simulation_state()
+    state.hands = (b.my_hand, (Card.from_id(15), Card.from_id(16)), (), ())
+    b = PlayerView(state, b.player_id)
+    b._opponent_sizes = dict(a._opponent_sizes)
     assert public_snapshot(a) == public_snapshot(b)
     ca, cb = CoachSession(a), CoachSession(b)
     assert ca.messages == cb.messages and ca.snapshot_id == cb.snapshot_id

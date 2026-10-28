@@ -9,9 +9,13 @@ import uuid
 
 from flask import jsonify, request, render_template
 from flask_login import current_user
-from ..ui.web import arena_api as legacy
-from ..ai.player_view import PlayerView
+from ..arena.simulator import Simulator
+from ..arena.scenarios import ALL_SCENARIOS, get_scenario_by_id
+from ..eval.common import _make_arena_agent, _build_view, _rank_signature, _cards_json
+from ..arena.serialization import _serialize_analyze_result
+from ..ai.player_view import PlayerView, ResearchView
 from .billing import validate_selection, funded_call, profiles
+from .configuration import task_metadata
 from .rooms import NotFound, Conflict
 
 
@@ -37,37 +41,39 @@ def validate_models(store,uid,entries):
             revision=hashlib.sha256(json.dumps(profiles(store)[chosen['profile']],sort_keys=True).encode()).hexdigest()[:16]
             result.append(dict(id='llm',label=str(entry.get('label','LLM'))[:80],profile_revision=revision,**chosen))
         else:
-            for key,value in entry.items():
-                if key.startswith('_') or key in ('api_key','api_base_url','api_key_env','authorization'):
-                    raise ValueError('未知参数字段')
-                if isinstance(value,(float,int)) and (not math.isfinite(value) or abs(value)>100000):
-                    raise ValueError('模型参数超出服务范围')
-            if float(entry.get('time_limit_ms',1000))>10000:
-                raise ValueError('公共竞技场单个算法预算最多 10000ms')
-            result.append(entry)
+            from .catalog import normalize
+            defaults=store.setting('admin_default_config',{}).get('decider',{}).get('model_params',{}).get(entry['id'],{})
+            result.append(normalize(entry,defaults))
     return result
 
 
 def cpu_analysis(view,entry):
-    agent,name=legacy._make_arena_agent(entry)
+    if isinstance(view,ResearchView) and entry['id'] not in ('informed','exact'):
+        view=view.fair_view()
+    agent,name=_make_arena_agent(entry)
     if agent is None:
         raise ValueError('模型无法创建')
     start=time.monotonic()
     result=agent.analyze(view)
-    return legacy._serialize_analyze_result(result,view.level,entry['id'],entry.get('label') or name,
+    return _serialize_analyze_result(result,view.level,entry['id'],entry.get('label') or name,
                                             (time.monotonic()-start)*1000)
 
 
 class Arena:
-    def __init__(self,app):
-        self.app=app;self.store=app.extensions['service_store'];self.jobs=app.extensions['service_jobs'];self.vault=app.extensions['service_vault']
+    def __init__(self,store,jobs,vault):
+        self.store,self.jobs,self.vault=store,jobs,vault
         self.sims={};self.lock=threading.RLock()
 
     def get(self,uid,sid):
         item=self.sims.get(sid)
-        if not item or item['owner']!=uid or time.monotonic()-item['seen']>1800:
+        if not item or item['owner']!=uid or (time.monotonic()-item['seen']>1800 and not self._busy(item)):
             raise NotFound('模拟器不存在或已过期')
+        item['seen']=time.monotonic()
         return item
+
+    def _busy(self,item):
+        item['tasks']={tid for tid in item.get('tasks',()) if tid in self.jobs.pending}
+        return bool(item['tasks'])
 
     def state(self,item):
         return dict(item['sim'].get_state(),sim_id=item['id'],state_revision=item['revision'])
@@ -78,7 +84,7 @@ class Arena:
             pid=body.get('perspective',item['sim'].state.current_player)
             if type(pid) is not int or pid not in range(4):
                 raise ValueError('视角须为 0–3')
-            return copy.deepcopy(PlayerView(item['sim'].state,pid,item['sim'].action_log)),dict(
+            return copy.deepcopy(ResearchView(item['sim'].state,pid,item['sim'].action_log)),dict(
                 source='arena',sim_id=item['id'],perspective=pid,state_revision=item['revision'])
 
     def analyze(self,uid,entries,views,meta,benchmark=False):
@@ -92,14 +98,14 @@ class Arena:
                         from ..ai.llm.agent import LLMAgent
                         selected={k:entry[k] for k in ('profile','model','funding','speed')}
                         with funded_call(self.store,self.vault,uid,selected,task=tid) as cfg:
-                            result=LLMAgent(cfg).analyze(view)
-                            value=legacy._serialize_analyze_result(result,view.level,'llm',entry['label'],0)
+                            result=LLMAgent(cfg).analyze(view.fair_view() if isinstance(view,ResearchView) else view)
+                            value=_serialize_analyze_result(result,view.level,'llm',entry['label'],0)
                     else:
                         value=self.jobs.process(cpu_analysis,view,entry,task=tid)
                     if benchmark:
                         choice=value.get('choice') or {}
-                        scenario=legacy.get_scenario_by_id(extra['scenario_id'])
-                        correct=value['pass_chosen'] if scenario.expected_pass else bool(scenario.expected_play and legacy._rank_signature(choice.get('card_ids',[]))==legacy._rank_signature(scenario.expected_play))
+                        scenario=get_scenario_by_id(extra['scenario_id'])
+                        correct=value['pass_chosen'] if scenario.expected_pass else bool(scenario.expected_play and _rank_signature(choice.get('card_ids',[]))==_rank_signature(scenario.expected_play))
                         value.update(model=value['model_id'],correct=correct,choice_type=choice.get('combo_type','NONE'),chosen_cards=choice.get('cards',[]),elapsed_ms=value['metrics']['elapsed_ms'])
                     output.append(dict(value,**extra))
             summary=[]
@@ -108,19 +114,14 @@ class Arena:
                     rows=[r for r in output if r['model_name']==name];n=len(rows);correct=sum(r['correct'] for r in rows)
                     summary.append(dict(model=rows[0]['model'],model_name=name,total=n,correct=correct,accuracy=round(100*correct/n,1),avg_ms=round(sum(r['elapsed_ms'] for r in rows)/n,1)))
             return dict(meta,results=output,summary=summary,task_id=tid)
-        return self.jobs.submit(uid,'llm' if is_llm else 'cpu',work,revision=meta.get('state_revision'))
+        with self.lock:
+            tid=self.jobs.submit(uid,'llm' if is_llm else 'cpu',work,revision=meta.get('state_revision'),metadata=task_metadata('arena_analysis',entries))
+            if meta.get('sim_id') in self.sims:
+                self.sims[meta['sim_id']].setdefault('tasks',set()).add(tid)
+            return tid
 
 
-def install(app):
-    arena=Arena(app);app.extensions['service_arena']=arena
-    app.register_blueprint(legacy.arena_bp)
-
-    @app.get('/arena')
-    def arena_page():
-        return render_template('arena.html')
-
-    def init(custom=False):
-        body=request.get_json() or {};uid=current_user.id
+    def initialize(self,uid,body,custom=False):
         if custom:
             hands=body.get('hands',{});table=body.get('table') or [];level=body.get('level',2)
             tp=body.get('table_player',0);cp=body.get('current_player',0)
@@ -133,31 +134,33 @@ def install(app):
             flat=[i for g in groups for i in g]
             if len(set(flat))!=len(flat):
                 raise ValueError('牌不能重复分配')
-            sim=legacy.Simulator.from_custom(normalized,table,tp,cp,level)
+            sim=Simulator.from_custom(normalized,table,tp,cp,level)
         else:
-            scenario=legacy.get_scenario_by_id(body.get('scenario_id'))
+            scenario=get_scenario_by_id(body.get('scenario_id'))
             if not scenario:
                 raise NotFound('场景不存在')
-            sim=legacy.Simulator(scenario)
-        with arena.lock:
-            for sid in [sid for sid,i in arena.sims.items() if time.monotonic()-i['seen']>1800]:
-                arena.sims.pop(sid)
-            owned=[sid for sid,i in arena.sims.items() if i['owner']==uid]
+            sim=Simulator(scenario)
+        with self.lock:
+            for sid in [sid for sid,i in self.sims.items() if time.monotonic()-i['seen']>1800 and not self._busy(i)]:
+                self.sims.pop(sid)
+            owned=[sid for sid,i in self.sims.items() if i['owner']==uid]
             if len(owned)>=6:
-                arena.sims.pop(owned[0])
+                inactive=[sid for sid in owned if not self._busy(self.sims[sid])]
+                if not inactive:
+                    raise ValueError('模拟器均有进行中的任务，请稍后再创建')
+                self.sims.pop(min(inactive,key=lambda sid:self.sims[sid]['seen']))
             sid=uuid.uuid4().hex
             item=dict(id=sid,owner=uid,sim=sim,revision=1,seen=time.monotonic(),commands={})
-            arena.sims[sid]=item
-            return jsonify(arena.state(item))
+            self.sims[sid]=item
+            return self.state(item)
 
-    def state():
-        with arena.lock:
-            return jsonify(arena.state(arena.get(current_user.id,(request.get_json() or {}).get('sim_id'))))
+    def read(self,uid,sid):
+        with self.lock:
+            return self.state(self.get(uid,sid))
 
-    def step():
-        body=request.get_json() or {};uid=current_user.id
-        with arena.lock:
-            item=arena.get(uid,body.get('sim_id'));cid=body.get('command_id')
+    def step(self,uid,body):
+        with self.lock:
+            item=self.get(uid,body.get('sim_id'));cid=body.get('command_id')
             if not isinstance(cid,str) or not 8<=len(cid)<=80:
                 raise ValueError('动作需要幂等 ID')
             fingerprint=json.dumps(body,sort_keys=True)
@@ -165,7 +168,7 @@ def install(app):
                 prior=item['commands'][cid]
                 if prior[0]!=fingerprint:
                     raise Conflict('动作 ID 冲突')
-                return jsonify(prior[1])
+                return prior[1]
             if body.get('state_revision')!=item['revision']:
                 raise Conflict('模拟局面已变化')
             sim=item['sim'];pid=body.get('player_id',sim.state.current_player)
@@ -178,9 +181,29 @@ def install(app):
             if error:
                 raise ValueError(error)
             item['revision']+=1;item['seen']=time.monotonic()
-            value=arena.state(item);item['commands'][cid]=(fingerprint,value)
+            value=self.state(item);item['commands'][cid]=(fingerprint,value)
             # A simulator's action count is bounded by a single round.
-            return jsonify(value)
+            return value
+
+
+def install(app):
+    arena=Arena(app.extensions['service_store'],app.extensions['service_jobs'],app.extensions['service_vault'])
+    app.extensions['service_arena']=arena
+    from .arena_queries import install as install_queries
+    install_queries(app)
+
+    @app.get('/arena')
+    def arena_page():
+        return render_template('arena.html')
+
+    def init(custom=False):
+        return jsonify(arena.initialize(current_user.id,request.get_json() or {},custom))
+
+    def state():
+        return jsonify(arena.read(current_user.id,(request.get_json() or {}).get('sim_id')))
+
+    def step():
+        return jsonify(arena.step(current_user.id,request.get_json() or {}))
 
     def analyze_sim():
         body=request.get_json() or {};uid=current_user.id
@@ -189,26 +212,30 @@ def install(app):
         return jsonify(task_id=tid),202
 
     def analyze_scenario():
-        body=request.get_json() or {};scenario=legacy.get_scenario_by_id(body.get('scenario_id'))
+        body=request.get_json() or {};scenario=get_scenario_by_id(body.get('scenario_id'))
         pid=body.get('perspective',0)
         if scenario is None or type(pid) is not int or pid not in range(4):
             raise ValueError('场景或视角无效')
-        view=legacy._build_view(scenario,perspective=pid)
+        view=_build_view(scenario,perspective=pid)
         meta=dict(perspective=pid,scenario=dict(id=scenario.id,name=scenario.name,category=scenario.category,
-              description=scenario.description,level=scenario.level,hand=legacy._cards_json(scenario.hand,scenario.level),
-              table=legacy._cards_json(scenario.table or [],scenario.level),table_player=scenario.table_player,
+              description=scenario.description,level=scenario.level,hand=_cards_json(scenario.hand,scenario.level),
+              table=_cards_json(scenario.table or [],scenario.level),table_player=scenario.table_player,
               expected_play=scenario.expected_play,expected_pass=scenario.expected_pass,reasoning=scenario.reasoning))
         return jsonify(task_id=arena.analyze(current_user.id,body.get('models'),[(view,{})],meta)),202
 
     def benchmark():
         # The administrative Eval Lab provides persistent batch comparisons.
         body=request.get_json() or {}
-        scenarios=[s for s in legacy.ALL_SCENARIOS if not body.get('category') or s.category==body['category']]
+        scenarios=[s for s in ALL_SCENARIOS if not body.get('category') or s.category==body['category']]
         if not scenarios:
             raise ValueError('当前类别无场景')
-        views=[(legacy._build_view(s),dict(scenario_id=s.id,scenario_name=s.name,category=s.category)) for s in scenarios]
+        views=[(_build_view(s),dict(scenario_id=s.id,scenario_name=s.name,category=s.category)) for s in scenarios]
         return jsonify(task_id=arena.analyze(current_user.id,body.get('models'),views,{},benchmark=True)),202
 
     for name,fn in dict(sim_init=lambda:init(False),sim_init_custom=lambda:init(True),sim_state=state,
                         sim_step=step,sim_analyze=analyze_sim,analyze_scenario=analyze_scenario,benchmark=benchmark).items():
-        app.view_functions['arena_api.'+name]=fn
+        paths={'sim_init':'/api/arena/sim/init','sim_init_custom':'/api/arena/sim/init_custom',
+               'sim_state':'/api/arena/sim/state','sim_step':'/api/arena/sim/step',
+               'sim_analyze':'/api/arena/sim/analyze','analyze_scenario':'/api/arena/analyze/scenario',
+               'benchmark':'/api/arena/benchmark'}
+        app.add_url_rule(paths[name],'arena_api.'+name,fn,methods=['POST'])

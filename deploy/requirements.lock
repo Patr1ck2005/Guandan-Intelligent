@@ -1,5 +1,6 @@
 # Runtime closure verified in the local service environment, 2026-10-28.
 anyio==4.13.0
+annotated-types==0.8.0
 blinker==1.9.0
 certifi==2026.5.20
 cffi==2.1.1
@@ -18,7 +19,10 @@ Jinja2==3.1.6
 MarkupSafe==3.0.3
 packaging==26.2
 pycparser==3.12
+pydantic==2.13.5
+pydantic_core==2.46.5
 python-dotenv==1.2.2
 typing_extensions==4.15.0
+typing-inspection==0.4.4
 Werkzeug==3.1.8
 WTForms==3.3.1

@@ -10,9 +10,10 @@ import uuid
 from .accounts import digest
 from .storage import dumps
 from .match import Match
-from .compute import decide, fallback, legal_choice
+from .compute import decide, fallback, legal_choice, MC_FAST
 from .billing import funded_call, validate_selection
 from .jobs import BusyError
+from .configuration import execution_config, task_metadata
 
 
 class Conflict(ValueError):
@@ -28,12 +29,14 @@ class Rooms:
         self.store,self.jobs,self.vault=store,jobs,vault
         self.lock=threading.RLock()
         self.rooms={}
+        self.room_locks={}
         self.seen={}
         self.pending={}
         self.stop=threading.Event()
         for row in store.all("SELECT * FROM rooms WHERE status NOT IN ('closed','complete')"):
             room=json.loads(row['state'])
             room['match']=Match.load(room['match'])
+            room.setdefault('execution_config',copy.deepcopy(MC_FAST))
             if room['status'] in ('active','tribute','paused'):
                 room['resume_status']=room.get('resume_status') or room['status']
                 if room['resume_status']=='paused':
@@ -47,6 +50,15 @@ class Rooms:
         if run:
             self.thread=threading.Thread(target=self._loop,name='table-scheduler',daemon=True)
             self.thread.start()
+
+    def _lock_for(self,rid):
+        with self.lock:
+            return self.room_locks.setdefault(rid,threading.RLock())
+
+    def _update_cpu_gate(self):
+        with self.lock:
+            active=any(r['status'] in ('active','tribute') for r in self.rooms.values())
+        self.jobs.cpu_queue.set_active_tables(active)
 
     def close(self):
         self.stop.set()
@@ -98,7 +110,7 @@ class Rooms:
             token=secrets.token_urlsafe(24)
             rid=uuid.uuid4().hex
             room=dict(id=rid,name=name.strip(),owner=user.id,invite_digest=digest(token),revision=1,
-                      status='lobby',mode=mode,ai=ai,selection=selection,llm_seats=llm_seats,
+                      status='lobby',mode=mode,ai=ai,selection=selection,llm_seats=llm_seats,execution_config=execution_config(self.store),
                       members={user.id:dict(name=user.name,seat=0,ready=False,auto=False)},
                       match=Match(),turn_started=time.time(),metrics=[],pause_reason=None,resume_status=None)
             self._save(room)
@@ -110,7 +122,7 @@ class Rooms:
         if not isinstance(token,str) or '.' not in token:
             raise ValueError('房间邀请码无效')
         rid,secret=token.split('.',1)
-        with self.lock:
+        with self._lock_for(rid):
             room=self.rooms.get(rid)
             if not room or not secrets.compare_digest(room['invite_digest'],digest(secret)):
                 raise NotFound('房间邀请码无效')
@@ -127,7 +139,7 @@ class Rooms:
             return dict(room_id=rid)
 
     def presence(self,rid,uid,online=True):
-        with self.lock:
+        with self._lock_for(rid):
             room=self._owned(rid,uid)
             self.seen[(rid,uid)]=time.time() if online else 0
             if online and room['status']=='paused' and room['pause_reason']=='offline':
@@ -138,7 +150,7 @@ class Rooms:
                 self.rooms[rid]=candidate
 
     def view(self,rid,uid):
-        with self.lock:
+        with self._lock_for(rid):
             room=self._owned(rid,uid)
             member=room['members'][uid];pid=member['seat']
             pending=self.pending.get(rid)
@@ -158,7 +170,7 @@ class Rooms:
                     for r in self.rooms.values() if uid in r['members'] and r['status']!='closed']
 
     def snapshot(self,rid,uid):
-        with self.lock:
+        with self._lock_for(rid):
             room=self._owned(rid,uid);pid=room['members'][uid]['seat']
             if pid is None or room['match'].state is None:
                 raise ValueError('请先选座并开局')
@@ -169,7 +181,7 @@ class Rooms:
         if not isinstance(cid,str) or not 8<=len(cid)<=80 or type(expected) is not int:
             raise ValueError('动作需要幂等 ID 和预期局面版本')
         fp=hashlib.sha256(dumps(body).encode()).hexdigest()
-        with self.lock:
+        with self._lock_for(rid):
             room=self._owned(rid,uid)
             old=self.store.one('SELECT * FROM commands WHERE room_id=? AND command_id=?',(rid,cid))
             if old:
@@ -188,6 +200,7 @@ class Rooms:
                 self.seen={k:v for k,v in self.seen.items() if k[0]!=rid}
                 task=self.pending.pop(rid,None)
                 if task:self.jobs.cancel(candidate['owner'],task)
+            self._update_cpu_gate()
             return dict(room_id=rid,state_revision=candidate['revision'])
 
     def _apply(self,room,uid,body):
@@ -254,14 +267,28 @@ class Rooms:
                 logging.getLogger(__name__).exception('Table scheduler failed')
 
     def tick(self):
+        self._update_cpu_gate()
         with self.lock:
-            for rid,room in list(self.rooms.items()):
+            ids=list(self.rooms)
+        for rid in ids:
+            with self._lock_for(rid):
+                room=self.rooms.get(rid)
+                if room is None:
+                    continue
                 if room['status'] in ('closed','complete'):
                     self.rooms.pop(rid,None);self.pending.pop(rid,None)
                     self.seen={k:v for k,v in self.seen.items() if k[0]!=rid}
                     continue
                 tid=self.pending.get(rid)
                 now=time.time()
+                account=self.store.one('SELECT active FROM users WHERE id=?',(room['owner'],))
+                if account and not account['active'] and room['status'] in ('active','tribute'):
+                    if tid:self.jobs.cancel(room['owner'],tid)
+                    candidate=copy.deepcopy(room)
+                    candidate.update(resume_status=room['status'],status='paused',pause_reason='account_disabled')
+                    candidate['revision']+=1
+                    self._save(candidate);self.rooms[rid]=candidate
+                    continue
                 if room['status'] in ('active','tribute') and all(
                         now-self.seen.get((rid,uid),0)>30 for uid in room['members']):
                     # A queued model request must not start after everybody leaves.
@@ -304,7 +331,8 @@ class Rooms:
                     'mc' if room['ai']=='llm' else room['ai'])
                 view=copy.deepcopy(room['match'].view(pid))
                 revision=room['revision'];owner=room['owner'];selection=copy.deepcopy(room['selection'])
-                def work(tid,view=view,kind=kind,owner=owner,selection=selection,rid=rid):
+                configuration=copy.deepcopy(room.get('execution_config') or execution_config(self.store))
+                def work(tid,view=view,kind=kind,owner=owner,selection=selection,rid=rid,configuration=configuration):
                     if kind=='llm':
                         try:
                             from ..ai.llm.agent import LLMAgent
@@ -318,12 +346,14 @@ class Rooms:
                             return dict(card_ids=fallback(view),metrics=dict(source='fallback',fallback=True,
                                         error_category=getattr(exc,'category','configuration')))
                     try:
-                        return self.jobs.process(decide,view,kind,task=tid)
+                        return self.jobs.process(decide,view,kind,configuration,task=tid)
                     except Exception:
                         return dict(card_ids=fallback(view),metrics=dict(source='fallback',fallback=True,error_category='cpu_timeout'))
                 def commit(result,tid,rid=rid,revision=revision,pid=pid):
-                    with self.lock:
-                        current=self.rooms[rid]
+                    with self._lock_for(rid):
+                        current=self.rooms.get(rid)
+                        if current is None:
+                            return dict(discarded=True,reason="closed")
                         if current['revision']!=revision or current['status']!='active':
                             return dict(discarded=True,reason='stale_revision',room_id=rid,state_revision=revision)
                         candidate=copy.deepcopy(current)
@@ -339,10 +369,10 @@ class Rooms:
                         candidate['metrics']=(candidate['metrics']+[metrics])[-200:]
                         if not self._save(candidate,task=tid):
                             return dict(discarded=True,reason='cancelled')
-                        self.rooms[rid]=candidate
+                        self.store.after_commit(lambda:self.rooms.__setitem__(rid,candidate))
                         return dict(room_id=rid,state_revision=candidate['revision'],metrics=metrics)
                 try:
-                    tid=self.jobs.submit(owner,'llm' if kind=='llm' else 'cpu',work,room=rid,revision=revision,callback=commit)
+                    tid=self.jobs.submit(owner,'llm' if kind=='llm' else 'cpu',work,room=rid,revision=revision,callback=commit,priority=0,commit_lock=self._lock_for(rid),metadata=task_metadata('room_action',dict(algorithm=kind,parameters=configuration,selection=selection)))
                     self.pending[rid]=tid
                 except BusyError:
                     continue

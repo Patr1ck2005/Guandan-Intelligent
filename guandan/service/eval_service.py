@@ -12,15 +12,21 @@ from flask_login import current_user
 from .arena_service import validate_models
 from .billing import funded_call
 from .compute import fallback, legal_choice
+from .configuration import task_metadata
 from .rooms import NotFound
 from ..card import Card
 from ..ai.models.interface import AnalyzeResult, CandidateResult
-from ..eval import eval_api as legacy
+from ..eval.common import _make_arena_agent
+from ..eval.scenario_bank import get_bank, scenario_json
+from ..eval.benchmark import run_scenario_benchmark
 from ..eval import selfplay
 
 
 def cpu_agent(view,profile,analysis):
-    agent,name=legacy._make_arena_agent(profile) if analysis else (selfplay.build_player_agent(profile),profile['id'])
+    from ..ai.player_view import ResearchView
+    if isinstance(view,ResearchView) and profile['id'] not in ('informed','exact'):
+        view=view.fair_view()
+    agent,name=_make_arena_agent(profile) if analysis else (selfplay.build_player_agent(profile),profile['id'])
     if analysis:
         return asdict(agent.analyze(view))
     try:
@@ -30,20 +36,6 @@ def cpu_agent(view,profile,analysis):
         return [c.id for c in cards]
     except Exception:
         return fallback(view)
-
-
-def maintenance(kind,body):
-    if kind=='generate':
-        from ..eval.scenario_bank import generate_synthetic_scenarios
-        return generate_synthetic_scenarios(n=body['n'],level=body['level'],max_cards_per_player=body['max_cards'],
-                                            seed=body['seed'],time_limit_ms=body['time_limit_ms'])
-    if kind=='regression':
-        from ..eval.regression import run_regression_suite
-        return run_regression_suite(match_n_games=body['match_n_games'],base_seed=body['seed'])
-    if kind=='tuner':
-        from ..eval.tuner import TunerBudget,run_tuner
-        return run_tuner(TunerBudget(**body))
-    raise ValueError('Unknown maintenance job')
 
 
 class ProxyAgent:
@@ -86,8 +78,8 @@ class ProxyAgent:
 
 
 class Evaluation:
-    def __init__(self,app):
-        self.store=app.extensions['service_store'];self.vault=app.extensions['service_vault'];self.jobs=app.extensions['service_jobs']
+    def __init__(self,store,jobs,vault):
+        self.store,self.jobs,self.vault=store,jobs,vault
         self.progress={};self.lock=threading.Lock()
 
     def launch(self,uid,kind,body):
@@ -107,7 +99,7 @@ class Evaluation:
                 raise ValueError('每次公共评测支持 1–20 场完整对战')
         scenarios=None
         if kind=='benchmark':
-            scenarios=legacy.get_bank().filter(category=body.get('category'),source=body.get('source'),difficulty=body.get('difficulty'))
+            scenarios=get_bank().filter(category=body.get('category'),source=body.get('source'),difficulty=body.get('difficulty'))
             maximum=int(body.get('max_scenarios',0))
             if maximum>0:
                 scenarios=scenarios[:maximum]
@@ -133,6 +125,7 @@ class Evaluation:
             else:
                 normalized['models']=profiles
         is_llm=any(p['id']=='llm' for p in profiles)
+        generated=[]
         def work(tid):
             def check(done=0,total=1,message='计算中'):
                 row=self.jobs.get(uid,tid)
@@ -145,7 +138,7 @@ class Evaluation:
                     self.progress.setdefault(tid,{})['detail']=detail
             factory=lambda p:ProxyAgent(self,uid,tid,p)
             if kind=='benchmark':
-                result=legacy.run_scenario_benchmark(scenarios,profiles,progress_cb=check,live_cb=live,
+                result=run_scenario_benchmark(scenarios,profiles,progress_cb=check,live_cb=live,
                                                       agent_factory=lambda p:(factory(p),p.get('label',p['id'])))
             elif kind=='match':
                 result=selfplay.run_match(profiles[0],profiles[1],n_games=games,base_seed=int(body.get('seed',0)),
@@ -153,11 +146,20 @@ class Evaluation:
             elif kind=='round_robin':
                 result=selfplay.run_round_robin(profiles,n_games=games,base_seed=int(body.get('seed',0)),
                     max_workers=1,progress_cb=check,live_cb=live,agent_factory=factory)
-            else:
-                result=self.jobs.process(maintenance,kind,body,timeout=1300,task=tid)
-                if kind=='generate':
-                    legacy.get_bank().add(result)
-                    result=dict(generated=len(result),scenarios=[legacy.scenario_json(s) for s in result])
+            elif kind=='regression':
+                from ..eval.regression import run_regression_suite
+                result=run_regression_suite(progress_cb=check,live_cb=live,agent_factory=factory,
+                    match_n_games=body['match_n_games'],base_seed=body['seed'])
+            elif kind=='tuner':
+                from ..eval.tuner import TunerBudget,run_tuner
+                result=run_tuner(TunerBudget(**body),progress_cb=check,live_cb=live,
+                    cancel_check=lambda:not self.jobs.is_running(tid),agent_factory=factory)
+            elif kind=='generate':
+                from ..eval.scenario_bank import generate_synthetic_scenarios
+                generated.extend(generate_synthetic_scenarios(n=body['n'],level=body['level'],
+                    max_cards_per_player=body['max_cards'],seed=body['seed'],time_limit_ms=body['time_limit_ms'],
+                    progress_cb=check,live_cb=live,solver_factory=lambda **kw:factory(dict(id='exact',**kw))))
+                result=dict(generated=len(generated),scenarios=[scenario_json(s) for s in generated])
             check(1,1,'完成')
             return result
         def save(result,tid):
@@ -165,14 +167,18 @@ class Evaluation:
             run_id=store_run(kind,normalized,result,seed=normalized.get('seed'),notes='public service; owner='+uid)
             if run_id is None:
                 raise RuntimeError('Evaluation persistence failed')
+            if kind=='generate':
+                get_bank().add(generated)
             return dict(result=result,run_id=run_id)
-        tid=self.jobs.submit(uid,'llm' if is_llm else 'cpu',work,callback=save)
+        tid=self.jobs.submit(uid,'llm' if is_llm else 'cpu',work,callback=save,priority=2,metadata=task_metadata('evaluation',dict(kind=kind,**normalized)))
         return tid
 
 
 def install(app):
-    service=Evaluation(app);app.extensions['service_eval']=service
-    app.register_blueprint(legacy.eval_bp)
+    service=Evaluation(app.extensions['service_store'],app.extensions['service_jobs'],app.extensions['service_vault'])
+    app.extensions['service_eval']=service
+    from .eval_queries import install as install_queries
+    install_queries(app)
 
     @app.get('/eval')
     def eval_page():
@@ -183,7 +189,8 @@ def install(app):
 
     for endpoint,kind in [('generate_scenarios','generate'),('benchmark','benchmark'),('match','match'),
                            ('round_robin','round_robin'),('run_regression','regression'),('tuner','tuner')]:
-        app.view_functions['eval_api.'+endpoint]=lambda kind=kind:launch(kind)
+        path='/api/eval/'+('scenarios/generate' if kind=='generate' else kind)
+        app.add_url_rule(path,'eval_api.'+endpoint,lambda kind=kind:launch(kind),methods=['POST'])
 
     def status(job_id):
         task=service.jobs.get(current_user.id,job_id)
@@ -229,6 +236,6 @@ def install(app):
         return jsonify(applied=True,diff={k:{'from':before.get(k),'to':v} for k,v in clean.items()},
                        note='已保存为管理员默认配置；个人模型选择与正在运行的牌桌不变')
 
-    app.view_functions['eval_api.job_status']=status
-    app.view_functions['eval_api.cancel_job']=cancel
-    app.view_functions['eval_api.tuner_apply']=apply_weights
+    app.add_url_rule('/api/eval/jobs/<job_id>','eval_api.job_status',status)
+    app.add_url_rule('/api/eval/jobs/<job_id>/cancel','eval_api.cancel_job',cancel,methods=['POST'])
+    app.add_url_rule('/api/eval/tuner/apply','eval_api.tuner_apply',apply_weights,methods=['POST'])

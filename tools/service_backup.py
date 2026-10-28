@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from guandan.service.storage import Store
+from guandan.service.storage import Store,SCHEMA_VERSION
 from guandan.service.vault import Vault
 
 def main():
@@ -35,7 +35,7 @@ def main():
         vault.get(store,row['user_id'],row['profile']);checked+=1
     with store.connect() as db:
         assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-    receipt=dict(database_integrity='ok',restored_credentials=checked,schema=1,
+    receipt=dict(database_integrity='ok',restored_credentials=checked,schema=SCHEMA_VERSION,
                  database_sha256=hashlib.sha256((backup/'app.sqlite').read_bytes()).hexdigest(),
                  key_backup_separate=True)
     (backup/'receipt.json').write_text(json.dumps(receipt,indent=2))

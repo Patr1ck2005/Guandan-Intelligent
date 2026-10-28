@@ -60,7 +60,7 @@ def bench_rollouts(view: PlayerView, seconds: float) -> dict:
         s0 = time.perf_counter()
         sampled = decider.sampler.sample(view)
         s1 = time.perf_counter()
-        st = clone_state(view._state)
+        st = view.simulation_state()
         s2 = time.perf_counter()
         decider._run_one_simulation(view, combo, deadline)
         s3 = time.perf_counter()

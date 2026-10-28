@@ -108,3 +108,6 @@ def update_account(store, uid, *, active=None, password=None):
                 raise ValueError('不能停用最后一个管理员')
         db.execute('UPDATE users SET active=?,password=?,auth_version=auth_version+1 WHERE id=?',
                    (row['active'] if active is None else int(active), password or row['password'], uid))
+        if active is False:
+            db.execute("UPDATE tasks SET status='cancelled',ended=?,error='account_disabled' "
+                       "WHERE owner=? AND status IN ('queued','running')",(time.time(),uid))

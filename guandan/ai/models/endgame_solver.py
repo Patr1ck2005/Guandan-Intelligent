@@ -60,7 +60,7 @@ class EndgameExactSolver(TestableModel):
         t0 = time.time()
         self._start_time = t0
         pid = view.player_id
-        state = view._state
+        state = view.research_state
         hand = view.my_hand
         level = view.level
         table = view.table

@@ -54,7 +54,7 @@ def generate_synthetic_scenarios(n: int = 50, level: int = 2,
                                  max_cards_per_player: int = 4,
                                  seed: int = 0,
                                  time_limit_ms: int = 5000,
-                                 progress_cb=None, live_cb=None) -> List[Scenario]:
+                                 progress_cb=None, live_cb=None, solver_factory=None) -> List[Scenario]:
     """Generate endgame scenarios labelled by the exact solver (oracle).
 
     Each is a random small-hand LEAD position; the solver's optimal lead becomes
@@ -72,9 +72,10 @@ def generate_synthetic_scenarios(n: int = 50, level: int = 2,
         hands = _random_small_hands(rng, max_cards_per_player)
         state = GameState(level=level, round_number=1, hands=hands,
                           current_player=0, trick_number=1)
-        view = PlayerView(state, 0)
-        solver = EndgameExactSolver(time_limit_ms=time_limit_ms,
-                                    max_cards=max_cards_per_player)
+        from ..ai.player_view import ResearchView
+        view = ResearchView(state, 0)
+        solver = (solver_factory or EndgameExactSolver)(time_limit_ms=time_limit_ms,
+                                                        max_cards=max_cards_per_player)
 
         try:
             result = solver.analyze(view)
@@ -135,7 +136,9 @@ class ScenarioBank:
     evaporated on server restart (only buried inside history rows).
     """
 
-    def __init__(self, scenarios: Optional[List[Scenario]] = None):
+    def __init__(self, scenarios: Optional[List[Scenario]] = None, path=None, strict=False):
+        self.path = str(path) if path is not None else None
+        self.strict = strict
         import threading
         # Job threads add while request threads read/persist — serialize.
         self._lock = threading.Lock()
@@ -146,6 +149,8 @@ class ScenarioBank:
     # ---- persistence (synthetic scenarios only) ----
 
     def _persist_path(self):
+        if self.path is not None:
+            return self.path
         import os
         base = os.environ.get("GUANDAN_SCENARIO_BANK")
         if base:
@@ -184,8 +189,12 @@ class ScenarioBank:
                     restored.append(s)
                 except Exception:
                     continue
-            self.add(restored)
+            for s in restored:
+                if s.id not in self._by_id:
+                    self._scenarios.append(s)
+                    self._by_id[s.id]=s
         except Exception:
+            if self.strict:raise
             pass  # a broken file must never block startup
 
     def _persist(self):
@@ -227,21 +236,25 @@ class ScenarioBank:
                     pass
                 raise
         except Exception:
+            if self.strict:raise
             pass  # best-effort persistence
 
     def add(self, scenarios: List[Scenario]):
         with self._lock:
-            added = False
-            for s in scenarios:
-                if s.id not in self._by_id:
-                    self._scenarios.append(s)
-                    self._by_id[s.id] = s
-                    added = True
-        if added:
-            # Serialize the whole add+persist cycle: persisting reads
-            # self._scenarios, and a concurrent add used to be dropped.
-            with self._lock:
+            before=list(self._scenarios)
+            index=dict(self._by_id)
+            for scenario in scenarios:
+                if scenario.id not in self._by_id:
+                    self._scenarios.append(scenario)
+                    self._by_id[scenario.id]=scenario
+            if len(before)==len(self._scenarios):
+                return
+            try:
                 self._persist()
+            except BaseException:
+                self._scenarios=before
+                self._by_id=index
+                raise
 
     def all(self) -> List[Scenario]:
         with self._lock:
@@ -292,8 +305,15 @@ def scenario_json(s: Scenario) -> dict:
 
 # Module-level bank: seeded with curated scenarios; synthetic scenarios are
 # appended at runtime via generate_synthetic_scenarios + bank.add(...).
-_bank = ScenarioBank(load_curated_scenarios())
+_bank = None
 
 
 def get_bank() -> ScenarioBank:
+    global _bank
+    from ..runtime import current_resources
+    resources=current_resources.get()
+    if resources is not None:
+        return resources.bank
+    if _bank is None:
+        _bank=ScenarioBank(load_curated_scenarios())
     return _bank
