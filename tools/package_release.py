@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import tarfile
+import re
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
@@ -15,10 +16,14 @@ out=root/'data/public_service/releases';out.mkdir(parents=True,exist_ok=True)
 target=out/(revision[:12]+'.tar.gz')
 with tarfile.open(fileobj=io.BytesIO(archive)) as original,tarfile.open(target,'w:gz') as output:
     for item in original:
+        # Research artifacts stay in Git, but do not belong in the server release.
+        if item.name=='data' or item.name.startswith('data/'):
+            continue
         if item.isfile():
             if item.name=='.env' or item.name.startswith(('instance/','data/')):raise SystemExit('Private data in tracked source')
             output.addfile(item,original.extractfile(item))
         else:output.addfile(item)
-    manifest=dict(commit=revision,schema=1,dependency_lock_sha256=hashlib.sha256((root/'deploy/requirements.lock').read_bytes()).hexdigest())
+    rules=re.search(r'CURRENT_RULES_VERSION = "([^"]+)"',git('show',revision+':guandan/eval/store.py').decode()).group(1)
+    manifest=dict(commit=revision,rules_version=rules,schema=1,dependency_lock_sha256=hashlib.sha256(git('show',revision+':deploy/requirements.lock')).hexdigest())
     payload=json.dumps(manifest,indent=2).encode();item=tarfile.TarInfo('RELEASE.json');item.size=len(payload);output.addfile(item,io.BytesIO(payload))
 print(json.dumps(dict(path=str(target),sha256=hashlib.sha256(target.read_bytes()).hexdigest(),**manifest)))
