@@ -1,0 +1,24 @@
+[Unit]
+Description=Guandan invitation service
+After=network-online.target
+
+[Service]
+User=guandan
+Group=guandan
+WorkingDirectory=/opt/guandan/current
+EnvironmentFile=/etc/guandan/service.env
+ExecStart=/opt/guandan/venv/bin/gunicorn --workers 1 --threads 8 --bind 127.0.0.1:8766 --timeout 90 --graceful-timeout 65 --access-logfile - --error-logfile - guandan.service.web:create_app()
+Restart=on-failure
+RestartSec=5
+MemoryMax=384M
+CPUQuota=100%
+TasksMax=64
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/guandan
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=Guandan dedicated Cloudflare connector
+After=network-online.target guandan.service
+
+[Service]
+User=guandan
+Group=guandan
+ExecStart=/opt/guandan/bin/cloudflared tunnel --no-autoupdate --protocol http2 run --token-file /etc/guandan/tunnel.token
+Restart=on-failure
+RestartSec=10
+MemoryMax=96M
+CPUQuota=25%
+TasksMax=32
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

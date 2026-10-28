@@ -466,6 +466,7 @@ function startJob(jobId, renderFn) {
 }
 
 function finishJob() {
+  if (E.jobTimer) { clearTimeout(E.jobTimer); E.jobTimer = null; }
   E.jobId = null;
   E.jobStart = null;
   E.jobRetries = 0;

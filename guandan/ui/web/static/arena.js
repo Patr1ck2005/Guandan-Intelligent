@@ -610,7 +610,7 @@ function setProfsP() {
   P.profs = [
     {id:'informed',label:'Informed'},
     {id:'round',label:'Round'},
-    {id:'exact',label:'Exact',time_limit_ms:20000},
+    {id:'exact',label:'Exact',time_limit_ms:window.GUANDAN_PUBLIC_SERVICE?10000:20000},
     {id:'blind',label:'Blind'},
   ];
   renderProfsP();
@@ -1675,7 +1675,7 @@ function setProfsC() {
   C.profs = [
     {id:'informed',label:'Informed'},
     {id:'round',label:'Round'},
-    {id:'exact',label:'Exact',time_limit_ms:20000},
+    {id:'exact',label:'Exact',time_limit_ms:window.GUANDAN_PUBLIC_SERVICE?10000:20000},
     {id:'blind',label:'Blind'},
   ];
   renderProfsC();
