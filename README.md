@@ -47,6 +47,8 @@ python -m pytest
 
 Browser checks are in `tools/`; their existing Playwright setup is separate from ordinary gameplay. The screenshot uses the existing local dependencies and a heuristic-only isolated run; no new benchmark was run.
 
+Offline table recordings have a [proposed workflow](docs/ARCHITECTURE.md#offline-audio-review): natural multiplayer conversation → speech models/LLMs clean and reconstruct using context and rules → automatic review, with brief optional clarification only when needed. No prescribed calls, photos, seat introductions or line-by-line human checking are required; [quick guide](README.zh-CN.md#线下录音复盘准备). Direct audio evidence, inferred candidates and unknowns remain distinct; unconfirmed hidden hands are never invented as facts, and fair player analysis stays separate from hindsight. Implementation and actual model/data-processing authorization are pending; no real recordings are uploaded or paid services purchased in this documentation task.
+
 ## Read the implementation
 
 - `guandan/`: cards, combinations, rules, game state, scoring and tribute flow.
