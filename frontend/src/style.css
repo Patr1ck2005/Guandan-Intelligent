@@ -128,26 +128,8 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 .seat-picker .picked { border-color: var(--green); background: #e9eee2; }
 .invite-box { border-top: 1px solid var(--line); padding-top: .8rem; }
 
-.game-grid { display: grid; grid-template-columns: minmax(0,2.25fr) minmax(17rem,1fr); gap: 1rem; align-items: start; margin-top: .8rem; }
 .arena-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(16.5rem,1fr); gap: 1rem; align-items: start; }
-.felt { position: relative; min-width: 0; color: #fff9e8; border: 4px solid #10372b; background: radial-gradient(ellipse at center,#245845,#184334 70%); border-radius: 18px; padding: .9rem; box-shadow: var(--shadow); }
-.felt-head { display: flex; justify-content: space-between; align-items: center; gap: .45rem; font-size: .92rem; color: #eee9d3; }
-.felt-head b { display: inline-flex; background: #f1d894; color: #281e16; padding: .32rem .45rem; border-radius: 6px; }
-.table-layout { display: grid; grid-template: "top top top" auto "left pot right" minmax(130px,1fr) "bottom bottom bottom" auto / minmax(4rem,1fr) 2fr minmax(4rem,1fr); gap: .4rem; align-items: center; justify-items: center; min-height: 275px; }
-.table-seat { display: grid; text-align: center; min-width: 0; width: min(100%,7.5rem); border-radius: 8px; border: 1px solid #b9dcc84d; padding: .32rem .45rem; gap: .12rem; background: #123a2fc2; }
-.table-seat strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
-.table-seat small, .table-seat span { color: #d7e8d8; font-size: .73rem; }
-.table-seat.current { box-shadow: 0 0 0 2px #f3d58a; }
-.seat-2 { grid-area: top; }
-.seat-3 { grid-area: left; justify-self: start; }
-.seat-1 { grid-area: right; justify-self: end; }
-.seat-0 { grid-area: bottom; }
-.table-center { grid-area: pot; align-content: center; justify-items: center; display: grid; width: 100%; min-width: 0; gap: .4rem; text-align: center; }
-.table-center .muted, .table-center small { color: #d5e7d6; }
-.hand-panel { display: grid; gap: .65rem; }
-.hand-panel h2 small { color: var(--muted); padding-left: .3rem; }
 .hand { display: flex; flex-wrap: wrap; gap: .32rem; align-items: center; padding-block: .25rem; }
-.hand-actions { min-height: 50px; padding-top: .25rem; }
 .card-line { display: inline-flex; flex-wrap: wrap; gap: .26rem; align-items: center; vertical-align: middle; }
 .card { position: relative; min-height: 58px; width: 43px; border-radius: 7px; display: inline-flex; justify-content: center; align-items: center; gap: .05rem; flex-direction: column; background: #fffaf0; color: #202b23; border: 1px solid #cfc4aa; padding: .24rem; box-shadow: 0 2px 0 #211d111f; white-space: nowrap; line-height: 1.05; }
 .card b { font-size: 1.05rem; }
@@ -158,8 +140,6 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 .card.selected { background: #fff0b6; outline: 2px solid #965a0c; outline-offset: 0; transform: translateY(-2px); }
 .card.compact { min-height: 40px; width: 33px; }
 .card.compact b, .card.compact span { font-size: .79rem; }
-.game-sidebar .tabs { margin-bottom: .6rem; }
-.game-sidebar h3 { margin-block: .6rem; }
 .play-log { margin: .35rem 0; padding-inline-start: 1.5rem; max-height: 22rem; overflow: auto; }
 .play-log li { padding: .3rem 0; font-size: .84rem; }
 .play-log li > * + * { margin-left: .3rem; }
@@ -180,7 +160,7 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 @media (max-width: 920px) {
   .account span { display: none; }
   .shell { width: calc(100% - 32px); }
-  .game-grid, .arena-grid { grid-template-columns: minmax(0,1fr); }
+  .arena-grid { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 640px) {
   .shell { width: calc(100% - 20px); padding-block: 1.05rem 1.5rem; }
@@ -197,10 +177,6 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; }
   .hero-cards { opacity: .55; right: -1rem; bottom: -1.8rem; }
   .lobby-hero { min-height: 8rem; }
   .seat-picker { grid-template-columns: 1fr 1fr; }
-  .felt { padding: .6rem; }
-  .table-layout { min-height: 240px; grid-template-columns: minmax(3.8rem,1fr) 2.3fr minmax(3.8rem,1fr); }
-  .table-center .card { width: 31px; min-height: 46px; }
-  .table-center .card b { font-size: .83rem; }
   .hand { display: grid; grid-template-columns: repeat(auto-fill,minmax(36px,1fr)); gap: .26rem; }
   .hand .card { width: 100%; min-height: 44px; }
   .hand .card.selected { transform: translateY(-1px); }

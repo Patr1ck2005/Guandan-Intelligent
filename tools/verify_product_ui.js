@@ -33,18 +33,19 @@ async function task(page, id) {
 
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const activate = (page, locator) => page.qaTouch ? locator.tap() : locator.click()
-async function clickCommand(page, name) {
+async function clickCommand(page, name, expectedCards) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const [response] = await Promise.all([
       page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/commands')),
       activate(page, button(page,name)),
     ])
     const result = await response.json()
+    if (expectedCards) assert.deepEqual(response.request().postDataJSON().card_ids, expectedCards)
     if (response.ok()) return result
     // A separate user changed lobby presence or readiness. Reassess the visible
     // state, just as a player would. Never retry a disputed card action.
     if (result.error?.code !== 'state_conflict' || !['准备','开局'].includes(name)) {
-      throw Error('command ' + name + ' rejected: ' + result.error?.code)
+      throw Error('command ' + name + ' rejected: ' + result.error?.code + ' ' + result.error?.message)
     }
     await page.getByRole('status').filter({hasText:'局面已更新'}).first().waitFor()
   }
@@ -79,9 +80,14 @@ async function checkRooms(pages) {
   await host.waitForURL('**/rooms/*')
   const rid = new URL(host.url()).pathname.split('/').at(-1)
   await host.reload()
-  await button(host, '生成新邀请').or(button(host, '生成邀请')).click()
+  const [rotated] = await Promise.all([
+    host.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/invite')),
+    button(host, '生成新邀请').or(button(host, '生成邀请')).click(),
+  ])
+  assert(rotated.ok(), 'Room invitation was not refreshed')
+  const refreshed = (await rotated.json()).invite
   const invite = host.getByLabel('邀桌链接')
-  await host.waitForFunction(() => Boolean(document.querySelector('.invite-box input')?.value))
+  await host.waitForFunction(token => document.querySelector('.invite-box input')?.value.endsWith('#table=' + encodeURIComponent(token)),refreshed)
   const link = await invite.inputValue()
   for (let i = 1; i < pages.length; i++) {
     const client = pages[i]
@@ -122,10 +128,19 @@ async function checkRooms(pages) {
     const request = await api(player, '/rooms/' + rid + '/analyze', { kind: 'blind', state_revision: landed.state_revision })
     const result = (await task(player, request.task_id)).value
     const ids = result.choice?.card_ids || []
+    await player.locator('.classic-table[data-state-revision="' + landed.state_revision + '"]').waitFor()
     if (result.pass_chosen || !ids.length) await clickCommand(player,'过牌')
     else {
-      for (const id of ids) await activate(player,player.locator('.hand-panel [data-card-id="' + id + '"]'))
-      await clickCommand(player,/^出牌/)
+      for (const id of ids) {
+        const card = player.locator('.hand-panel [data-card-id="' + id + '"]')
+        await activate(player,card)
+        await player.locator('.hand-panel [data-card-id="' + id + '"][aria-pressed="true"]').waitFor({timeout:2000}).catch(async () => {
+          const selected = await player.locator('.hand-panel [aria-pressed="true"][data-card-id]').evaluateAll(nodes => nodes.map(node => node.dataset.cardId))
+          throw Error('Card ' + id + ' was not selected on turn ' + (sent + 1) +
+            ' at seat ' + landed.game.current_player + ' (touch: ' + player.qaTouch + ', selected: ' + selected.join(', ') + ')')
+        })
+      }
+      await clickCommand(player, '出牌 ' + ids.length + ' 张', ids)
     }
     landed = await api(host, '/rooms/' + rid)
     if (sent % 20 === 19) console.log('已完成 ' + (sent + 1) + ' 手浏览器操作')
@@ -163,9 +178,9 @@ async function checkRooms(pages) {
       const state = await api(page,'/rooms/' + rid)
       const legal = state.game.pending_returns[0]?.legal_ids?.[0]
       if (legal !== undefined) {
-        // The prior return incremented the shared room revision. Reopen this
-        // player's view before choosing a response to the new revision.
-        await page.reload()
+        // Another return may have advanced the room. The first actor may
+        // also still be looking at the completed round's replay.
+        await page.goto(base + '/rooms/' + rid)
         await activate(page,page.locator('.hand-panel [data-card-id="' + legal + '"]'))
         await clickCommand(page,'还贡')
         receipt.tributeReturns = (receipt.tributeReturns || 0) + 1

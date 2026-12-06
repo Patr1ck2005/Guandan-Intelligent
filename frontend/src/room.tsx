@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api, errorText, getSession, modelOptions, read, roomParams, type Selection, type Wire } from './api'
 import { Coach } from './coach'
+import { ClassicHand, ClassicTable, TableDrawer, seatLabels, tablePanels, type TablePanel } from './classic-table'
 import { TaskStatus, useTask } from './tasks'
-import { Candidates, Cards, combos, DecisionStats, Notice, PlayingCard, rank, sortHand, statusLabels, Support, useAction } from './ui'
+import { Candidates, Cards, DecisionStats, Notice, rank, sortHand, statusLabels, Support, useAction } from './ui'
 
-const seatLabels = ['你', '下家', '搭档', '上家']
 const pauseLabels: Record<string, string> = { restart: '服务已重启，房主可恢复牌桌。', offline: '所有真人离线，回桌后继续。', account_disabled: '房主的账号已暂停。' }
 const teamName = (seat: number) => seat % 2 === 0 ? '甲队' : '乙队'
 
@@ -24,7 +24,7 @@ function Table({ rid }: { rid: string }) {
   const [invite, setInvite] = useState<string>(location.state?.invite || '')
   const [notice, setNotice] = useState<string>(location.state?.notice || '')
   const [selection, setSelection] = useState<number[]>([])
-  const [panel, setPanel] = useState<'history' | 'analysis' | 'coach'>('history')
+  const [panel, setPanel] = useState<TablePanel | null>(null)
   const [analysisOpened, setAnalysisOpened] = useState(false)
   const [coachOpened, setCoachOpened] = useState(false)
   const [clock, setClock] = useState(Date.now)
@@ -151,13 +151,17 @@ function Table({ rid }: { rid: string }) {
   }
 
   const blocked = action.busy || Boolean(unknown) || offline
+  const returning = allowed.includes('return')
+  const feedback = <>
+    <Notice>{notice || action.error || inviteAction.error || net}</Notice>
+    {unknown && <div className="inline"><span>上次动作的回执未收到。</span><button disabled={action.busy} onClick={() => send(unknown)}>核对上次动作</button></div>}
+  </>
   return <>
-    <div className="section-head page-head">
+    {!game && <div className="section-head page-head">
       <div><Link to="/">← 大厅</Link><h1>{room?.name || '牌桌'}</h1></div>
       {room && <span className="badge">{statusLabels[room.status]}</span>}
-    </div>
-    <Notice>{notice || action.error || inviteAction.error || net}</Notice>
-    {unknown && <div className="panel inline"><span>上次动作的回执未收到。</span><button disabled={action.busy} onClick={() => send(unknown)}>核对上次动作</button></div>}
+    </div>}
+    {!game && feedback}
     {!room && !net && <p role="status">正在取得局面…</p>}
     {room?.status === 'lobby' && <section className="panel section-stack">
       <h2>入座和准备</h2><p className="muted">相对的两个席位是搭档。</p>
@@ -184,58 +188,39 @@ function Table({ rid }: { rid: string }) {
           <button disabled={inviteAction.busy || offline} onClick={refreshInvite}>{invite ? '生成新邀请' : '生成邀请'}</button></div>
       </div>}
     </section>}
-    {room && game && <div className="game-grid">
-      <div className="section-stack">
-        <section className="felt" aria-label="当前牌桌">
-          <div className="felt-head"><span>第 {game.round} 局 · 第 {game.trick} 墩</span><span>级牌 <b>{rank(game.level)}</b></span></div>
-          <div className="table-layout">
-            {[2,3,1,0].map(offset => {
-              const seat = ((room.seat ?? 0) + offset) % 4
-              const member = room.members.find(m => m.seat === seat)
-              const count = seat === room.seat ? hand.length : game.other_hand_sizes[String(seat)]
-              return <div className={'table-seat seat-' + offset + (game.current_player === seat && room.status === 'active' ? ' current' : '')} key={seat}>
-                <span>{seatLabels[offset]}</span>
-                <strong>{member?.name ?? 'AI'}</strong>
-                <small>{game.finished.includes(seat as Wire['PlayerSnapshot']['player_id']) ? '已走完' : count + ' 张'}
-                  {member?.auto ? ' · 托管' : member && !member.online ? ' · 离线' : ''}</small>
-              </div>
-            })}
-            <div className="table-center">
-              {game.table.combo ? <><span className="eyebrow">{combos[game.table.combo.type] || game.table.combo.type}</span><Cards ids={game.table.combo.cards} level={game.level} compact={false}/></> :
-                <span className="muted">{room.status === 'tribute' ? '正在进贡 / 还贡' : room.status === 'paused' ? '牌桌暂停' : '等待领出'}</span>}
-              {room.status === 'active' && <small><span role="status">{game.current_player === room.seat ? '轮到你' : room.thinking ? '正在决策' : '等待其他玩家'}</span> · {seconds} 秒</small>}
-            </div>
-          </div>
-        </section>
-        <section className="panel hand-panel" aria-label="我的手牌">
-          <div className="section-head"><h2>我的手牌 <small>{hand.length} 张</small></h2>{selected.length > 0 && <button className="quiet" onClick={() => setSelection([])}>清除选择</button>}</div>
-          <div className="hand">{hand.map(card => <PlayingCard id={card.id} key={card.id} level={game.level} selected={selected.includes(card.id)}
-            disabled={blocked || (allowed.includes('return') && !game.pending_returns.some(exchange => Array.isArray(exchange.legal_ids) && exchange.legal_ids.includes(card.id)))}
-            choose={() => setSelection(old => old.includes(card.id) ? old.filter(id => id !== card.id) : allowed.includes('return') ? [card.id] : [...old,card.id])}/>)}</div>
-          {!hand.length && <p className="muted">本局你的手牌已出完。</p>}
-          <div className="hand-actions inline">
-            {allowed.includes('return') ? <button className="primary" disabled={blocked || selected.length !== 1} onClick={() => command('return', { card_id: selected[0] })}>还贡</button> : <>
+    {room && game && <>
+      <ClassicTable room={room} game={game} seconds={seconds} actions={currentTrick}>
+        <ClassicHand hand={hand} level={game.level} selected={selected} clear={() => setSelection([])}
+          disabled={id => blocked || game.round_over || (returning && !game.pending_returns.some(exchange =>
+            Array.isArray(exchange.legal_ids) && exchange.legal_ids.includes(id)))}
+          choose={id => setSelection(old => old.includes(id) ? old.filter(value => value !== id) : returning ? [id] : [...old,id])}
+          feedback={feedback}
+          controls={game.round_over ? <>
+            <Link className="button" to={'/replays?room=' + rid}>复盘本桌</Link>
+            {allowed.includes('next') && <button className="primary" disabled={blocked} onClick={() => command('next')}>开始下一局</button>}
+          </> : room.status === 'paused' ? <>
+            <small>{pauseLabels[room.pause_reason || ''] || '牌桌暂时不可操作。'}</small>
+            {allowed.includes('resume') && <button className="primary" disabled={blocked} onClick={() => command('resume')}>恢复牌桌</button>}
+          </> : <>
+            {returning ? <button className="primary" disabled={blocked || selected.length !== 1} onClick={() => command('return', { card_id: selected[0] })}>还贡</button> : <>
               <button className="primary" disabled={blocked || !allowed.includes('play') || !selected.length} onClick={() => command('play', { card_ids: selected })}>出牌{selected.length ? ' ' + selected.length + ' 张' : ''}</button>
               <button disabled={blocked || !allowed.includes('pass')} onClick={() => command('pass')}>过牌</button>
             </>}
             {allowed.includes('auto') && <button className="quiet" disabled={blocked} onClick={() => command('auto', { enabled: !own?.auto })}>{own?.auto ? '接回牌桌' : '开启托管'}</button>}
-          </div>
-        </section>
-        {room.status === 'paused' && <section className="panel inline"><p>{pauseLabels[room.pause_reason || ''] || '牌桌暂时不可操作。'}</p>
-          {allowed.includes('resume') && <button className="primary" disabled={blocked} onClick={() => command('resume')}>恢复牌桌</button>}</section>}
-        {game.round_over && <section className="panel section-stack">
-          <h2>{room.status === 'complete' ? '整场结束' : '本局结算'}</h2>
-          <p>队伍等级：{rank(game.levels[0])} / {rank(game.levels[1])}。{game.winner != null && (game.winner === (room.seat ?? 0) % 2 ? '你的队伍获胜。' : '对方队伍获胜。')}</p>
-          <div className="inline"><Link className="button" to={'/replays?room=' + rid}>复盘本桌</Link>
-            {allowed.includes('next') && <button className="primary" disabled={blocked} onClick={() => command('next')}>开始下一局</button>}</div>
-        </section>}
-      </div>
-      <aside className="panel game-sidebar">
-        <div className="tabs" aria-label="牌桌信息">
-          <button aria-pressed={panel === 'history'} onClick={() => setPanel('history')}>牌谱</button>
-          <button aria-pressed={panel === 'analysis'} disabled={!hand.length && !analysisOpened} onClick={() => { setPanel('analysis'); setAnalysisOpened(true) }}>局面分析</button>
-          <button aria-pressed={panel === 'coach'} disabled={!hand.length && !coachOpened} onClick={() => { setPanel('coach'); setCoachOpened(true) }}>教练</button>
-        </div>
+          </>}
+          tools={(Object.keys(tablePanels) as TablePanel[]).map(tool =>
+            <button key={tool} aria-haspopup="dialog" aria-controls="table-tools-drawer"
+              disabled={!hand.length && ((tool === 'analysis' && !analysisOpened) || (tool === 'coach' && !coachOpened))}
+              onClick={() => {
+                if (tool === 'analysis') setAnalysisOpened(true)
+                if (tool === 'coach') setCoachOpened(true)
+                setPanel(tool)
+              }}>{tablePanels[tool]}</button>)}/>
+      </ClassicTable>
+      {game.winner != null && <section className="panel game-continuation">
+        <strong>{game.winner === game.player_id % 2 ? '你的队伍获胜。' : '对方队伍获胜。'}</strong>
+      </section>}
+      <TableDrawer panel={panel} close={() => setPanel(null)}>
         <div hidden={panel !== 'history'}>
           <h3>本墩行动</h3>
           {!currentTrick.length && <p className="muted">本墩还没有行动。</p>}
@@ -247,10 +232,12 @@ function Table({ rid }: { rid: string }) {
           {game.tribute.length > 0 && <details><summary>进贡记录</summary><ul className="plain">{game.tribute.map((t, index) => <li key={index}>第 {String(t.round)} 局 · {t.anti_tribute ? '抗贡' : Array.isArray(t.exchanges) ? t.exchanges.map(ex => ex && typeof ex === 'object' && !Array.isArray(ex) ? (Number(ex.payer) + 1) + ' → ' + (Number(ex.receiver) + 1) + ' 号席 ' + (ex.paid ?? '') + (ex.returned ? ' / 还 ' + ex.returned : '') : '').join('、') || '无需进贡' : '进贡'}</li>)}</ul></details>}
           <RoomMetrics metrics={room.metrics}/>
         </div>
-        {analysisOpened && <div hidden={panel !== 'analysis'}><RoomAnalysis room={room} onSelect={setSelection}/></div>}
+        {analysisOpened && <div hidden={panel !== 'analysis'}><RoomAnalysis room={room} onSelect={ids => {
+          setSelection(ids); setPanel(null)
+        }}/></div>}
         {coachOpened && <div hidden={panel !== 'coach'}><Coach origin={{source: 'room', room_id: rid}} revision={room.state_revision}/></div>}
-      </aside>
-    </div>}
+      </TableDrawer>
+    </>}
     {allowed.includes('close') && <div className="inline room-footer">
       <button className="quiet" disabled={blocked} onClick={() => setClosedConfirmed(true)}>结束牌桌</button>
       {closedConfirmed && <><span>确认结束这张牌桌？</span><button className="danger" disabled={blocked} onClick={() => command('close')}>确认结束</button><button className="quiet" onClick={() => setClosedConfirmed(false)}>取消</button></>}

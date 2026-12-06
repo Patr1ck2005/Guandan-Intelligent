@@ -31,10 +31,11 @@ export function PlayingCard({ id, level, selected, disabled, choose, compact = f
   const face = joker ? (n === 52 ? '小王' : '大王') : ranks[n % 13]
   const wild = suit === 2 && n % 13 + 2 === level && !joker
   const label = joker ? face : suitNames[suit] + face + (wild ? '配牌' : '')
+  const pip = joker ? '★' : suits[suit]
   const name = 'card' + (suit === 1 || suit === 2 || n === 53 ? ' red' : '') + (compact ? ' compact' : '') + (wild ? ' wild' : '') + (selected ? ' selected' : '')
   const content = <><b>{face}</b>{!joker && <span aria-hidden="true">{suits[suit]}</span>}{wild && <i>配</i>}</>
   return choose
-    ? <button type="button" className={name} aria-label={label} data-card-id={id} aria-pressed={Boolean(selected)} onClick={choose} disabled={disabled}>{content}</button>
+    ? <button type="button" className={name} aria-label={label} data-card-id={id} data-pip={pip} aria-pressed={Boolean(selected)} onClick={choose} disabled={disabled}>{content}</button>
     : <span className={name} role="img" aria-label={label}>{content}</span>
 }
 

@@ -56,6 +56,7 @@ function Product() {
   const action = useAction()
   const navigate = useNavigate()
   const path = useLocation()
+  const inRoom = Boolean(user) && path.pathname.startsWith('/rooms/')
   useEffect(() => {
     let live = true
     getSession().then(value => { if (live) { setUser(value); setFailure('') } })
@@ -87,15 +88,15 @@ function Product() {
   }
   return <>
     <a href="#main" className="skip-link">跳到主要内容</a>
-    <header className="topbar">
-      <Link to={user ? '/' : '/login'} className="brand"><span aria-hidden="true">♠</span> 掼蛋牌桌</Link>
+    <header className={inRoom ? 'topbar table-topbar' : 'topbar'}>
+      <Link to={user ? '/' : '/login'} className="brand"><span aria-hidden="true">{inRoom ? '←' : '♠'}</span> {inRoom ? '大厅' : '掼蛋牌桌'}</Link>
       {user && <><nav aria-label="主要导航">
-        <NavLink to="/" end>大厅</NavLink><NavLink to="/replays">复盘</NavLink><NavLink to="/arena">竞技场</NavLink>
+        {!inRoom && <NavLink to="/" end>大厅</NavLink>}<NavLink to="/replays">复盘</NavLink><NavLink to="/arena">竞技场</NavLink>
         {user.role === 'admin' && <><NavLink to="/eval">评测</NavLink><NavLink to="/admin">管理</NavLink></>}
         <NavLink to="/settings">设置</NavLink>
       </nav><div className="account"><span>{user.name}</span><button className="quiet" onClick={() => void signOut()} disabled={action.busy}>退出</button></div></>}
     </header>
-    <main id="main" className="shell">
+    <main id="main" className={inRoom ? 'shell room-shell' : 'shell'}>
       {demo && <Notice>合成样例预览</Notice>}
       <Notice>{action.error}</Notice>
       {failure && <div className="inline"><Notice>{failure}</Notice><button onClick={() => retry(attempt + 1)}>重试连接</button></div>}
