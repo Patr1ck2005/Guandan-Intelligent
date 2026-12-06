@@ -31,6 +31,8 @@ flowchart LR
 
 ## Run locally
 
+The new lobby, table and online replay are available in an isolated local preview. [Setup and release plan](docs/ARCHITECTURE.md#product-v1)
+
 Use Python **3.11+**, from the repository root:
 
 ```bash
@@ -56,6 +58,7 @@ Offline table recordings have a [proposed workflow](docs/ARCHITECTURE.md#offline
 - `guandan/arena/` and `guandan/eval/`: scenarios, self-play, metrics and experiment tools.
 - `guandan/service/`: authenticated application services, bounded scheduling, persistence and `/api/v1`.
 - `guandan/ui/web/`: transitional templates/browser code and retained research HTTP adapters.
+- `frontend/`: React and TypeScript client for `/api/v1`.
 - `contracts/`: generated OpenAPI 3.1, algorithm metadata and synthetic frontend fixtures.
 - [Agent source](guandan/ai/): inspect player-view and decision interfaces before adding an algorithm.
 

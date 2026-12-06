@@ -135,7 +135,7 @@ def test_migration_is_transactional_and_snapshot_version_is_separate(tmp_path):
         db.execute('UPDATE rooms SET state=?',(json.dumps({'match':match.dump()}),))
     Store(path)
     with sqlite3.connect(path) as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0]==3
+        assert db.execute('PRAGMA user_version').fetchone()[0]==4
     assert match.dump()['snapshot_version']==1
     with pytest.raises(ValueError):Match.load(dict(match.dump(),snapshot_version=999))
 

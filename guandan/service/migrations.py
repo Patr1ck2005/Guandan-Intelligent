@@ -2,7 +2,7 @@
 import json
 import time
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def migrate(db, initial_schema):
@@ -36,6 +36,14 @@ def migrate(db, initial_schema):
             db.execute('ALTER TABLE calls ADD COLUMN configuration TEXT')
             db.execute('INSERT INTO schema_migrations VALUES (3,?)',(time.time(),))
             version = 3
+        if version == 3:
+            db.execute("""CREATE TABLE replay_rounds(
+                room_id TEXT NOT NULL, round_number INTEGER NOT NULL, rules_version TEXT NOT NULL,
+                format INTEGER NOT NULL, checkpoint TEXT NOT NULL, events TEXT NOT NULL DEFAULT '[]',
+                completed INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(room_id,round_number))""")
+            db.execute('INSERT INTO schema_migrations VALUES (4,?)',(time.time(),))
+            version = 4
         db.execute(f'PRAGMA user_version={version}')
         db.commit()
     except BaseException:

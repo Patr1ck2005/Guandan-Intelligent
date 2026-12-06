@@ -8,7 +8,7 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask, request, jsonify, render_template, session, redirect, g
+from flask import Flask, request, jsonify, render_template, session, redirect, g, send_from_directory
 from flask_login import LoginManager, current_user, login_user, logout_user
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 
@@ -28,12 +28,17 @@ def create_app(config=None):
                 static_folder=str(ROOT / 'guandan/ui/web/static'))
     app.config.update(SERVICE_DB=str(data/'app.sqlite'), MASTER_KEY_FILE=str(data/'private/master.key'),
                       SECRET_FILE=str(data/'private/session.key'), SCHEDULER=True,
+                      PRODUCT_UI=os.environ.get('GUANDAN_WEB_UI')=='product',
+                      PRODUCT_DIST=ROOT/'frontend/dist',
                       MAX_CONTENT_LENGTH=65536, SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('GUANDAN_HTTPS') == '1',
                       PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
                       TRUSTED_HOSTS=['localhost','127.0.0.1','guandan.my1ab.fyi'])
     if config:
         app.config.update(config)
+    product_dist=Path(app.config['PRODUCT_DIST'])
+    if app.config['PRODUCT_UI'] and not (product_dist/'index.html').is_file():
+        raise RuntimeError('Product frontend is missing. Build frontend/dist before starting.')
     # Public Gunicorn binds loopback only; Cloudflare is the single trusted proxy.
     if os.environ.get('GUANDAN_HTTPS') == '1':
         from werkzeug.middleware.proxy_fix import ProxyFix
@@ -74,7 +79,7 @@ def create_app(config=None):
             return redirect(request.url.replace('http://','https://',1),code=308)
         if request.is_json and request.method!='GET' and not isinstance(request.get_json(silent=True),dict):
             return jsonify(error='请求正文须为 JSON 对象'),400
-        if path.startswith('/static/') or path in ('/health', '/login', '/api/session', '/api/login', '/api/redeem'):
+        if path.startswith(('/static/','/product-assets/')) or path in ('/health', '/login', '/api/session', '/api/login', '/api/redeem'):
             return None
         if path == '/' and not current_user.is_authenticated:
             return redirect('/login')
@@ -98,6 +103,20 @@ def create_app(config=None):
             live[current_user.id] = now
 
     CSRFProtect(app)
+
+    if app.config['PRODUCT_UI']:
+        @app.before_request
+        def product_page():
+            path=request.path
+            if request.method in ('GET','HEAD') and (
+                path in ('/','/login','/game','/settings','/admin','/arena','/eval','/replays')
+                or (path.startswith('/rooms/') and path.count('/')==2)
+            ):
+                return send_from_directory(product_dist,'index.html')
+
+        @app.get('/product-assets/<path:filename>')
+        def product_assets(filename):
+            return send_from_directory(product_dist/'product-assets',filename)
 
     @app.errorhandler(CSRFError)
     def csrf_error(exc):
@@ -137,7 +156,9 @@ def create_app(config=None):
         response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-        if request.path in ('/arena','/eval') and response.mimetype == 'text/html':
+        if app.config['PRODUCT_UI'] and request.path.startswith('/product-assets/') and response.status_code==200:
+            response.headers['Cache-Control']='public, max-age=31536000, immutable'
+        if not app.config['PRODUCT_UI'] and request.path in ('/arena','/eval') and response.mimetype == 'text/html':
             response.set_data(response.get_data(as_text=True).replace('</head>',
                 '<meta name="csrf-token" content="'+generate_csrf()+'">'
                 '<script src="/static/service-bridge.js"></script></head>').replace(
@@ -293,6 +314,8 @@ def create_app(config=None):
     from .arena_service import install as install_arena
     install_arena(app)
     install_rooms(app)
+    from .replays import install as install_replays
+    install_replays(app)
     from .eval_service import install as install_eval
     install_eval(app)
     from .api_v1 import install as install_v1

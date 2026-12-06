@@ -81,6 +81,8 @@ class Arena:
     def snapshot(self,uid,body):
         with self.lock:
             item=self.get(uid,body.get('sim_id'))
+            if body.get('state_revision') not in (None,item['revision']):
+                raise Conflict('模拟局面已更新，请重新选择分析')
             pid=body.get('perspective',item['sim'].state.current_player)
             if type(pid) is not int or pid not in range(4):
                 raise ValueError('视角须为 0–3')

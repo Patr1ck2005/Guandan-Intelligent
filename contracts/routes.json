@@ -325,6 +325,14 @@
     "compatibility": true
   },
   {
+    "path": "/api/rooms/<rid>/invite",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "rotate_invite",
+    "compatibility": true
+  },
+  {
     "path": "/api/rooms/<rid>/commands",
     "methods": [
       "POST"
@@ -362,6 +370,30 @@
       "GET"
     ],
     "endpoint": "coach_status",
+    "compatibility": true
+  },
+  {
+    "path": "/api/replays",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "replay_list",
+    "compatibility": true
+  },
+  {
+    "path": "/api/replays/<rid>/<int:number>/<int:step>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "replay_position",
+    "compatibility": true
+  },
+  {
+    "path": "/api/replays/<rid>/<int:number>/<int:step>/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "replay_analyze",
     "compatibility": true
   },
   {
@@ -761,6 +793,14 @@
     "compatibility": false
   },
   {
+    "path": "/api/v1/rooms/<rid>/invite",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.rotate_invite",
+    "compatibility": false
+  },
+  {
     "path": "/api/v1/rooms/<rid>/commands",
     "methods": [
       "POST"
@@ -798,6 +838,30 @@
       "GET"
     ],
     "endpoint": "v1.coach_status",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/replays",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.replay_list",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/replays/<rid>/<int:number>/<int:step>",
+    "methods": [
+      "GET"
+    ],
+    "endpoint": "v1.replay_position",
+    "compatibility": false
+  },
+  {
+    "path": "/api/v1/replays/<rid>/<int:number>/<int:step>/analyze",
+    "methods": [
+      "POST"
+    ],
+    "endpoint": "v1.replay_analyze",
     "compatibility": false
   },
   {

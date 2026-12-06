@@ -74,7 +74,15 @@ def export(destination):
             item['status']='complete' if match.winner is not None else 'round_over'
             item['revision']+=1
             current=rooms.view(rid,'demo-user');current.update(room_id='demo-room',turn_deadline=120.0)
-            if round_index==0:add('room_round_over',c.Room,current)
+            if round_index==0:
+                add('room_round_over',c.Room,current)
+                count=len(match.log)
+                add('replay_list',c.ReplayList,dict(next_offset=None,rooms=[dict(
+                    room_id='demo-room',name='示例牌桌',seat=0,updated_at=0.0,
+                    rounds=[dict(round_number=1,steps=count,**match.results[0])])]))
+                add('replay_position',c.ReplayPosition,dict(room_id='demo-room',round_number=1,
+                     step=0,steps=count,rules_version=CURRENT_RULES_VERSION,game=value['game'],
+                     can_analyze=value['game']['current_player']==0,trick_starts={'1':0}))
             if match.winner is not None:
                 add('room_complete',c.Room,current);break
             match.deal(list(range(4)),seed=48+round_index)

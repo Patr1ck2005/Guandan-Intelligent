@@ -47,6 +47,10 @@ def install(app):
         rooms.presence(rid,current_user.id,(request.get_json() or {}).get('online',True) is True)
         return jsonify(ok=True)
 
+    @app.post('/api/rooms/<rid>/invite')
+    def rotate_invite(rid):
+        return jsonify(rooms.rotate_invite(rid,current_user.id))
+
     @app.post('/api/rooms/<rid>/commands')
     def command(rid):
         return jsonify(rooms.command(rid,current_user.id,request.get_json() or {}))

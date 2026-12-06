@@ -31,6 +31,8 @@ flowchart LR
 
 ## 本机运行
 
+新版大厅、牌桌和线上复盘通过独立数据预览。 [新版使用与当前计划](docs/ARCHITECTURE.md#product-v1)
+
 需要 Python **3.11+**，在仓库根目录执行：
 
 ```bash
@@ -60,6 +62,7 @@ python -m pytest
 - `guandan/arena/`、`guandan/eval/`：场景、自对弈、指标及实验工具。
 - `guandan/service/`：认证、业务服务、调度、持久化与 `/api/v1`。
 - `guandan/ui/web/`：过渡期网页及保留的研究 HTTP 适配器。
+- `frontend/`：新版 React/TypeScript 网页，消费 `/api/v1`。
 - `contracts/`：生成的 OpenAPI 3.1、算法目录及合成前端样例。
 - [智能体源码](guandan/ai/)：新增算法前先核对玩家视角与决策接口。
 

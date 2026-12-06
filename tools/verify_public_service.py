@@ -17,10 +17,14 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 class Client:
-    def __init__(self,base):
+    def __init__(self,base,versioned=False):
+        self.versioned=versioned
         self.http=httpx.Client(base_url=base,timeout=20,follow_redirects=True,headers={'Referer':base+'/','Origin':base})
-        self.times=[];self.errors=[];self.network_errors=[];self.token=self.http.get('/api/session').json()['csrf_token']
+        self.times=[];self.errors=[];self.network_errors=[]
+        self.token=self.http.get('/api/v1/session' if versioned else '/api/session').json()['csrf_token']
     def call(self,path,body=None,method='POST'):
+        if self.versioned and path.startswith('/api/'):
+            path='/api/v1/'+path[len('/api/'):]
         for attempt in range(2):
             try:
                 r=self.http.request('GET' if body is None else method,path,json=body,headers={'X-CSRFToken':self.token})
@@ -39,7 +43,8 @@ class Client:
         if data.get('csrf_token'):self.token=data['csrf_token']
         return data
     def login(self,person):
-        return self.call('/api/redeem' if person.get('token') else '/api/login',person)['user']
+        body={k:person[k] for k in ('name','password','token') if k in person}
+        return self.call('/api/redeem' if person.get('token') else '/api/login',body)['user']
     def command(self,rid,action,**extra):
         # Absolute toggles/closure are safe to rebase; card moves must never be replayed.
         for attempt in range(8):
@@ -66,7 +71,7 @@ def connect(args,count):
     path=Path(args.users);people=json.loads(path.read_text()) if path.exists() else []
     clients=[]
     for n in range(count):
-        c=Client(args.base)
+        c=Client(args.base,args.v1)
         if len(people)<=n:
             token=Path(args.invite).read_text().strip() if n==0 else clients[0].call('/api/admin/invites',{})['token']
             people.append(dict(name='qa-public-'+str(int(time.time()))+'-'+str(n),password=secrets.token_urlsafe(18),token=token))
@@ -130,7 +135,7 @@ def capacity(args,clients,receipt):
     evaluations=[];active_eval=None
     def tick(pair):
         n,c=pair
-        if n>=5:return c.call('/api/usage')
+        if n>=5:return c.call('/api/replays' if args.v1 and n%3==0 else '/api/usage')
         rid=rooms[n];c.call('/api/rooms/'+rid+'/presence',{'online':True});s=c.call('/api/rooms/'+rid)
         if s['status']=='round_over':
             completed_rounds[n]+=1;c.command(rid,'next')
@@ -152,8 +157,9 @@ def capacity(args,clients,receipt):
                         assert status['status']=='complete',evaluations[-1]
                         active_eval=None
                 if active_eval is None:
-                    active_eval=admin.call('/api/eval/match',dict(a={'id':'blind'},b={'id':'blind'},
-                        n_games=20,max_workers=1,seed=8000+len(evaluations)))['job_id']
+                    accepted=admin.call('/api/eval/match',dict(a={'id':'blind'},b={'id':'blind'},
+                        n_games=20,max_workers=1,seed=8000+len(evaluations)))
+                    active_eval=accepted['task_id'] if args.v1 else accepted['job_id']
                     evaluations.append(dict(task_id=active_eval,status='running',started_elapsed=elapsed))
                 receipt['background_evaluations']=evaluations
             if elapsed-last_teach>120:
@@ -190,9 +196,11 @@ def capacity(args,clients,receipt):
 def main():
     p=argparse.ArgumentParser();p.add_argument('mode',choices=['live','capacity'])
     p.add_argument('--background-eval',action='store_true',help='Keep a yielding administrative match job active during capacity')
+    p.add_argument('--v1',action='store_true',help='Exercise the product API during capacity.')
     p.add_argument('--base',default='https://guandan.my1ab.fyi');p.add_argument('--users',required=True);p.add_argument('--invite');p.add_argument('--output',required=True);p.add_argument('--seconds',type=int,default=1800);p.add_argument('--paid',action='store_true')
     args=p.parse_args()
     if args.mode=='live' and not args.paid:raise SystemExit('--paid required')
+    if args.mode=='live' and args.v1:raise SystemExit('Use --v1 with capacity.')
     receipt=dict(started=time.time(),base=args.base,mode=args.mode,status='running',
                  harness_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                  harness_clean=not subprocess.check_output(['git','status','--porcelain'],cwd=ROOT).strip())

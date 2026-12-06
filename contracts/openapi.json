@@ -5005,6 +5005,160 @@
         }
       }
     },
+    "/rooms/{rid}/invite": {
+      "post": {
+        "operationId": "rotate_invite_post",
+        "summary": "rotate invite",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        }
+      }
+    },
     "/rooms/{rid}/commands": {
       "post": {
         "operationId": "command_post",
@@ -5749,6 +5903,488 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/replays": {
+      "get": {
+        "operationId": "replay_list_get",
+        "summary": "replay list",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/replays/{rid}/{number}/{step}": {
+      "get": {
+        "operationId": "replay_position_get",
+        "summary": "replay position",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/replays/{rid}/{number}/{step}/analyze": {
+      "post": {
+        "operationId": "replay_analyze_post",
+        "summary": "replay analyze",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Structured failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayAnalysis"
               }
             }
           }
@@ -8956,6 +9592,30 @@
             ],
             "default": null,
             "title": "Task Id"
+          },
+          "replay_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Round"
+          },
+          "replay_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Step"
           }
         },
         "required": [
@@ -9764,6 +10424,30 @@
             ],
             "default": null,
             "title": "Task Id"
+          },
+          "replay_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Round"
+          },
+          "replay_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replay Step"
           },
           "model_id": {
             "title": "Model Id",
@@ -13178,6 +13862,19 @@
             "minItems": 1,
             "title": "Models",
             "type": "array"
+          },
+          "state_revision": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "State Revision"
           }
         },
         "required": [
@@ -13769,6 +14466,13 @@
             },
             "title": "Metrics",
             "type": "array"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
           }
         },
         "required": [
@@ -13821,7 +14525,12 @@
             "thinking": false,
             "turn_deadline": 120.0,
             "pause_reason": null,
-            "metrics": []
+            "metrics": [],
+            "allowed_actions": [
+              "close",
+              "seat",
+              "ready"
+            ]
           }
         ]
       },
@@ -13998,6 +14707,19 @@
               }
             ],
             "default": null
+          },
+          "state_revision": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "State Revision"
           }
         },
         "title": "AnalysisRequest",
@@ -14048,6 +14770,19 @@
           },
           "selection": {
             "$ref": "#/components/schemas/Selection"
+          },
+          "state_revision": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "State Revision"
           }
         },
         "required": [
@@ -14159,6 +14894,383 @@
           "session_revision"
         ],
         "title": "CoachStatus",
+        "type": "object"
+      },
+      "ReplayRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "title": "Room Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          },
+          "seat": {
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Seat",
+            "type": "integer"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayRound"
+            },
+            "title": "Rounds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "updated_at",
+          "seat",
+          "rounds"
+        ],
+        "title": "ReplayRoom",
+        "type": "object"
+      },
+      "ReplayRound": {
+        "additionalProperties": false,
+        "properties": {
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "positions": {
+            "items": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "winning_team": {
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Winning Team",
+            "type": "integer"
+          },
+          "level_change": {
+            "title": "Level Change",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round_number",
+          "steps",
+          "positions",
+          "winning_team",
+          "level_change"
+        ],
+        "title": "ReplayRound",
+        "type": "object"
+      },
+      "ReplayList": {
+        "additionalProperties": false,
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayRoom"
+            },
+            "title": "Rooms",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          }
+        },
+        "required": [
+          "rooms",
+          "next_offset"
+        ],
+        "title": "ReplayList",
+        "type": "object",
+        "examples": [
+          {
+            "rooms": [
+              {
+                "room_id": "demo-room",
+                "name": "示例牌桌",
+                "updated_at": 0.0,
+                "seat": 0,
+                "rounds": [
+                  {
+                    "round_number": 1,
+                    "steps": 94,
+                    "positions": [
+                      0,
+                      1,
+                      2,
+                      3
+                    ],
+                    "winning_team": 0,
+                    "level_change": 2
+                  }
+                ]
+              }
+            ],
+            "next_offset": null
+          }
+        ]
+      },
+      "ReplayPosition": {
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "title": "Room Id",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "rules_version": {
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "can_analyze": {
+            "title": "Can Analyze",
+            "type": "boolean"
+          },
+          "trick_starts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Trick Starts",
+            "type": "object"
+          },
+          "game": {
+            "$ref": "#/components/schemas/GameSnapshot"
+          }
+        },
+        "required": [
+          "room_id",
+          "round_number",
+          "step",
+          "steps",
+          "rules_version",
+          "can_analyze",
+          "trick_starts",
+          "game"
+        ],
+        "title": "ReplayPosition",
+        "type": "object",
+        "examples": [
+          {
+            "room_id": "demo-room",
+            "round_number": 1,
+            "step": 0,
+            "steps": 94,
+            "rules_version": "sequences-bombs-20261015",
+            "can_analyze": true,
+            "trick_starts": {
+              "1": 0
+            },
+            "game": {
+              "player_id": 0,
+              "teammate_id": 2,
+              "level": 2,
+              "round": 1,
+              "trick": 1,
+              "current_player": 0,
+              "hand": [
+                {
+                  "id": 10,
+                  "display": "CQ"
+                },
+                {
+                  "id": 86,
+                  "display": "H8"
+                },
+                {
+                  "id": 11,
+                  "display": "CK"
+                },
+                {
+                  "id": 92,
+                  "display": "HA"
+                },
+                {
+                  "id": 27,
+                  "display": "H3"
+                },
+                {
+                  "id": 89,
+                  "display": "HJ"
+                },
+                {
+                  "id": 85,
+                  "display": "H7"
+                },
+                {
+                  "id": 97,
+                  "display": "S6"
+                },
+                {
+                  "id": 24,
+                  "display": "DK"
+                },
+                {
+                  "id": 28,
+                  "display": "H4"
+                },
+                {
+                  "id": 31,
+                  "display": "H7"
+                },
+                {
+                  "id": 94,
+                  "display": "S3"
+                },
+                {
+                  "id": 9,
+                  "display": "CJ"
+                },
+                {
+                  "id": 60,
+                  "display": "C8"
+                },
+                {
+                  "id": 82,
+                  "display": "H4"
+                },
+                {
+                  "id": 39,
+                  "display": "S2"
+                },
+                {
+                  "id": 83,
+                  "display": "H5"
+                },
+                {
+                  "id": 37,
+                  "display": "HK"
+                },
+                {
+                  "id": 23,
+                  "display": "DQ"
+                },
+                {
+                  "id": 95,
+                  "display": "S4"
+                },
+                {
+                  "id": 90,
+                  "display": "HQ"
+                },
+                {
+                  "id": 62,
+                  "display": "C10"
+                },
+                {
+                  "id": 68,
+                  "display": "D3"
+                },
+                {
+                  "id": 17,
+                  "display": "D6"
+                },
+                {
+                  "id": 80,
+                  "display": "H2"
+                },
+                {
+                  "id": 106,
+                  "display": "SJ"
+                },
+                {
+                  "id": 93,
+                  "display": "S2"
+                }
+              ],
+              "other_hand_sizes": {
+                "1": 27,
+                "2": 27,
+                "3": 27
+              },
+              "finished": [],
+              "played_cards": [],
+              "table": {
+                "combo": null,
+                "last_player": -1,
+                "leader": 0,
+                "passes": 0
+              },
+              "actions": [],
+              "tribute": [],
+              "round_over": false,
+              "levels": [
+                2,
+                2
+              ],
+              "results": [
+                {
+                  "positions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "winning_team": 0,
+                  "level_change": 2
+                }
+              ],
+              "winner": null,
+              "pending_returns": []
+            }
+          }
+        ]
+      },
+      "ReplayAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "mc",
+            "enum": [
+              "mc",
+              "blind"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "ReplayAnalysis",
         "type": "object"
       },
       "ResearchScenarios": {

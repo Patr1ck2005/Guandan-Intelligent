@@ -89,6 +89,8 @@ class Command(Wire):
         field=required.get(self.action)
         if field and getattr(self,field) is None:
             raise ValueError('动作缺少必要字段')
+        if self.action == 'play' and not self.card_ids:
+            raise ValueError('出牌至少需要一张牌')
         if self.card_ids is not None and len(set(self.card_ids))!=len(self.card_ids):
             raise ValueError('牌不能重复')
         return self
@@ -97,6 +99,7 @@ class Command(Wire):
 class AnalysisRequest(Wire):
     kind: Literal['mc','blind','llm']='mc'
     selection: Selection|None=None
+    state_revision: int|None=Field(default=None,ge=1)
 
 
 class CoachCreate(Wire):
@@ -105,6 +108,7 @@ class CoachCreate(Wire):
     sim_id: str|None=None
     perspective: Seat=0
     selection: Selection
+    state_revision: int|None=Field(default=None,ge=1)
 
 
 class CoachMessage(Wire):
@@ -153,6 +157,7 @@ class ScenarioAnalysis(ScenarioInit):
 class SimAnalysis(SimId):
     perspective: Seat|None=None
     models: list[ModelProfile]=Field(min_length=1,max_length=4)
+    state_revision: int|None=Field(default=None,ge=1)
 
 
 class BenchmarkRequest(Wire):
@@ -316,6 +321,7 @@ class Room(Wire):
     turn_deadline: float
     pause_reason: str|None
     metrics: list[dict[str,JsonValue]]
+    allowed_actions: list[str]=Field(default_factory=list)
 
 
 class Candidate(Wire):
@@ -337,6 +343,8 @@ class Analysis(Wire):
     room_id: str|None=None
     state_revision: int|None=None
     task_id: str|None=None
+    replay_round: int|None=None
+    replay_step: int|None=None
 
 
 class Source(Wire):
@@ -513,6 +521,42 @@ class RoomSummary(Wire):
 
 class RoomList(Wire):
     rooms: list[RoomSummary]
+
+
+class ReplayRound(Wire):
+    round_number: int
+    steps: int|None
+    positions: list[Seat]
+    winning_team: Literal[0,1]
+    level_change: int
+
+
+class ReplayRoom(Wire):
+    room_id: str
+    name: str
+    updated_at: float
+    seat: Seat
+    rounds: list[ReplayRound]
+
+
+class ReplayList(Wire):
+    rooms: list[ReplayRoom]
+    next_offset: int|None
+
+
+class ReplayPosition(Wire):
+    room_id: str
+    round_number: int
+    step: int
+    steps: int
+    rules_version: str
+    can_analyze: bool
+    trick_starts: dict[str,int]
+    game: GameSnapshot
+
+
+class ReplayAnalysis(Wire):
+    kind: Literal['mc','blind']='mc'
 
 
 class CredentialSummary(Wire):
@@ -767,6 +811,7 @@ class Query(BaseModel):
     difficulty: str|None=None
     level: int|None=Field(default=None,ge=2,le=14)
     limit: int|None=Field(default=None,ge=1,le=2000)
+    offset: int|None=Field(default=None,ge=0,le=100000)
     era: str|None=Field(default=None,min_length=1,max_length=80)
     kind: str|None=None
     format: Literal['json','csv','html']|None=None

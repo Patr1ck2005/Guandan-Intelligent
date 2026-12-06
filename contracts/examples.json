@@ -41,7 +41,12 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "seat",
+          "ready"
+        ]
       }
     },
     "room": {
@@ -213,7 +218,12 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "auto",
+          "play"
+        ]
       }
     },
     "room_thinking": {
@@ -385,7 +395,12 @@
         "thinking": true,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "auto",
+          "play"
+        ]
       }
     },
     "room_paused": {
@@ -557,7 +572,12 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": "restart",
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "auto",
+          "play"
+        ]
       }
     },
     "analysis": {
@@ -3739,7 +3759,205 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "next"
+        ]
+      }
+    },
+    "replay_list": {
+      "schema": "ReplayList",
+      "value": {
+        "rooms": [
+          {
+            "room_id": "demo-room",
+            "name": "示例牌桌",
+            "updated_at": 0.0,
+            "seat": 0,
+            "rounds": [
+              {
+                "round_number": 1,
+                "steps": 94,
+                "positions": [
+                  0,
+                  1,
+                  2,
+                  3
+                ],
+                "winning_team": 0,
+                "level_change": 2
+              }
+            ]
+          }
+        ],
+        "next_offset": null
+      }
+    },
+    "replay_position": {
+      "schema": "ReplayPosition",
+      "value": {
+        "room_id": "demo-room",
+        "round_number": 1,
+        "step": 0,
+        "steps": 94,
+        "rules_version": "sequences-bombs-20261015",
+        "can_analyze": true,
+        "trick_starts": {
+          "1": 0
+        },
+        "game": {
+          "player_id": 0,
+          "teammate_id": 2,
+          "level": 2,
+          "round": 1,
+          "trick": 1,
+          "current_player": 0,
+          "hand": [
+            {
+              "id": 10,
+              "display": "CQ"
+            },
+            {
+              "id": 86,
+              "display": "H8"
+            },
+            {
+              "id": 11,
+              "display": "CK"
+            },
+            {
+              "id": 92,
+              "display": "HA"
+            },
+            {
+              "id": 27,
+              "display": "H3"
+            },
+            {
+              "id": 89,
+              "display": "HJ"
+            },
+            {
+              "id": 85,
+              "display": "H7"
+            },
+            {
+              "id": 97,
+              "display": "S6"
+            },
+            {
+              "id": 24,
+              "display": "DK"
+            },
+            {
+              "id": 28,
+              "display": "H4"
+            },
+            {
+              "id": 31,
+              "display": "H7"
+            },
+            {
+              "id": 94,
+              "display": "S3"
+            },
+            {
+              "id": 9,
+              "display": "CJ"
+            },
+            {
+              "id": 60,
+              "display": "C8"
+            },
+            {
+              "id": 82,
+              "display": "H4"
+            },
+            {
+              "id": 39,
+              "display": "S2"
+            },
+            {
+              "id": 83,
+              "display": "H5"
+            },
+            {
+              "id": 37,
+              "display": "HK"
+            },
+            {
+              "id": 23,
+              "display": "DQ"
+            },
+            {
+              "id": 95,
+              "display": "S4"
+            },
+            {
+              "id": 90,
+              "display": "HQ"
+            },
+            {
+              "id": 62,
+              "display": "C10"
+            },
+            {
+              "id": 68,
+              "display": "D3"
+            },
+            {
+              "id": 17,
+              "display": "D6"
+            },
+            {
+              "id": 80,
+              "display": "H2"
+            },
+            {
+              "id": 106,
+              "display": "SJ"
+            },
+            {
+              "id": 93,
+              "display": "S2"
+            }
+          ],
+          "other_hand_sizes": {
+            "1": 27,
+            "2": 27,
+            "3": 27
+          },
+          "finished": [],
+          "played_cards": [],
+          "table": {
+            "combo": null,
+            "last_player": -1,
+            "leader": 0,
+            "passes": 0
+          },
+          "actions": [],
+          "tribute": [],
+          "round_over": false,
+          "levels": [
+            2,
+            2
+          ],
+          "results": [
+            {
+              "positions": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "winning_team": 0,
+              "level_change": 2
+            }
+          ],
+          "winner": null,
+          "pending_returns": []
+        }
       }
     },
     "room_tribute": {
@@ -3964,7 +4182,12 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": [
+          "close",
+          "auto",
+          "return"
+        ]
       }
     },
     "room_complete": {
@@ -5463,7 +5686,8 @@
         "thinking": false,
         "turn_deadline": 120.0,
         "pause_reason": null,
-        "metrics": []
+        "metrics": [],
+        "allowed_actions": []
       }
     },
     "private_simulator": {

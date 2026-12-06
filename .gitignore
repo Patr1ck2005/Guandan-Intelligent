@@ -46,3 +46,8 @@ data/
 # Shared Project Hub launch contract
 !/PROJECT_WEB.json
 !/contracts/*.json
+!/frontend/package.json
+!/frontend/package-lock.json
+!/frontend/tsconfig.json
+/frontend/node_modules/
+/frontend/src/api.generated.ts

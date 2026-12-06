@@ -3,6 +3,7 @@ from dataclasses import asdict
 from .billing import funded_call,validate_selection
 from .compute import analyze
 from .configuration import execution_config,task_metadata
+from .rooms import Conflict
 
 
 class AnalysisService:
@@ -10,21 +11,26 @@ class AnalysisService:
         self.store,self.jobs,self.vault=store,jobs,vault
         self.rooms,self.arena=rooms,arena
 
-    def source_view(self,body,uid):
+    def source_view(self,body,uid,*,check_revision=False):
         source=body.get('source','room')
         if source=='room':
             rid=body.get('room_id')
             view,revision=self.rooms.snapshot(rid,uid)
+            if check_revision and body.get('state_revision') not in (None, revision):
+                raise Conflict('局面已更新，请重新选择分析')
             return view,dict(source='room',room_id=rid,state_revision=revision)
         if source=='arena':
             # Teaching accepts only the player's public projection, including
             # when the source is an explicitly full-information simulator.
             view,source=self.arena.snapshot(uid,body)
+            if check_revision and body.get('state_revision') not in (None, source['state_revision']):
+                raise Conflict('模拟局面已更新，请重新选择分析')
             return view.fair_view(),source
         raise ValueError('未知局面来源')
 
     def launch(self,uid,rid,body):
-        view,revision=self.rooms.snapshot(rid,uid)
+        view,source=self.source_view(dict(body,source='room',room_id=rid),uid,check_revision=True)
+        revision=source['state_revision']
         kind=body.get('kind','mc')
         if kind not in ('llm','mc','blind'):
             raise ValueError('未知分析模型')

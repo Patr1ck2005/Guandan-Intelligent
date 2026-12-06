@@ -223,7 +223,7 @@ score = W.tempo  × 轮次节省
 
 房间动作携带 `room_id/state_revision/command_id`，重复提交返回原回执。客户端收到房间或版本不匹配的响应应丢弃；409 后刷新状态并让用户核对，不能自动重放未知结果的出牌。重试轮询和心跳可退避，不能自动重试付费消息的新 ID。错误结构固定为 `error.code/message/request_id/fields`，UI 依据 code 而不是中文文本分支。
 
-前端重建仍由 Opus 负责：独立源码/构建产物，生产同域静态托管，桌面与手机等同验收。不得读取旧页面才能接入，不覆盖全局 fetch，不依赖 Jinja 注入或 HTML 改写，不复制规则、权限或收费计算。旧页面的 service-bridge 及 HTML 兼容改写仅供过渡，后端验收后才正式交接；新前端通过功能与用户视觉验收后再退役这些专用适配。
+前端使用独立源码和构建产物，生产同域静态托管，桌面与手机按同一功能标准验收。新版使用正式 API，无需旧页面、全局 fetch 覆盖或 Jinja 注入。旧页面的 service-bridge 和 HTML 兼容改写保留到体验验收及切换完成。2026-11-21 起由 Codex 直接负责新版，见 [§14](#product-v1)。
 
 ### 12.3 配置、数据与诊断
 
@@ -235,11 +235,11 @@ score = W.tempo  × 轮次节省
 
 升级先使用 `tools/service_backup.py` 将数据库与密钥分别备份，并在独立目录实际恢复、迁移和解密验证。旧 schema 1 发布包不能直接读取 schema 3；代码回滚必须选数据库兼容的后端检查点。回到更早基线须在停止服务后恢复配套数据库备份，不能以直接切链接冒充无损回滚。
 
-### 12.4 Opus 接入材料与开发隔离
+### 12.4 前端接入材料与开发隔离
 
-后端交接门槛及固定提交见研究记录；材料就绪不等于已委派前端。Opus 只需读取本节、OpenAPI、examples 与 algorithms，无需阅读旧 HTML/JS。
+后端交接门槛及固定提交见研究记录。接入所需资料集中在本节、OpenAPI、examples 与 algorithms。
 
-当前后端实现固定于 `dab7f9c5b28d735b39951fee2519e1edf7cbbe4a`，API `1.0.0`、应用 schema `3`、牌局快照 `1`、规则 `sequences-bombs-20261015`。是否可正式开始前端，以研究记录的最终验收结论为准。前端源码使用独立 `frontend/` 目录，框架和视觉由 Opus 选择；后端保持本节契约，新增接口先更新 Pydantic、OpenAPI、样例和对应验证，再供前端使用。旧模板、旧脚本及线上默认入口在切换验收前保留。
+该次交接固定于 `dab7f9c5b28d735b39951fee2519e1edf7cbbe4a`，API `1.0.0`、应用 schema `3`、牌局快照 `1`、规则 `sequences-bombs-20261015`。新版用独立 `frontend/` 目录。新增接口先更新 Pydantic、OpenAPI、样例和对应验证。新版归档格式与 schema 见 [§14](#product-v1)。
 
 在独立开发数据目录运行 `.venv/Scripts/python.exe tools/prepare_frontend_dev.py --data instance/frontend-dev-handoff`。目标已存在时拒绝覆盖；生成一个管理员、三个普通账号、独立加密/会话密钥、空历史库和空默认配置，不导入生产数据、研究历史、个人 Key 或管理员邀请。账号密码仅在该目录 `private/development-accounts.json`，不可提交或放入前端包。本轮已生成该目录用于后续开发。开发服务的站点付费配置引用 `GUANDAN_FRONTEND_DEV_BAI_KEY` / `GUANDAN_FRONTEND_DEV_DEEPSEEK_KEY`，默认均不配置，不继承操作者的站点付费来源。
 
@@ -438,3 +438,33 @@ flowchart LR
 后续按需要推进：**第二阶段**增强多人重叠识别、长录音接续、增量推断和报告／原声联动；**第三阶段**个人录音资源接入现有网页／任务系统，复用固定快照教学；**第四阶段**自愿多视角增强、精选真实决策题及反事实敏感性分析。语音／LLM 自动清洗从第一阶段就属于主流程，不后置成人工核听完成后的选配；分析安排在局后。
 
 下一步按自然习惯录下来即可，不要求为系统重新组织说话。语言／叫法、座次、级牌、轮次先由模型提取，自愿说明或已有图片可补充；只有实质歧义才低负担确认。尚待落实的是实际样本表现和获准的模型／资料处理环境，不是要求用户先拍照或规范报牌；没有样本前不承诺完整重建率或节省时间。
+
+<a id="product-v1"></a>
+
+## 14. 新版前端与线上复盘
+
+2026-11-21 从 `50b0b63` 建立 `codex/product-v1` 独立工作树，由 Codex 统一实现新版、接口联调和验收。依次接管已有功能、加入线上逐手复盘、准备可回退切换。正式入口在用户完成界面审阅和发布验收后切换。
+
+- 大厅支持邀请登录、一键独立练习和好友桌。牌桌按本人座位旋转，使用同一套触屏和桌面控件。竞技场保留自定义、确定推演和真实牌桌三个模式。教练、算法任务、个人设置与管理员评测使用同一 API、模型目录和任务状态。
+- `frontend/` 以 React、TypeScript、Vite 构建。类型从 `contracts/openapi.json` 生成。Flask 在 `GUANDAN_WEB_UI=product` 时返回静态应用壳，资源位于 `frontend/dist/product-assets/`。生产同域 Cookie、CSRF 和轮询。前端从 `allowed_actions` 确认可用操作，规则仍由后端校验。房主可在等待开局时重新生成邀请。按房间与局面版本抑制旧响应，请求结果未知时保留原动作或教练消息 ID。
+- 应用 schema 4 加入 `replay_rounds`，牌局快照仍为 1，规则语义不变。每局开局保存检查点，接受动作时在同一事务里追加还贡、出牌和过牌，结算后可浏览。重放使用既有 `Match` 转换并按参与者座位投影，任意步都只返回当时自己的手牌与公开信息。历史牌局只有可证实的结算时标为「仅有结算」。规则版本不匹配时保留摘要，避免用新规则回放旧动作。
+- `GET /api/v1/replays` 列出本人完成的局，`GET /api/v1/replays/{rid}/{number}/{step}` 返回快照和按墩跳转的位置。相同路径加 `/analyze` 以 POST 提交本人决策点的算法分析，返回统一任务 ID。现轮前后的实际信息只在各自快照展示。线下录音规划仍在 §13。
+
+### 14.1 隔离预览
+
+在新版工作树根目录执行。依赖在准备阶段显式安装，本机既有 8766 服务须先通过其管理入口停止。
+
+```powershell
+python -m pip install -r requirements-dev.txt
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+python tools/product_preview.py open
+```
+
+打开 `http://127.0.0.1:8766/`。默认四个预览账号由工具生成到 `instance/product-review/private/development-accounts.json`，只在本机读取，预览账户没有实际站点额度。启动时不导入日常研究数据。用 `python tools/product_preview.py stop` 停止，用 `restart` 更新构建与后端。预览沿 Project Hub 的管理器运行，使用独立登记，`--data instance/product-*` 可选择另一套隔离数据。开发可运行 `npm.cmd --prefix frontend run generate` 和 `npm.cmd --prefix frontend run dev`，页面加 `?demo=room` 可看合成样例。
+
+### 14.2 发布门槛与回退
+
+打包使用 `python tools/package_release.py --product`，从一个干净 Git 修订安装锁定的 npm 依赖并构建，记录 Git、规则、schema、API 与前端文件哈希。生产仍使用原 Gunicorn 和 Tunnel，发布包已经带前端产物。
+
+先验证旧库升级及分离的数据库、密钥备份，预览中确认四账号、移动端、局后复盘、长任务和恢复。正式切换使用同一 schema 4 程序的界面开关。预览可用 `python tools/product_preview.py restart --legacy` 演练，切回新版时去掉 `--legacy`。schema 3 程序不能读取 schema 4 库，直接回退到旧程序需要配套旧库备份。已有新业务写入时使用兼容 schema 4 的旧界面回退。验收、现场缺口及公网真实模型延期均在研究记录标记。旧网页及专用适配仅在新入口正式验收后退役。

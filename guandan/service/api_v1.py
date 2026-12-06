@@ -18,6 +18,7 @@ REQUESTS={
     'admin_profiles':c.Providers,'tables':c.RoomCreate,'join':c.Join,'presence':c.Presence,
     'command':c.Command,'table_analysis':c.AnalysisRequest,'create_coach':c.CoachCreate,
     'coach_message':c.CoachMessage,'cancel':c.Empty,
+    'rotate_invite':c.Empty,'replay_analyze':c.ReplayAnalysis,
     'arena_api.sim_init':c.ScenarioInit,'arena_api.sim_init_custom':c.CustomInit,
     'arena_api.sim_state':c.SimId,'arena_api.sim_step':c.SimStep,
     'arena_api.sim_analyze':c.SimAnalysis,'arena_api.analyze_scenario':c.ScenarioAnalysis,
@@ -28,12 +29,13 @@ REQUESTS={
     'eval_api.regression_save_baseline':c.Baseline,'eval_api.tuner_apply':c.ApplyWeights,
     'eval_api.cancel_job':c.Empty,
 }
-ASYNC={'table_analysis','create_coach','coach_message','arena_api.sim_analyze',
+ASYNC={'table_analysis','create_coach','coach_message','arena_api.sim_analyze','replay_analyze',
        'arena_api.analyze_scenario','arena_api.benchmark','eval_api.benchmark',
        'eval_api.match','eval_api.round_robin','eval_api.generate_scenarios',
        'eval_api.run_regression','eval_api.tuner'}
 
 QUERIES={'arena_api.list_scenarios':('category',),
+         'replay_list':('offset',),
          'eval_api.list_scenarios':('category','source','difficulty','level'),
          'eval_api.history':('kind','limit'),'eval_api.benchmark_charts':('limit','era'),
          'eval_api.export_run':('format',)}
@@ -121,7 +123,9 @@ def install(app):
             'command':c.Receipt,'task':c.Task,'coach_status':c.CoachStatus,'presence':c.Ok,
             'sign_out':c.Ok,'cancel':c.Cancelled,'preferences':c.Preferences,'join':c.Joined,
             'credential':c.Ok,'credentials':c.Credentials,'usage':c.Usage,'new_invite':c.InviteCreated,
-            'users':c.Users,'user_update':c.Ok,'admin_profiles':c.ProfileList}.get(endpoint,c.ObjectResponse)
+            'users':c.Users,'user_update':c.Ok,'admin_profiles':c.ProfileList,
+            'rotate_invite':c.RoomCreated,'replay_list':c.ReplayList,
+            'replay_position':c.ReplayPosition}.get(endpoint,c.ObjectResponse)
         output={
             'profiles':c.PublicProfiles,'arena_api.list_models':c.LegacyCatalog,
             'arena_api.list_scenarios':c.ScenarioList,'arena_api.get_scenario':c.Scenario,

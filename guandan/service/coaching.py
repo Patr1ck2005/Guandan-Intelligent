@@ -32,7 +32,7 @@ class Coaching:
 
     def create(self, uid, body):
         chosen = validate_selection(self.store, body.get('selection'))
-        view, source = self.source_view(body, uid)
+        view, source = self.source_view(body, uid, check_revision=True)
         if not view.my_hand:
             raise ValueError('你已出完手牌，请在下一局分析')
         def work(tid):

@@ -14,6 +14,8 @@ from .compute import decide, fallback, legal_choice, MC_FAST
 from .billing import funded_call, validate_selection
 from .jobs import BusyError
 from .configuration import execution_config, task_metadata
+from ..eval.store import CURRENT_RULES_VERSION
+from ..rules import RulesEngine
 
 
 class Conflict(ValueError):
@@ -71,7 +73,7 @@ class Rooms:
     def _encoded(self,room):
         return dict(room,match=room['match'].dump())
 
-    def _save(self,room,command=None,task=None):
+    def _save(self,room,command=None,task=None,new_round=False,events=()):
         with self.store.connect(write=True) as db:
             if task:
                 row=db.execute('SELECT status FROM tasks WHERE id=?',(task,)).fetchone()
@@ -84,6 +86,16 @@ class Rooms:
                 cid,uid,fp=command
                 db.execute('INSERT INTO commands VALUES (?,?,?,?,?)',
                            (room['id'],cid,uid,fp,dumps(dict(room_id=room['id'],state_revision=room['revision']))))
+            if new_round:
+                match=room['match']
+                db.execute('INSERT INTO replay_rounds(room_id,round_number,rules_version,format,checkpoint) VALUES (?,?,?,?,?)',
+                           (room['id'],match.state.round_number,CURRENT_RULES_VERSION,1,dumps(match.dump())))
+            for action,seat,value in events:
+                state=room['match'].state
+                db.execute("""UPDATE replay_rounds SET events=json_insert(events,'$[#]',json(?)),completed=?
+                              WHERE room_id=? AND round_number=? AND rules_version=?""",
+                           (dumps([action,seat,value,state.trick_number]),int(state.round_over),room['id'],
+                            state.round_number,CURRENT_RULES_VERSION))
         return True
 
     def _owned(self,rid,uid):
@@ -165,7 +177,53 @@ class Rooms:
                                  for u,m in room['members'].items()],
                         game=room['match'].public(pid) if pid is not None else None,
                         thinking=bool(pending),turn_deadline=room['turn_started']+120,
-                        pause_reason=room['pause_reason'],metrics=room['metrics'][-12:])
+                        pause_reason=room['pause_reason'],metrics=room['metrics'][-12:],
+                        allowed_actions=self.allowed_actions(room,uid,bool(pending)))
+
+    @staticmethod
+    def allowed_actions(room,uid,thinking):
+        owner=uid==room['owner']
+        member=room['members'][uid]
+        seat=member['seat']
+        status=room['status']
+        match=room['match']
+        actions=['close'] if owner and status not in ('complete','closed') else []
+        if status=='lobby':
+            actions+=['seat']
+            if not owner:
+                actions+=['leave']
+            elif room['mode']=='friends':
+                actions+=['invite']
+            if seat is not None:
+                actions+=['ready']
+            if owner and all(m['ready'] and m['seat'] is not None for m in room['members'].values()):
+                actions+=['start']
+        elif status=='paused' and owner:
+            actions+=['resume']
+        elif status=='round_over' and owner:
+            actions+=['next']
+        elif status in ('active','tribute') and seat is not None:
+            actions+=['auto']
+            if not thinking and status=='tribute' and any(e['receiver']==seat for e in match.pending):
+                actions+=['return']
+            if not thinking and status=='active' and not member['auto'] and not match.pending and match.state.current_player==seat:
+                actions+=['play']
+                state=match.state
+                if RulesEngine(state.level).validate_play([],state.hands[seat],state.table,seat,state.finished_positions).is_legal:
+                    actions+=['pass']
+        return actions
+
+    def rotate_invite(self,rid,uid):
+        with self._lock_for(rid):
+            room=self._owned(rid,uid)
+            if room['owner']!=uid or room['mode']!='friends' or room['status']!='lobby':
+                raise Conflict('只有等待开局的好友桌房主可以生成邀请')
+            candidate=copy.deepcopy(room)
+            token=secrets.token_urlsafe(24)
+            candidate['invite_digest']=digest(token)
+            self._save(candidate)
+            self.rooms[rid]=candidate
+            return dict(room_id=rid,invite=rid+'.'+token)
 
     def listing(self,uid):
         with self.lock:
@@ -196,7 +254,14 @@ class Rooms:
             candidate=copy.deepcopy(room)
             self._apply(candidate,uid,body)
             candidate['revision']+=1
-            self._save(candidate,(cid,uid,fp))
+            action=body['action']
+            seat=room['members'][uid]['seat']
+            events=()
+            if action=='return':
+                events=(('return',seat,body['card_id']),)
+            elif action in ('play','pass'):
+                events=(('play',seat,body.get('card_ids') if action=='play' else []),)
+            self._save(candidate,(cid,uid,fp),new_round=action in ('start','next'),events=events)
             self.rooms[rid]=candidate
             if candidate['status'] in ('closed','complete'):
                 self.rooms.pop(rid,None)
@@ -313,17 +378,19 @@ class Rooms:
                     continue
                 if room['status']=='tribute':
                     candidate=copy.deepcopy(room)
+                    events=[]
                     for ex in list(candidate['match'].pending):
                         uid=next((u for u,m in room['members'].items() if m['seat']==ex['receiver']),None)
                         if uid and now-self.seen.get((rid,uid),0)<30 and not room['members'][uid]['auto'] and now-room['turn_started']<120:
                             continue
                         legal=candidate['match'].public(ex['receiver'])['pending_returns'][0]['legal_ids']
                         candidate['match'].return_card(ex['receiver'],legal[0])
+                        events.append(('return',ex['receiver'],legal[0]))
                     if len(candidate['match'].pending)!=len(room['match'].pending):
                         candidate['revision']+=1
                         if not candidate['match'].pending:
                             candidate.update(status='active',turn_started=now)
-                        self._save(candidate);self.rooms[rid]=candidate
+                        self._save(candidate,events=events);self.rooms[rid]=candidate
                     continue
                 pid=room['match'].state.current_player
                 human=next((u for u,m in room['members'].items() if m['seat']==pid),None)
@@ -370,7 +437,7 @@ class Rooms:
                             'tokens','usage','usage_known','cache_hit','attempts','finish_reason','decision_id','cost_usd'}}
                         metrics.update(player_id=pid,task_id=tid,state_revision=revision)
                         candidate['metrics']=(candidate['metrics']+[metrics])[-200:]
-                        if not self._save(candidate,task=tid):
+                        if not self._save(candidate,task=tid,events=(('play',pid,result['card_ids']),)):
                             return dict(discarded=True,reason='cancelled')
                         self.store.after_commit(lambda:self.rooms.__setitem__(rid,candidate))
                         return dict(room_id=rid,state_revision=candidate['revision'],metrics=metrics)
